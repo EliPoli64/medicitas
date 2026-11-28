@@ -50,6 +50,44 @@ flowchart TB
   rf1to8 --> RD
 ```
 
+## Módulos de la API
+
+La API está organizada en **módulos verticales por dominio**; la
+infraestructura compartida vive en `internal/platform` y los módulos **no se
+importan entre sí** (lo que se necesita de otro se inyecta como función).
+
+```text
+api/
+├── cmd/server/            # arranque: cablea stores, caché y Keycloak
+└── internal/
+    ├── httpapi/           # router: cada módulo registra sus rutas
+    ├── identidad/         # JWT, permisos, usuario de dominio (RF2, RF17)
+    ├── permisos/          # matriz RF17 (dato puro)
+    ├── clinicas/          # RF1
+    ├── catalogo/          # RF3, RF4
+    ├── agenda/            # RF5, RF6
+    ├── disponibilidad/    # RF7, RF8 (+ caché e invalidación)
+    ├── citas/             # RF9–RF13
+    ├── notas/             # RF15
+    ├── pacientes/         # RF14, RF16
+    ├── auditoria/         # RF18, RF19
+    ├── operacion/         # RF20, RF21
+    ├── platform/          # postgres, httpx, keycloak, availabilitycache, …
+    └── testsupport/       # llaves JWKS, fixtures y dobles de prueba
+```
+
+Reglas que sostienen el diseño:
+
+- El **tenant** sale de la base de datos (I5) y se pide con
+  `identidad.ClinicaFromContext`.
+- La **matriz de permisos** vive aislada en `internal/permisos`; las rutas
+  se protegen con `identidad.Secure(permisos.OpX)`.
+- La **caché** se invalida desde el módulo que muta la agenda; el catálogo
+  inyecta su listador de profesionales para no depender del módulo de
+  disponibilidad.
+- La **bitácora** (`internal/auditoria`) registra los hechos sensibles y es
+  importada por los dominios que los producen.
+
 ## Ciclo de la cita
 
 ```mermaid
