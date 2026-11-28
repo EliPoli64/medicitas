@@ -1,4 +1,5 @@
-# Windows: materializa los enlaces de skills sin admin ni Modo desarrollador.
+# Windows: materializa los enlaces de skills (y CLAUDE.md/GEMINI.md -> AGENTS.md)
+# sin admin ni Modo desarrollador.
 # git sin core.symlinks deja los enlaces como archivos de texto; este script los
 # cambia por junctions (carpetas) o hardlinks (archivos) hacia skills/.
 # Es idempotente: se puede volver a correr tras un pull o checkout.
@@ -6,7 +7,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (git rev-parse --show-toplevel)
 
-git ls-files -s .claude/skills .opencode/skill | ForEach-Object {
+git ls-files -s .claude/skills .opencode/skill CLAUDE.md GEMINI.md | ForEach-Object {
     $mode, $hash, $stage, $path = $_ -split '\s+', 4
     if ($mode -ne '120000') { return }
 

@@ -220,4 +220,4 @@ Las skills viven en `skills/`; los agentes las buscan también en
 | Sistema | Qué hacer |
 |---------|-----------|
 | **Linux / macOS** | Nada tras el clone: `core.symlinks` ya es `true` y git crea los enlaces. |
-| **Windows** | Tras clone o pull: `powershell -ExecutionPolicy Bypass -File scripts/link-skills.ps1` (junctions/hardlinks, sin admin). O Modo desarrollador + `git config core.symlinks true` y re-checkout de `.claude` y `.opencode`. Si no aplica, lee `skills/<nombre>/SKILL.md` (AGENTS.md y la regla de Cursor apuntan ahí). |
+| **Windows** | Tras clone o pull: `powershell -ExecutionPolicy Bypass -File scripts/link-skills.ps1` (junctions/hardlinks, sin admin; también enlaza `CLAUDE.md` y `GEMINI.md` a `AGENTS.md`). O Modo desarrollador + `git config core.symlinks true` y re-checkout de `.claude` y `.opencode`. Si no aplica, lee `skills/<nombre>/SKILL.md` (AGENTS.md y la regla de Cursor apuntan ahí). |
