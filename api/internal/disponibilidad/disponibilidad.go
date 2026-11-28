@@ -20,7 +20,7 @@ package disponibilidad
 // este cálculo será el LoaderFunc; la forma del dato (espacios inicio/fin por
 // clínica+profesional+servicio+fecha) ya coincide con availabilitycache.
 //
-// Tenant siempre del token (I5): `?clinicaId=` se ignora.
+// Tenant (I5): la clínica sale de "Usuario"."idpSub" vía identidad.ClinicaFromContext; `?clinicaId=` se ignora.
 // Índices que sirven estas consultas: docs/disponibilidad.md.
 
 import (

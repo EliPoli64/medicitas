@@ -4,7 +4,8 @@ package identidad
 //
 // La identidad se delega en Keycloak: la API valida la firma del token OIDC
 // contra las llaves públicas (JWKS), comprueba iss/exp y lee roles + clinica_id.
-// La clínica se deriva del token, nunca de un parámetro del cliente.
+// La clínica efectiva sale de "Usuario"."idpSub" vía identidad.ClinicaFromContext (I5),
+// nunca de un parámetro del cliente ni del claim del token.
 
 import (
 	"crypto/rsa"

@@ -10,7 +10,9 @@ import (
 	"context"
 	"database/sql"
 	"log"
+	"net/http"
 	"os"
+	"time"
 
 	"medicitas/api/internal/agenda"
 	"medicitas/api/internal/auditoria"
@@ -70,8 +72,16 @@ func main() {
 		},
 	)
 
-	if err := httpapi.NewRouter().Run(":" + port); err != nil {
-		panic(err)
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           httpapi.NewRouter(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil {
+		log.Fatalf("servidor HTTP: %v", err)
 	}
 }
 

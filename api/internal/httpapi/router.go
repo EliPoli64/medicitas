@@ -32,6 +32,7 @@ func NewRouter() *gin.Engine {
 
 	// requestId por petición: correlaciona la bitácora (RF18).
 	r.Use(httpx.RequestID())
+	r.Use(httpx.LimitarCuerpo(1 << 20)) // 1 MiB
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "OK"})

@@ -40,6 +40,16 @@ func RequestID() gin.HandlerFunc {
 	}
 }
 
+// LimitarCuerpo envuelve el cuerpo de la petición con un tope de n bytes.
+func LimitarCuerpo(n int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.Body != nil {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, n)
+		}
+		c.Next()
+	}
+}
+
 // NewRequestID devuelve un uuid v4 aleatorio.
 func NewRequestID() string {
 	var b [16]byte

@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 	_ "time/tzdata"
@@ -272,7 +273,8 @@ func getAgenda(c *gin.Context) {
 	}
 	inicio, fin, err := diaEnZona(fecha, zona)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		log.Printf("agenda: diaEnZona (%s, %s): %v", fechaStr, zona, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": errAgendaZonaInvalida.Error()})
 		return
 	}
 

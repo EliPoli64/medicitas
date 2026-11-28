@@ -355,7 +355,9 @@ func updateUsuario(c *gin.Context) {
 		if err := keycloak.Admin().SetEnabled(c.Request.Context(), target.IdpSub, *req.Activo); err != nil {
 			// Revierte el rol si ya se había cambiado.
 			if req.Rol != nil && *req.Rol != prevRol {
-				_ = keycloak.Admin().SetRealmRole(c.Request.Context(), target.IdpSub, realmRoleByDBRole[prevRol])
+				if cerr := keycloak.Admin().SetRealmRole(c.Request.Context(), target.IdpSub, realmRoleByDBRole[prevRol]); cerr != nil {
+					log.Printf("rf2: compensación fallida al revertir rol tras SetEnabled de %s: %v", target.IdpSub, cerr)
+				}
 			}
 			c.JSON(http.StatusBadGateway, gin.H{"error": "no se pudo actualizar la identidad en el proveedor"})
 			return
