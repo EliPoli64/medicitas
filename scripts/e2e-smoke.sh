@@ -18,7 +18,8 @@
 #   ./scripts/e2e-smoke.sh --help
 #
 # Cada corrida crea clínicas con sufijo único (timestamp), así que las corridas
-# son idempotentes entre sí. Requiere: bash, curl, jq, docker compose (GNU date).
+# son idempotentes entre sí. Requiere: bash (3.2+), curl, jq, docker compose.
+# Las fechas se calculan con el Postgres de la pila (sin depender de GNU date).
 # =============================================================================
 set -uo pipefail
 
@@ -30,6 +31,15 @@ KC="${KC_BASE:-http://localhost:6767}"
 TOKEN_URL="$KC/realms/medicitas/protocol/openid-connect/token"
 TZCLINICA="America/Costa_Rica"
 
+# cfg CLAVE defecto → valor del entorno, si no del .env de la raíz, si no el defecto.
+cfg() {
+  local v=${!1:-}
+  [ -n "$v" ] || v=$(grep -E "^$1=" "$ROOT/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\r\"'")
+  printf '%s' "${v:-$2}"
+}
+PGU=$(cfg POSTGRES_USER medicitas)
+PGD=$(cfg POSTGRES_DB medicitas)
+
 UP=0 WITH_GO=0 KEEP=0
 for arg in "$@"; do
   case "$arg" in
@@ -37,7 +47,7 @@ for arg in "$@"; do
     --with-go) WITH_GO=1 ;;
     --keep) KEEP=1 ;;
     -h|--help)
-      sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0 ;;
     *) echo "opción desconocida: $arg (usa --help)"; exit 3 ;;
   esac
@@ -113,15 +123,15 @@ want_true() { # want_true "descripción" expr-jq-booleana
   else nok "$1" "jq: $2 => '$v' want true | body=${RESP:0:180}"; fi
 }
 
-declare -A TOKCACHE
-tok() { # tok usuario contraseña → imprime access_token (cacheado)
-  local u=$1 p=$2
-  if [ -z "${TOKCACHE[$u]:-}" ]; then
-    TOKCACHE[$u]=$(curl -sS --max-time 20 -X POST "$TOKEN_URL" \
+tok() { # tok usuario contraseña → imprime access_token (cacheado en TOKCACHE_<usuario>)
+  # Sin arrays asociativos (bash 3.2 de macOS): variable indirecta con clave saneada.
+  local u=$1 p=$2 name="TOKCACHE_${1//[^a-zA-Z0-9]/_}"
+  if [ -z "${!name:-}" ]; then
+    printf -v "$name" '%s' "$(curl -sS --max-time 20 -X POST "$TOKEN_URL" \
       -d client_id=api -d grant_type=password -d "username=$u" -d "password=$p" \
-      | jq -r '.access_token // empty' 2>/dev/null)
+      | jq -r '.access_token // empty' 2>/dev/null)"
   fi
-  printf '%s' "${TOKCACHE[$u]}"
+  printf '%s' "${!name}"
 }
 need_tok() { # need_tok var usuario contraseña
   local v
@@ -130,7 +140,7 @@ need_tok() { # need_tok var usuario contraseña
   printf -v "$1" '%s' "$v"
 }
 
-psqlq() { docker compose exec -T db psql -v ON_ERROR_STOP=1 -U medicitas -d medicitas -Atc "$1" 2>&1; }
+psqlq() { docker compose exec -T db psql -v ON_ERROR_STOP=1 -U "$PGU" -d "$PGD" -Atc "$1" 2>&1; }
 redisq() { docker compose exec -T redis redis-cli "$@" 2>/dev/null; }
 
 # --- pila -------------------------------------------------------------------
@@ -172,14 +182,27 @@ U_ADM_B="adme2eb${SUF}"
 U_REC="rece2e${SUF}"
 U_DR="dre2e${SUF}"
 U_DR2="dre2eb${SUF}"
-# Próximo lunes portable (funciona con GNU date y MSYS2/Git Bash).
-# El formato se coloca antes de -d porque algunos date (MSYS2) lo ignoran si va después.
-DOW_LUNES=$(TZ=$TZCLINICA date +%u)
-DELTA_LUNES=$(( (8 - DOW_LUNES) % 7 ))
-[ "$DELTA_LUNES" -eq 0 ] && DELTA_LUNES=7
-LUNES=$(TZ=$TZCLINICA date +%F -d "+$DELTA_LUNES days")
-HOY=$(TZ=$TZCLINICA date +%F)
-ts() { TZ=$TZCLINICA date +%Y-%m-%dT%H:%M:%S%:z -d "$LUNES $1"; }
+# Fechas en la zona de la clínica calculadas por el Postgres de la pila: así no
+# dependen del `date` del host (BSD en macOS no tiene -d; el de Git Bash ignora TZ).
+# HOY; LUNES = próximo lunes (nunca hoy); PASADO = lunes anterior (nunca hoy);
+# PASADO_DOW = día ISO de PASADO (debe ser 1); OFS = desfase UTC (±HH:MM) del LUNES.
+FECHAS=$(psqlq "WITH h AS (SELECT (now() AT TIME ZONE '$TZCLINICA')::date AS d),
+  f AS (SELECT d, extract(isodow FROM d)::int AS dow FROM h),
+  x AS (SELECT d,
+          d + CASE WHEN dow = 1 THEN 7 ELSE 8 - dow END AS lunes,
+          d - CASE WHEN dow = 1 THEN 7 ELSE dow - 1 END AS pasado FROM f),
+  y AS (SELECT *, ((lunes + time '12:00')
+          - (((lunes + time '12:00') AT TIME ZONE '$TZCLINICA') AT TIME ZONE 'UTC')) AS o FROM x)
+  SELECT d, lunes, pasado, extract(isodow FROM pasado)::int,
+         CASE WHEN o < interval '0' THEN '-' ELSE '+' END
+           || to_char(CASE WHEN o < interval '0' THEN -o ELSE o END, 'HH24:MI')
+  FROM y;")
+IFS='|' read -r HOY LUNES PASADO PASADO_DOW OFS <<EOF
+$FECHAS
+EOF
+[[ "$LUNES" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$OFS" =~ ^[+-][0-9]{2}:[0-9]{2}$ ]] \
+  || die "no se pudieron calcular las fechas con Postgres: $FECHAS" 2
+ts() { printf '%sT%s:00%s' "$LUNES" "$1" "$OFS"; } # ts HH:MM → ISO 8601 con desfase
 
 # --- fase 1: identidad RF17 -------------------------------------------------
 section "Fase 1 — identidad y permisos (RF17)"
@@ -462,10 +485,7 @@ want_status "RF14 agregar contacto (escritura auditada)" 201
 
 # RF15 exige una cita atendida: se inserta una cita en un lunes pasado (tal
 # como el test de integración) y se registra el desenlace vía API.
-DOW=$(TZ=$TZCLINICA date +%u)
-BACK=$((DOW - 1)); [ "$BACK" -eq 0 ] && BACK=7
-PASADO=$(TZ=$TZCLINICA date +%F -d "$BACK days ago")
-[ "$(TZ=$TZCLINICA date +%u -d "$PASADO")" = 1 ] && ok "PASADO cae en lunes ($PASADO)" \
+[ "$PASADO_DOW" = 1 ] && ok "PASADO cae en lunes ($PASADO)" \
   || nok "PASADO no es lunes" "$PASADO"
 PASTA_RAW=$(psqlq "INSERT INTO \"Cita\" (\"clinicaId\", \"pacienteId\", \"profesionalId\", \"servicioId\", \"inicio\")
   SELECT c.\"id\", '$PAC_A', '$PROF1', '$SVC', ('$PASADO 09:00'::timestamp AT TIME ZONE c.\"zonaHoraria\")
@@ -582,13 +602,25 @@ printf '%s' "$OUT" | grep -qx '1' \
 # --- suites Go opcionales ---------------------------------------------------
 if [ "$WITH_GO" = 1 ]; then
   section "Suites Go (--with-go)"
-  if docker run --rm -v "$ROOT/api:/src:z" -w /src golang:1.25-alpine \
+  if MSYS_NO_PATHCONV=1 docker run --rm -v "$ROOT/api:/src:z" -w /src golang:1.25-alpine \
       go test -count=1 ./... > "$TMP/go-unit.log" 2>&1; then
     ok "go test ./... (unitarias)"
   else
     nok "go test ./... (unitarias)" "$(tail -5 "$TMP/go-unit.log")"
   fi
-  if docker run --rm --network host -v "$ROOT/api:/src:z" -w /src golang:1.25-alpine \
+  # Sin --network host (no alcanza los puertos publicados en Docker Desktop):
+  # host.docker.internal apunta al host y se usan los puertos publicados.
+  # El iss de los tokens sigue siendo localhost porque Keycloak fija
+  # KC_HOSTNAME=localhost en el compose; si se cambiara, la API respondería 401.
+  # MSYS_NO_PATHCONV evita que Git Bash reescriba -w /src.
+  HG=host.docker.internal
+  export DB_PASSWORD="${DB_PASSWORD:-$(cfg POSTGRES_PASSWORD '')}" REDIS_PASSWORD="$(cfg REDIS_PASSWORD '')"
+  if MSYS_NO_PATHCONV=1 docker run --rm --add-host=host.docker.internal:host-gateway \
+      -e DB_HOST="$HG" -e DB_PORT="$(cfg POSTGRES_PORT 5432)" -e DB_USER="$PGU" -e DB_NAME="$PGD" \
+      -e DB_PASSWORD -e REDIS_PASSWORD -e REDIS_ADDR="$HG:$(cfg REDIS_PORT 6379)" \
+      -e API_BASE="http://$HG:$(cfg API_PORT 8080)" \
+      -e KC_TOKEN_URL="http://$HG:$(cfg KC_HTTP_PORT 6767)/realms/medicitas/protocol/openid-connect/token" \
+      -v "$ROOT/api:/src:z" -w /src golang:1.25-alpine \
       go test -tags=integration -count=1 ./... > "$TMP/go-int.log" 2>&1; then
     ok "go test -tags=integration ./... (integración)"
   else
