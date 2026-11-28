@@ -243,6 +243,11 @@ Triggers: `CitaPreparar` (calcula `fin`, aplica la duración del servicio),
 `CitaValidarHorario` (I3: dentro de un horario vigente y fuera de
 bloqueos), `CitaValidarTransicion` (RF13), `CitaValidarOrigen`.
 
+Trigger `CitaReprogramadaEnlazada` (RF10, migración 06; diferido al COMMIT):
+una cita solo queda `reprogramada` si existe otra con `citaOrigenId` = su `id`
+en la misma clínica. Un `UPDATE` directo sin cita hija falla (`P0001`); la vía
+legítima es `app."reprogramarCita"`.
+
 Índices: `CitaProfesionalInicioIdx`, `CitaPacienteInicioIdx`,
 `CitaClinicaInicioIdx`, `CitaClinicaEstadoIdx`.
 
@@ -258,6 +263,10 @@ bloqueos), `CitaValidarTransicion` (RF13), `CitaValidarOrigen`.
 | `creadoEn` / `actualizadoEn` | timestamptz | no | `now()` | Trigger `NotaClinicaActualizadoEn` |
 
 Trigger `NotaClinicaValidar`: la cita debe estar `atendida` y no tener nota.
+
+Privilegios (RF15, migración 05): `medicitas_recepcion` y
+`medicitas_adm_clinica` **no tienen `SELECT`** sobre esta tabla; solo el
+perfil `profesional` la lee y escribe.
 
 ### `Auditoria`
 
@@ -373,6 +382,7 @@ Funciones (no tablas) que aplican las reglas en el motor:
 | `app."validarTransicionCita"()` | Transiciones legales de estado (RF13) |
 | `app."validarCitaOrigen"()` | Una cita reprogramada apunta a su origen válida |
 | `app."reprogramarCita"(...)` | Reprogramación atómica: origen `reprogramada` + nueva `reservada` enlazada |
+| `app."validarReprogramacionEnlazada"()` | Una cita `reprogramada` exige su cita nueva enlazada (RF10, diferido) |
 | `app."validarNotaClinica"()` | La nota exige cita atendida y profesional de la cita |
 | `app."impedirMutacionAuditoria"()` | Append-only de la bitácora (I6) |
 
