@@ -1,0 +1,21 @@
+---
+description: Reglas del proyecto MediCitas (lee AGENTS.md y las skills de skills/)
+alwaysApply: true
+---
+
+# MediCitas — instrucciones para el agente
+
+Las instrucciones completas del proyecto están en **AGENTS.md** (en la raíz).
+Léelas antes de tocar código: convenciones de tenant (I5), matriz de
+permisos RF17, invariantes I1–I8 y Definition of Done.
+
+Skills del proyecto (una por tarea repetible), en `skills/`:
+
+- `skills/nuevo-endpoint/SKILL.md` — agregar o cambiar un endpoint.
+- `skills/migracion-db/SKILL.md` — migraciones SQL, RLS y perfiles.
+- `skills/pruebas/SKILL.md` — cómo correr y escribir pruebas.
+- `skills/multi-tenancy/SKILL.md` — aislamiento entre clínicas (I5).
+- `skills/cache-disponibilidad/SKILL.md` — invalidación y validación de la caché.
+- `skills/contrato-api/SKILL.md` — contratos, `.http` y OpenAPI.
+
+El idioma del repositorio (código, comentarios y documentación) es español.

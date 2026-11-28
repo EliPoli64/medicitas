@@ -2,7 +2,7 @@
 
 Documento de diseño del módulo Redis de MediCitas (RF7, I7, I8).
 
-**Estado:** el paquete [`api/internal/availabilitycache`](../api/internal/availabilitycache/) está implementado, conectado a RF7 a través de [`api/availability.go`](../api/availability.go) e integrado con PostgreSQL mediante [`api/internal/availabilityversion`](../api/internal/availabilityversion/). La fuente de verdad sigue siendo PostgreSQL; Redis solo guarda snapshots derivados de la disponibilidad. I8 se demuestra con una prueba de integración que reserva una cita vía SQL y verifica que la siguiente consulta RF7 ya no ofrece el espacio, validando el snapshot con `AgendaVersion`.
+**Estado:** el paquete [`api/internal/availabilitycache`](../api/internal/availabilitycache/) está implementado, conectado a RF7 a través de [`api/internal/disponibilidad/disponibilidad.go`](../api/internal/disponibilidad/disponibilidad.go) e integrado con PostgreSQL mediante [`api/internal/availabilityversion`](../api/internal/availabilityversion/). La fuente de verdad sigue siendo PostgreSQL; Redis solo guarda snapshots derivados de la disponibilidad. I8 se demuestra con una prueba de integración que reserva una cita vía SQL y verifica que la siguiente consulta RF7 ya no ofrece el espacio, validando el snapshot con `AgendaVersion`.
 
 Este documento describe la arquitectura actual, las claves, la doble barrera de invalidación (epochs + `AgendaVersion`), el fallback, las pruebas, un benchmark comparativo y las limitaciones pendientes.
 
@@ -30,7 +30,7 @@ availabilitycache.Cache ──── Store ──── RedisStore ──── 
 
 El paquete `availabilitycache` no conoce HTTP, PostgreSQL ni Keycloak. Recibe:
 
-- un `LoaderFunc` ([`api/availability_loader.go`](../api/availability_loader.go)) que calcula la disponibilidad desde PostgreSQL;
+- un `LoaderFunc` ([`api/internal/disponibilidad/loader.go`](../api/internal/disponibilidad/loader.go)) que calcula la disponibilidad desde PostgreSQL;
 - un `Store` ([`api/internal/availabilitycache/redis.go`](../api/internal/availabilitycache/redis.go)) que abstrae Redis;
 - un `AgendaVersionResolver` opcional ([`api/internal/availabilityversion/postgres.go`](../api/internal/availabilityversion/postgres.go)) que consulta la versión autoritativa de la agenda.
 
@@ -52,9 +52,9 @@ Esa separación permite:
 | Códec | [`codec.go`](../api/internal/availabilitycache/codec.go) | Serializar, normalizar y validar `Snapshot` v3 |
 | Contratos | [`interfaces.go`](../api/internal/availabilitycache/interfaces.go), [`types.go`](../api/internal/availabilitycache/types.go) | `Store`, `LoaderFunc`, `AgendaVersionResolver`, `Request`, `Snapshot`, `Result`, `Config` |
 | Errores | [`errors.go`](../api/internal/availabilitycache/errors.go) | Errores centinela para distinguir fallos |
-| Loader RF7 | [`availability_loader.go`](../api/availability_loader.go) | Adapta el cálculo de RF7 al contrato `LoaderFunc` |
+| Loader RF7 | [`availability_loader.go`](../api/internal/disponibilidad/loader.go) | Adapta el cálculo de RF7 al contrato `LoaderFunc` |
 | Resolver `AgendaVersion` | [`availabilityversion/postgres.go`](../api/internal/availabilityversion/postgres.go) | Consulta `AgendaVersion` en PostgreSQL |
-| Handler RF7 | [`availability.go`](../api/availability.go) | Expone el endpoint y decide caché vs cálculo directo |
+| Handler RF7 | [`availability.go`](../api/internal/disponibilidad/disponibilidad.go) | Expone el endpoint y decide caché vs cálculo directo |
 
 ### Flujo de lectura
 
@@ -330,7 +330,7 @@ La caché normaliza los instantes a UTC y valida el snapshot contra el `Request`
 
 `NewRedisStore` no hace `Ping` automáticamente. La decisión de arrancar, degradar o fallar si Redis no responde queda en la capa de integración.
 
-La configuración se puede leer de variables de entorno (`REDIS_ADDR`, `REDIS_PASSWORD`, `REDIS_DB`) o pasarse explícitamente al construir `RedisStore`. Ver [`api/availability_cache.go`](../api/availability_cache.go) para el cableado actual.
+La configuración se puede leer de variables de entorno (`REDIS_ADDR`, `REDIS_PASSWORD`, `REDIS_DB`) o pasarse explícitamente al construir `RedisStore`. Ver [`api/internal/disponibilidad/cache_runtime.go`](../api/internal/disponibilidad/cache_runtime.go) para el cableado actual.
 
 ### Migraciones requeridas
 
@@ -552,7 +552,7 @@ Cubierto por RF9: `TestIntegrationRF9I8ConsultarReservarConsultar` (E2E por API)
 
 ### `Loader` de RF7
 
-El `Loader` ya está implementado en [`api/availability_loader.go`](../api/availability_loader.go). Calcula, para una clínica, profesional, servicio y fecha:
+El `Loader` ya está implementado en [`api/internal/disponibilidad/loader.go`](../api/internal/disponibilidad/loader.go). Calcula, para una clínica, profesional, servicio y fecha:
 
 1. el horario de atención activo del profesional para ese día;
 2. los bloqueos que se superponen;
@@ -564,9 +564,9 @@ Reutiliza el mismo cálculo que el handler RF7, por lo que no puede divergir de 
 
 ### Cableado actual
 
-- [`api/availability_cache.go`](../api/availability_cache.go) construye `RedisStore` desde `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` y `REDIS_DB`.
+- [`api/internal/disponibilidad/cache_runtime.go`](../api/internal/disponibilidad/cache_runtime.go) construye `RedisStore` desde `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` y `REDIS_DB`.
 - Si el `Ping` a Redis falla al arrancar, la API se levanta sin caché y calcula desde PostgreSQL (degradación).
-- [`api/availability.go`](../api/availability.go) consulta `availabilityCache.GetOrLoad` cuando la caché está disponible; de lo contrario usa `loaderDisponibilidad.Load` directamente.
+- [`api/internal/disponibilidad/disponibilidad.go`](../api/internal/disponibilidad/disponibilidad.go) consulta `availabilityCache.GetOrLoad` cuando la caché está disponible; de lo contrario usa `loaderDisponibilidad.Load` directamente.
 - El handler responde HTTP 503 cuando `GetOrLoad` detecta un snapshot potencialmente inconsistente (`ErrStaleSnapshot`).
 - No se cachean datos de pacientes ni notas clínicas.
 
@@ -664,7 +664,7 @@ Si se requiere I8 también bajo fallos simultáneos de Redis y del resolver de `
 
 ### Metodología
 
-El benchmark [`api/availability_rf7_bench_test.go`](../api/availability_rf7_bench_test.go) compara dos rutas bajo las mismas condiciones:
+El benchmark [`api/internal/disponibilidad/availability_rf7_bench_test.go`](../api/internal/disponibilidad/availability_rf7_bench_test.go) compara dos rutas bajo las mismas condiciones:
 
 - **DirectPG:** `loaderDisponibilidad.Load` ejecuta las consultas de RF7 en PostgreSQL y luego se consulta `AgendaVersion`.
 - **RedisHit:** `availabilityCache.GetOrLoad` lee el snapshot de Redis y valida la versión contra `AgendaVersion` en PostgreSQL.
@@ -707,11 +707,11 @@ BenchmarkRF7_RedisHit-12     3772     309720 ns/op     5773 B/op     74 allocs/o
 
 - Enunciado: [`spec.md`](../spec.md) — RF7, RF8, I7, I8 y criterios de aceptación.
 - Código: [`api/internal/availabilitycache/`](../api/internal/availabilitycache/).
-- Loader RF7: [`api/availability_loader.go`](../api/availability_loader.go).
-- Integración API: [`api/availability.go`](../api/availability.go), [`api/availability_cache.go`](../api/availability_cache.go).
+- Loader RF7: [`api/internal/disponibilidad/loader.go`](../api/internal/disponibilidad/loader.go).
+- Integración API: [`api/internal/disponibilidad/disponibilidad.go`](../api/internal/disponibilidad/disponibilidad.go), [`api/internal/disponibilidad/cache_runtime.go`](../api/internal/disponibilidad/cache_runtime.go).
 - Resolver `AgendaVersion`: [`api/internal/availabilityversion/postgres.go`](../api/internal/availabilityversion/postgres.go).
-- Pruebas de integración: [`api/availability_rf7_cache_integration_test.go`](../api/availability_rf7_cache_integration_test.go).
-- Benchmark: [`api/availability_rf7_bench_test.go`](../api/availability_rf7_bench_test.go).
+- Pruebas de integración: [`api/internal/disponibilidad/availability_rf7_cache_integration_test.go`](../api/internal/disponibilidad/availability_rf7_cache_integration_test.go).
+- Benchmark: [`api/internal/disponibilidad/availability_rf7_bench_test.go`](../api/internal/disponibilidad/availability_rf7_bench_test.go).
 - Modelo de datos: [`docs/modelo-datos.md`](modelo-datos.md).
 - Multi-tenancy: [`docs/multi-tenancy.md`](multi-tenancy.md).
 - Esquema SQL: [`db/migrations/01_schema.sql`](../db/migrations/01_schema.sql).

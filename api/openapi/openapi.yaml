@@ -1,0 +1,1631 @@
+openapi: 3.1.0
+
+info:
+  title: MediCitas API
+  version: "1.0.0"
+  description: |
+    API REST de MediCitas: gestión de citas médicas multi-tenant.
+
+    **Autenticación.** Todas las rutas de negocio exigen un JWT de Keycloak
+    (`Authorization: Bearer <token>`) y un rol de la matriz RF17. La clínica
+    efectiva sale siempre de la base de datos (`"Usuario"."idpSub"`): los
+    parámetros `clinicaId` del cliente se ignoran.
+
+    **Permisos por operación.** Cada operación de la matriz RF17 se documenta
+    en la descripción del endpoint.
+
+    Documentación narrativa por dominio: `docs/api/`.
+  license:
+    name: Proyecto académico
+
+servers:
+  - url: http://localhost:8080
+    description: Pila local (docker compose)
+
+tags:
+  - name: Operativa
+    description: Salud y disponibilidad del servicio
+  - name: Identidad
+    description: Identidad del token y capacidades (RF17)
+  - name: Clinicas
+    description: Alta de clínica y su administrador (RF1)
+  - name: Usuarios
+    description: Gestión de usuarios de la clínica (RF2)
+  - name: Catalogo
+    description: Servicios, especialidades y profesionales (RF3, RF4)
+  - name: Agenda
+    description: Horarios de atención y bloqueos (RF5, RF6)
+  - name: Disponibilidad
+    description: Espacios disponibles (RF7, RF8)
+  - name: Citas
+    description: Ciclo de vida de la cita (RF9–RF13)
+  - name: Notas
+    description: Notas clínicas (RF15)
+  - name: Pacientes
+    description: Pacientes, contactos e historial (RF14, RF16)
+  - name: Operacion
+    description: Agenda del día y conteo de citas (RF20, RF21)
+  - name: Auditoria
+    description: Bitácora de datos sensibles (RF19)
+
+paths:
+  /health:
+    get:
+      tags: [Operativa]
+      summary: Estado del proceso
+      security: []
+      responses:
+        "200":
+          description: La API está viva
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EstadoOK"
+
+  /ready:
+    get:
+      tags: [Operativa]
+      summary: Estado de las dependencias
+      description: Responde 200 solo si Keycloak está configurado y PostgreSQL responde.
+      security: []
+      responses:
+        "200":
+          description: Todo listo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EstadoOK"
+        "503":
+          description: Falta Keycloak configurado o PostgreSQL no responde
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /me:
+    get:
+      tags: [Identidad]
+      summary: Identidad efectiva del token
+      description: |
+        Devuelve la identidad del JWT y la fila de dominio de PostgreSQL
+        (`usuarioId`, `clinicaIdentificador`, `rolCodigo`). Si el claim
+        `clinica_id` del token no coincide con la base de datos, responde 403.
+      responses:
+        "200":
+          description: Identidad efectiva
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Identity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /permisos:
+    get:
+      tags: [Identidad]
+      summary: Operaciones permitidas al token
+      description: Lista las operaciones de la matriz RF17 que el token puede intentar.
+      responses:
+        "200":
+          description: Capacidades del token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  roles:
+                    type: array
+                    items: { type: string }
+                  rolCodigo: { type: string }
+                  usuarioId: { type: string }
+                  clinicaIdentificador: { type: [string, "null"] }
+                  operaciones:
+                    type: array
+                    items: { type: string }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /clinicas:
+    post:
+      tags: [Clinicas]
+      summary: Alta de clínica con su primer administrador (RF1)
+      description: |
+        **Permiso:** solo `adm-plataforma` (matriz RF17, operación
+        `AltaClinica`).
+
+        Crea la clínica y su primer usuario `adm_clinica` en una sola
+        transacción, y provisiona la identidad en Keycloak (rol de realm
+        `adm-clinica`, atributo `clinica_id` = identificador). Si la base de
+        datos falla, se compensa eliminando la identidad creada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevaClinica"
+      responses:
+        "201":
+          description: Clínica y administrador creados
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinica: { $ref: "#/components/schemas/Clinica" }
+                  administrador: { $ref: "#/components/schemas/ClinicaAdmin" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Identificador de clínica o username ya registrados
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          description: Keycloak no pudo crear la identidad
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /usuarios:
+    get:
+      tags: [Usuarios]
+      summary: Listar usuarios de la clínica (RF2)
+      description: "**Permiso:** solo `adm-clinica` (`GestionCatalogo`)."
+      responses:
+        "200":
+          description: Usuarios de la clínica del token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  usuarios:
+                    type: array
+                    items: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Usuarios]
+      summary: Crear usuario de la clínica (RF2)
+      description: |
+        **Permiso:** solo `adm-clinica` (`GestionCatalogo`).
+
+        Crea la identidad en Keycloak (rol de realm + `clinica_id`) y la fila
+        `"Usuario"`. Si la base de datos falla, se compensa eliminando la
+        identidad.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevoUsuario"
+      responses:
+        "201":
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  usuario: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: El username ya existe en Keycloak
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          description: Keycloak no pudo crear la identidad
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /usuarios/{id}:
+    patch:
+      tags: [Usuarios]
+      summary: Actualizar rol o estado de un usuario (RF2)
+      description: |
+        **Permiso:** solo `adm-clinica` (`GestionCatalogo`).
+
+        Asigna rol (`rol`) y/o baja lógica (`activo`). El cambio se aplica
+        primero en Keycloak y luego en la base de datos, revirtiendo el paso
+        de Keycloak si la base de datos falla.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rol:
+                  type: string
+                  enum: [adm_clinica, recepcion, profesional]
+                activo: { type: boolean }
+      responses:
+        "200":
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  usuario: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: El usuario no pertenece a la clínica
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: No se puede cambiar el rol de un profesional activo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /especialidades:
+    get:
+      tags: [Catalogo]
+      summary: Listar especialidades (RF3)
+      description: "**Permiso:** solo `adm-clinica` (`GestionCatalogo`). Catálogo global."
+      responses:
+        "200":
+          description: Especialidades
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  especialidades:
+                    type: array
+                    items: { $ref: "#/components/schemas/Especialidad" }
+
+  /servicios:
+    get:
+      tags: [Catalogo]
+      summary: Listar servicios de la clínica (RF3)
+      description: "**Permiso:** solo `adm-clinica` (`GestionCatalogo`)."
+      responses:
+        "200":
+          description: Servicios
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  servicios:
+                    type: array
+                    items: { $ref: "#/components/schemas/Servicio" }
+    post:
+      tags: [Catalogo]
+      summary: Crear servicio (RF3)
+      description: |
+        **Permiso:** solo `adm-clinica` (`GestionCatalogo`).
+
+        `duracionMinutos` define el tamaño del espacio en la agenda (I4).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, duracionMinutos, especialidadId]
+              properties:
+                nombre: { type: string }
+                duracionMinutos: { type: integer, minimum: 1, maximum: 1440 }
+                especialidadId: { type: string }
+      responses:
+        "201":
+          description: Servicio creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  servicio: { $ref: "#/components/schemas/Servicio" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: Ya existe un servicio con ese nombre en la clínica
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /servicios/{id}:
+    patch:
+      tags: [Catalogo]
+      summary: Actualizar servicio (RF3)
+      description: "**Permiso:** solo `adm-clinica` (`GestionCatalogo`)."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre: { type: string }
+                duracionMinutos: { type: integer, minimum: 1, maximum: 1440 }
+                activo: { type: boolean }
+      responses:
+        "200":
+          description: Servicio actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  servicio: { $ref: "#/components/schemas/Servicio" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /profesionales:
+    get:
+      tags: [Catalogo]
+      summary: Listar profesionales (RF4)
+      description: "**Permiso:** solo `adm-clinica` (`GestionCatalogo`)."
+      responses:
+        "200":
+          description: Profesionales con sus servicios habilitados
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  profesionales:
+                    type: array
+                    items: { $ref: "#/components/schemas/Profesional" }
+    post:
+      tags: [Catalogo]
+      summary: Registrar profesional (RF4)
+      description: "**Permiso:** solo `adm-clinica` (`GestionCatalogo`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usuarioId, especialidadId]
+              properties:
+                usuarioId: { type: string }
+                especialidadId: { type: string }
+      responses:
+        "201":
+          description: Profesional registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  profesional: { $ref: "#/components/schemas/Profesional" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: El usuario ya está registrado como profesional
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /profesionales/{id}:
+    patch:
+      tags: [Catalogo]
+      summary: Activar o desactivar profesional (RF4)
+      description: "**Permiso:** solo `adm-clinica` (`GestionCatalogo`)."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                activo: { type: boolean }
+      responses:
+        "200":
+          description: Profesional actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  profesional: { $ref: "#/components/schemas/Profesional" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /profesionales/{id}/servicios:
+    put:
+      tags: [Catalogo]
+      summary: Reemplazar los servicios habilitados del profesional (RF4)
+      description: |
+        **Permiso:** solo `adm-clinica` (`GestionCatalogo`).
+
+        Cada servicio debe corresponder a la especialidad del profesional.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [servicioIds]
+              properties:
+                servicioIds:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: Servicios reemplazados
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  profesional: { $ref: "#/components/schemas/Profesional" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /profesionales/{id}/horarios:
+    get:
+      tags: [Agenda]
+      summary: Listar horarios de atención (RF5)
+      description: |
+        **Permiso:** `adm-clinica` (toda la clínica) o `profesional` (solo el
+        propio), operación `HorariosBloqueos`.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: soloActivos
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Horarios
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  profesionalId: { type: string }
+                  horarios:
+                    type: array
+                    items: { $ref: "#/components/schemas/Horario" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Agenda]
+      summary: Crear horario de atención (RF5)
+      description: |
+        **Permiso:** `adm-clinica` o `profesional` (solo el propio).
+
+        `diaSemana` usa ISO: 1 = lunes … 7 = domingo. Un horario que se solape
+        con otro activo del mismo profesional responde 409.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevoHorario"
+      responses:
+        "201":
+          description: Horario creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  horario: { $ref: "#/components/schemas/Horario" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: El horario se solapa con otro activo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /horarios/{id}:
+    patch:
+      tags: [Agenda]
+      summary: Actualizar horario de atención (RF5)
+      description: "**Permiso:** `adm-clinica` o `profesional` (solo el propio)."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                horaInicio: { type: string, example: "09:00" }
+                horaFin: { type: string, example: "12:00" }
+                vigenteDesde: { type: string, format: date }
+                vigenteHasta: { type: string, format: date }
+                activo: { type: boolean }
+      responses:
+        "200":
+          description: Horario actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  horario: { $ref: "#/components/schemas/Horario" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /profesionales/{id}/bloqueos:
+    get:
+      tags: [Agenda]
+      summary: Listar bloqueos (RF6)
+      description: "**Permiso:** `adm-clinica` o `profesional` (solo el propio)."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: desde
+          in: query
+          schema: { type: string, format: date-time }
+        - name: hasta
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Bloqueos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  profesionalId: { type: string }
+                  bloqueos:
+                    type: array
+                    items: { $ref: "#/components/schemas/Bloqueo" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Agenda]
+      summary: Crear bloqueo (RF6)
+      description: |
+        **Permiso:** `adm-clinica` o `profesional` (solo el propio).
+
+        Si hay citas `reservada` que chocan con el bloqueo, se devuelven en
+        `conflictos`; **no** se cancelan.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inicio, fin, motivo]
+              properties:
+                inicio: { type: string, format: date-time }
+                fin: { type: string, format: date-time }
+                motivo: { type: string }
+      responses:
+        "201":
+          description: Bloqueo creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  bloqueo: { $ref: "#/components/schemas/Bloqueo" }
+                  conflictos:
+                    type: array
+                    items: { $ref: "#/components/schemas/CitaEnConflicto" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /bloqueos/{id}:
+    delete:
+      tags: [Agenda]
+      summary: Eliminar bloqueo (RF6)
+      description: "**Permiso:** `adm-clinica` o `profesional` (solo el propio)."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Bloqueo eliminado
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /profesionales/{id}/disponibilidad:
+    get:
+      tags: [Disponibilidad]
+      summary: Espacios libres de un profesional (RF7)
+      description: |
+        **Permiso:** `adm-clinica`, `recepcion`, `profesional`
+        (`ConsultarDisponibilidad`).
+
+        Devuelve los espacios del día: horario vigente − bloqueos − citas
+        vigentes, en una rejilla de `pasoMinutos` (por defecto 30). La
+        duración la fija el servicio (I4); el cliente no la envía.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: fecha
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: servicioId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: pasoMinutos
+          in: query
+          schema: { type: integer, minimum: 5, maximum: 120, default: 30 }
+      responses:
+        "200":
+          description: Espacios del día
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  profesionalId: { type: string }
+                  servicioId: { type: string }
+                  fecha: { type: string, format: date }
+                  duracionMinutos: { type: integer }
+                  pasoMinutos: { type: integer }
+                  espacios:
+                    type: array
+                    items: { $ref: "#/components/schemas/Espacio" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /servicios/{id}/disponibilidad:
+    get:
+      tags: [Disponibilidad]
+      summary: Disponibilidad de un servicio en un rango (RF8)
+      description: |
+        **Permiso:** `adm-clinica`, `recepcion`, `profesional`
+        (`ConsultarDisponibilidad`).
+
+        Devuelve, por fecha, los profesionales habilitados para el servicio y
+        sus espacios. El rango máximo es de 62 días.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: desde
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: hasta
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: pasoMinutos
+          in: query
+          schema: { type: integer, minimum: 5, maximum: 120, default: 30 }
+      responses:
+        "200":
+          description: Disponibilidad por fecha
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  servicioId: { type: string }
+                  zonaHoraria: { type: string }
+                  duracionMinutos: { type: integer }
+                  pasoMinutos: { type: integer }
+                  fechas:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        fecha: { type: string, format: date }
+                        profesionales:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              profesionalId: { type: string }
+                              espacios:
+                                type: array
+                                items: { $ref: "#/components/schemas/Espacio" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /citas:
+    post:
+      tags: [Citas]
+      summary: Reservar cita (RF9)
+      description: |
+        **Permiso:** `adm-clinica`, `recepcion`
+        (`ReservarReprogramarCancelar`).
+
+        El solape con otra cita vigente del profesional (I1) o del paciente
+        (I2) responde 409; una cita fuera de horario o bloqueada, 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pacienteId, profesionalId, servicioId, inicio]
+              properties:
+                pacienteId: { type: string }
+                profesionalId: { type: string }
+                servicioId: { type: string }
+                inicio: { type: string, format: date-time }
+      responses:
+        "201":
+          description: Cita reservada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  cita: { $ref: "#/components/schemas/Cita" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: La cita se solapa con otra vigente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /citas/{id}/reprogramar:
+    post:
+      tags: [Citas]
+      summary: Reprogramar cita (RF10)
+      description: |
+        **Permiso:** `adm-clinica`, `recepcion`
+        (`ReservarReprogramarCancelar`).
+
+        La cita original pasa a `reprogramada` y se crea la nueva `reservada`
+        enlazada, en una sola transacción.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inicio]
+              properties:
+                inicio: { type: string, format: date-time }
+                profesionalId: { type: string }
+                servicioId: { type: string }
+      responses:
+        "200":
+          description: Cita reprogramada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  citaAnteriorId: { type: string }
+                  cita: { $ref: "#/components/schemas/Cita" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: La nueva fecha se solapa con otra cita vigente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /citas/{id}/cancelar:
+    post:
+      tags: [Citas]
+      summary: Cancelar cita (RF11)
+      description: "**Permiso:** `adm-clinica`, `recepcion`."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string }
+      responses:
+        "200":
+          description: Cita cancelada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  cita: { $ref: "#/components/schemas/Cita" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /citas/{id}/desenlace:
+    post:
+      tags: [Citas]
+      summary: Registrar desenlace de la cita (RF12)
+      description: |
+        **Permiso:** `adm-clinica`, `recepcion`, `profesional` (solo sus
+        propias citas) — operación `RegistrarDesenlace`.
+
+        Solo es posible si `now() >= inicio`; el resultado es `atendida` o
+        `ausente`.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado:
+                  type: string
+                  enum: [atendida, ausente]
+      responses:
+        "200":
+          description: Desenlace registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  cita: { $ref: "#/components/schemas/Cita" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /citas/{id}/nota:
+    post:
+      tags: [Notas]
+      summary: Escribir nota clínica (RF15)
+      description: |
+        **Permiso:** solo `profesional` (`NotaClinica`) y solo sobre la cita
+        que él atendió. La cita debe estar `atendida` y no tener nota.
+
+        La escritura queda registrada en la bitácora en la misma transacción
+        que la nota.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contenido]
+              properties:
+                contenido: { type: string }
+      responses:
+        "201":
+          description: Nota creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  nota: { $ref: "#/components/schemas/NotaClinica" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: La cita no está atendida o ya tiene nota
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    get:
+      tags: [Notas]
+      summary: Leer nota clínica (RF15)
+      description: |
+        **Permiso:** solo `profesional` (`NotaClinica`) y solo sobre la cita
+        que él atendió. La lectura queda registrada en la bitácora (RF18).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Nota de la cita
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  nota: { $ref: "#/components/schemas/NotaClinica" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /pacientes:
+    get:
+      tags: [Pacientes]
+      summary: Listar pacientes de la clínica (RF14)
+      description: "**Permiso:** `adm-clinica`, `recepcion`, `profesional` (`PacientesLectura`)."
+      responses:
+        "200":
+          description: Pacientes activos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  pacientes:
+                    type: array
+                    items: { $ref: "#/components/schemas/Paciente" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Pacientes]
+      summary: Crear paciente (RF14)
+      description: "**Permiso:** `adm-clinica`, `recepcion` (`PacientesEscritura`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevoPaciente"
+      responses:
+        "201":
+          description: Paciente creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  paciente: { $ref: "#/components/schemas/Paciente" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /pacientes/{id}:
+    get:
+      tags: [Pacientes]
+      summary: Ver paciente (RF14)
+      description: "**Permiso:** `adm-clinica`, `recepcion`, `profesional`. La lectura se audita (RF18)."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Paciente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  paciente: { $ref: "#/components/schemas/Paciente" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Pacientes]
+      summary: Actualizar paciente (RF14)
+      description: "**Permiso:** `adm-clinica`, `recepcion` (`PacientesEscritura`)."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre: { type: string }
+                fechaNacimiento: { type: string, format: date }
+                activo: { type: boolean }
+      responses:
+        "200":
+          description: Paciente actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  paciente: { $ref: "#/components/schemas/Paciente" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /pacientes/{id}/contactos:
+    post:
+      tags: [Pacientes]
+      summary: Agregar contacto al paciente (RF14)
+      description: "**Permiso:** `adm-clinica`, `recepcion`. La escritura se audita (RF18)."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevoContacto"
+      responses:
+        "201":
+          description: Contacto creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  contacto: { $ref: "#/components/schemas/Contacto" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /contactos/{id}:
+    patch:
+      tags: [Pacientes]
+      summary: Actualizar contacto del paciente (RF14)
+      description: "**Permiso:** `adm-clinica`, `recepcion`."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                valor: { type: string }
+                esPrincipal: { type: boolean }
+                activo: { type: boolean }
+      responses:
+        "200":
+          description: Contacto actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  contacto: { $ref: "#/components/schemas/Contacto" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /pacientes/{id}/citas:
+    get:
+      tags: [Pacientes]
+      summary: Historial de citas del paciente (RF16)
+      description: |
+        **Permiso:** `adm-clinica`, `recepcion`, `profesional`
+        (`HistorialPaciente`). Un paciente de otra clínica responde 404.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Historial
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  pacienteId: { type: string }
+                  citas:
+                    type: array
+                    items: { $ref: "#/components/schemas/Cita" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /agenda:
+    get:
+      tags: [Operacion]
+      summary: Agenda del día (RF20)
+      description: |
+        **Permiso:** `adm-clinica`, `recepcion`, `profesional` (solo sus
+        propias citas) — operación `AgendaDia`.
+
+        El día se calcula en la `zonaHoraria` de la clínica, no en UTC.
+      parameters:
+        - name: fecha
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: profesionalId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Citas del día
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  fecha: { type: string, format: date }
+                  zonaHoraria: { type: string }
+                  profesionalId: { type: [string, "null"] }
+                  citas:
+                    type: array
+                    items: { $ref: "#/components/schemas/CitaAgenda" }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /citas/resumen:
+    get:
+      tags: [Operacion]
+      summary: Conteo de citas por estado (RF21)
+      description: |
+        **Permiso:** `adm-clinica`, `recepcion`, `profesional` (solo sus
+        propias citas) — operación `ConteoCitas`.
+
+        Los estados ausentes en el rango aparecen con `0`.
+      parameters:
+        - name: desde
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: hasta
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: profesionalId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Conteo por estado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  desde: { type: string, format: date }
+                  hasta: { type: string, format: date }
+                  porEstado:
+                    type: object
+                    additionalProperties: { type: integer }
+                  total: { type: integer }
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /bitacora:
+    get:
+      tags: [Auditoria]
+      summary: Consultar la bitácora (RF19)
+      description: |
+        **Permiso:** solo `adm-clinica` (`Bitacora`).
+
+        Los filtros no pueden cruzar de clínica: el tenant es siempre el del
+        token (I5).
+      parameters:
+        - name: usuarioId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: pacienteId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: desde
+          in: query
+          schema: { type: string, format: date }
+        - name: hasta
+          in: query
+          schema: { type: string, format: date }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200":
+          description: Entradas de la bitácora
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clinicaIdentificador: { type: string }
+                  limite: { type: integer }
+                  entradas:
+                    type: array
+                    items: { $ref: "#/components/schemas/BitacoraEntrada" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Identificador del recurso (uuid o identificador de negocio).
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Entrada inválida
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Falta el token o no es válido
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: El rol no permite la operación o el recurso no es de la clínica
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: El recurso no existe o no pertenece a la clínica
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Mensaje del error.
+        detalles:
+          type: array
+          items: { type: string }
+          description: Detalle de las validaciones (cuando aplica).
+
+    EstadoOK:
+      type: object
+      properties:
+        status: { type: string, example: OK }
+
+    Identity:
+      type: object
+      properties:
+        sub: { type: string }
+        username: { type: string }
+        roles:
+          type: array
+          items: { type: string }
+        clinicaIdClaim:
+          type: [string, "null"]
+          description: Claim `clinica_id` del token (informativo; la clínica real es la de la BD).
+        usuarioId: { type: string }
+        idpSub: { type: string }
+        activo: { type: boolean }
+        clinicaIdentificador:
+          type: [string, "null"]
+        rolCodigo: { type: string }
+
+    NuevaClinica:
+      type: object
+      required: [nombre, identificador, administrador]
+      properties:
+        nombre: { type: string }
+        identificador:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+        zonaHoraria:
+          type: string
+          default: America/Costa_Rica
+          description: Zona IANA.
+        administrador:
+          type: object
+          required: [username, password]
+          properties:
+            username: { type: string, minLength: 3, maxLength: 64 }
+            password: { type: string, minLength: 8 }
+            email: { type: string, format: email }
+            nombre: { type: string }
+            apellido: { type: string }
+
+    Clinica:
+      type: object
+      properties:
+        id: { type: string }
+        identificador: { type: string }
+        nombre: { type: string }
+        zonaHoraria: { type: string }
+        activo: { type: boolean }
+        creadoEn: { type: string }
+
+    ClinicaAdmin:
+      type: object
+      properties:
+        usuarioId: { type: string }
+        idpSub: { type: string }
+        username: { type: string }
+        rolCodigo: { type: string }
+
+    NuevoUsuario:
+      type: object
+      required: [username, password, rol]
+      properties:
+        username: { type: string }
+        password: { type: string, minLength: 8 }
+        rol:
+          type: string
+          enum: [adm_clinica, recepcion, profesional]
+        email: { type: string, format: email }
+        nombre: { type: string }
+        apellido: { type: string }
+
+    UsuarioAdmin:
+      type: object
+      properties:
+        id: { type: string }
+        idpSub: { type: string }
+        username: { type: string }
+        rolCodigo: { type: string }
+        activo: { type: boolean }
+        creadoEn: { type: string }
+
+    Especialidad:
+      type: object
+      properties:
+        id: { type: string }
+        codigo: { type: string }
+        nombre: { type: string }
+        activo: { type: boolean }
+
+    Servicio:
+      type: object
+      properties:
+        id: { type: string }
+        nombre: { type: string }
+        duracionMinutos: { type: integer }
+        especialidadId: { type: string }
+        activo: { type: boolean }
+
+    Profesional:
+      type: object
+      properties:
+        id: { type: string }
+        usuarioId: { type: string }
+        especialidadId: { type: string }
+        activo: { type: boolean }
+        servicios:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              nombre: { type: string }
+              duracionMinutos: { type: integer }
+
+    NuevoHorario:
+      type: object
+      required: [diaSemana, horaInicio, horaFin]
+      properties:
+        diaSemana:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: "1 = lunes … 7 = domingo."
+        horaInicio: { type: string, example: "09:00" }
+        horaFin: { type: string, example: "12:00" }
+        vigenteDesde: { type: string, format: date }
+        vigenteHasta: { type: string, format: date }
+
+    Horario:
+      type: object
+      properties:
+        id: { type: string }
+        profesionalId: { type: string }
+        diaSemana: { type: integer }
+        horaInicio: { type: string }
+        horaFin: { type: string }
+        vigenteDesde: { type: string, format: date }
+        vigenteHasta: { type: [string, "null"], format: date }
+        activo: { type: boolean }
+
+    Bloqueo:
+      type: object
+      properties:
+        id: { type: string }
+        profesionalId: { type: string }
+        inicio: { type: string, format: date-time }
+        fin: { type: string, format: date-time }
+        motivo: { type: string }
+        creadoEn: { type: string }
+
+    CitaEnConflicto:
+      type: object
+      properties:
+        id: { type: string }
+        inicio: { type: string, format: date-time }
+        fin: { type: string, format: date-time }
+
+    Espacio:
+      type: object
+      properties:
+        inicio: { type: string, format: date-time }
+        fin: { type: string, format: date-time }
+        horaLocal: { type: string, example: "09:00:00-06:00" }
+
+    Cita:
+      type: object
+      properties:
+        id: { type: string }
+        pacienteId: { type: string }
+        profesionalId: { type: string }
+        servicioId: { type: string }
+        inicio: { type: string, format: date-time }
+        duracionMinutos: { type: integer }
+        fin: { type: string, format: date-time }
+        estado:
+          type: string
+          enum: [reservada, atendida, ausente, cancelada, reprogramada]
+        canceladaEn: { type: [string, "null"], format: date-time }
+        motivoCancelacion: { type: [string, "null"] }
+        citaOrigenId: { type: [string, "null"] }
+        creadoEn: { type: string }
+
+    CitaAgenda:
+      type: object
+      properties:
+        id: { type: string }
+        inicio: { type: string, format: date-time }
+        fin: { type: string, format: date-time }
+        estado: { type: string }
+        pacienteId: { type: string }
+        pacienteNombre: { type: string }
+        servicioId: { type: string }
+        servicioNombre: { type: string }
+        profesionalId: { type: string }
+
+    NotaClinica:
+      type: object
+      properties:
+        id: { type: string }
+        citaId: { type: string }
+        profesionalId: { type: string }
+        contenido: { type: string }
+        creadoEn: { type: string }
+
+    NuevoPaciente:
+      type: object
+      required: [identificacion, nombre, fechaNacimiento]
+      properties:
+        identificacion: { type: string }
+        nombre: { type: string }
+        fechaNacimiento: { type: string, format: date }
+        contactos:
+          type: array
+          items: { $ref: "#/components/schemas/NuevoContacto" }
+
+    Paciente:
+      type: object
+      properties:
+        id: { type: string }
+        identificacion: { type: string }
+        nombre: { type: string }
+        fechaNacimiento: { type: string, format: date }
+        activo: { type: boolean }
+        contactos:
+          type: array
+          items: { $ref: "#/components/schemas/Contacto" }
+
+    NuevoContacto:
+      type: object
+      required: [tipoCodigo, valor]
+      properties:
+        tipoCodigo:
+          type: string
+          enum: [telefono, email, direccion]
+        valor: { type: string }
+        esPrincipal: { type: boolean }
+
+    Contacto:
+      type: object
+      properties:
+        id: { type: string }
+        pacienteId: { type: string }
+        tipoCodigo: { type: string }
+        valor: { type: string }
+        esPrincipal: { type: boolean }
+        activo: { type: boolean }
+
+    BitacoraEntrada:
+      type: object
+      properties:
+        id: { type: integer }
+        accion:
+          type: string
+          enum: [lectura, escritura]
+        entidad: { type: string }
+        entidadId: { type: string }
+        usuarioId: { type: string }
+        idpSub: { type: string }
+        pacienteId: { type: string }
+        ocurridoEn: { type: string, format: date-time }
+        requestId: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Nunca contiene valores sensibles.
+
+security:
+  - bearerAuth: []

@@ -207,10 +207,10 @@ una vez por rango (no por fecha).
 - **Pruebas**: 21 unitarias (cálculo puro + handlers con store falso),
   `TestIntegrationRF7RF8Disponibilidad` contra la pila real y seis pruebas de
   integración adicionales en
-  [`api/availability_rf7_cache_integration_test.go`](../api/availability_rf7_cache_integration_test.go)
+  [`api/internal/disponibilidad/availability_rf7_cache_integration_test.go`](../api/internal/disponibilidad/availability_rf7_cache_integration_test.go)
   que cubren MISS→HIT, invalidación por bloqueo, invalidación por cita
   reservada (I8), aislamiento entre clínicas, fallback si Redis cae y
   concurrencia.
-- **Benchmark**: [`api/availability_rf7_bench_test.go`](../api/availability_rf7_bench_test.go)
+- **Benchmark**: [`api/internal/disponibilidad/availability_rf7_bench_test.go`](../api/internal/disponibilidad/availability_rf7_bench_test.go)
   reporta que un HIT válido de Redis es ~3.3× más rápido que el cálculo directo
   desde PostgreSQL en el entorno medido (ver [`docs/cache-disponibilidad.md`](cache-disponibilidad.md)).

@@ -58,6 +58,9 @@ func NewRouter() *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"status": "OK"})
 	})
 
+	// Documentación: la especificación siempre; la UI solo en desarrollo.
+	registerSwagger(r)
+
 	// Módulos de dominio. El orden importa: las rutas con comodín (":id") y
 	// las estáticas del mismo prefijo no pueden cruzarse.
 	identidad.Register(r)

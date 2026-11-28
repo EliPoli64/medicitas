@@ -129,7 +129,7 @@ pertenezca a la misma clínica y tenga rol `profesional`. El documento
 |--------|--------|
 | `modelo-datos.md` | Actualizado: diccionario completo, justificación 1FN/2FN/3FN, semilla y roles con guion bajo |
 | SQL / seed | Roles con guion bajo (`adm_plataforma`); consistente |
-| `README.md` | Actualizado: ya no dice que el esquema no existe; `api/auth.go` ya implementa JWKS |
+| `README.md` | Actualizado: ya no dice que el esquema no existe; `api/internal/identidad/auth.go` ya implementa JWKS |
 
 ### 7. Módulos pendientes en el momento de la revisión original — implementados
 

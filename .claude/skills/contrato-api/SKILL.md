@@ -1,0 +1,1 @@
+../../../skills/contrato-api/SKILL.md

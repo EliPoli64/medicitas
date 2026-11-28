@@ -21,9 +21,9 @@ Regla de diseño: la API **no** confía un `clinica_id` del body/query para auto
 | [`id-provider/import/medicitas-realm.json`](../id-provider/import/medicitas-realm.json) | Realm importable |
 | [`id-provider/Dockerfile`](../id-provider/Dockerfile) | Copia `import/` a `/opt/keycloak/data/import/` |
 | [`docker-compose.yml`](../docker-compose.yml) | `keycloak` con `start-dev --import-realm` y `KC_HOSTNAME=localhost` (iss estable); `api` recibe `KC_ISSUER_URL` / `KC_JWKS_URL` |
-| [`api/auth.go`](../api/auth.go) | Valida JWT (JWKS, iss, exp) y expone `authRequired` / `requireRole` |
-| [`api/users.go`](../api/users.go) | `UserStore` / `loadDomainUser`: `sub` → `"Usuario"` |
-| [`api/db.go`](../api/db.go) | Pool Postgres (`pgx`) y ping para `/ready` |
+| [`api/internal/identidad/auth.go`](../api/internal/identidad/auth.go) | Valida JWT (JWKS, iss, exp) y expone `authRequired` / `requireRole` |
+| [`api/internal/identidad/usuarios.go`](../api/internal/identidad/usuarios.go) | `UserStore` / `loadDomainUser`: `sub` → `"Usuario"` |
+| [`api/internal/platform/postgres/postgres.go`](../api/internal/platform/postgres/postgres.go) | Pool Postgres (`pgx`) y ping para `/ready` |
 | [`.env.example`](../.env.example) | `KC_*`, `SEED_VERSION` y `SEED_USER_PASSWORD` |
 
 ## La API valida el token
@@ -78,7 +78,7 @@ curl -s "http://localhost:8080/pacientes?clinicaId=clinica-sur" \
 # Con recep-norte → solo pacientes de clinica-norte
 ```
 
-`plat-admin` → **403** (sin permiso de lectura de pacientes). Archivo: [`api/patients.go`](../api/patients.go).
+`plat-admin` → **403** (sin permiso de lectura de pacientes). Archivo: [`api/internal/pacientes/pacientes.go`](../api/internal/pacientes/pacientes.go).
 
 ## Asociación IdP ↔ Usuario
 
@@ -89,13 +89,13 @@ curl -s "http://localhost:8080/pacientes?clinicaId=clinica-sur" \
 | Postgres `"Usuario"."clinicaId"` | FK a `"Clinica"` | tenant de dominio (preferido para autorizar/aislar) |
 | Claim JWT `clinica_id` | atributo Keycloak | útil al cliente; la API no lo usa como única verdad |
 
-Archivos: [`api/db.go`](../api/db.go) (pool/pgx), [`api/users.go`](../api/users.go) (`UserStore.FindByIdpSub`, `loadDomainUser`).
+Archivos: [`api/internal/platform/postgres/postgres.go`](../api/internal/platform/postgres/postgres.go) (pool/pgx), [`api/internal/identidad/usuarios.go`](../api/internal/identidad/usuarios.go) (`UserStore.FindByIdpSub`, `loadDomainUser`).
 
 Códigos de rol en BD (`adm_plataforma`, `adm_clinica`, …) vs realm (`adm-plataforma`, …): el seed los alinea; `Can` / `requirePerm` usan el rol **JWT**.
 
 ## Autorización (matriz RF17)
 
-Tras validar el token y resolver el usuario de dominio, la API decide **qué operaciones** puede intentar el rol (`api/permissions.go`).
+Tras validar el token y resolver el usuario de dominio, la API decide **qué operaciones** puede intentar el rol (`api/internal/permisos/permisos.go`).
 
 - `Can(roles, op)` — permiso base de la matriz del enunciado (roles JWT).
 - `requirePerm(op)` — middleware en rutas de dominio (401 / 403); ya usado en `GET /pacientes`.
@@ -185,7 +185,7 @@ Verificado 2026-11-02: import OK; `recep-norte` mantiene `recep123`; `dra-garcia
 
 ## Admin API desde la API (RF1/RF2)
 
-La API no escribe usuarios a mano: [`api/keycloak_admin.go`](../api/keycloak_admin.go) provisiona identidades con la misma Admin API que usa el seed (`admin-cli` contra el realm master con `KC_BOOTSTRAP_ADMIN_*`, alcanzable por `KC_ADMIN_URL=http://keycloak:6767` dentro del Compose).
+La API no escribe usuarios a mano: [`api/internal/platform/keycloak/keycloak_admin.go`](../api/internal/platform/keycloak/keycloak_admin.go) provisiona identidades con la misma Admin API que usa el seed (`admin-cli` contra el realm master con `KC_BOOTSTRAP_ADMIN_*`, alcanzable por `KC_ADMIN_URL=http://keycloak:6767` dentro del Compose).
 
 - `POST /clinicas` (RF1) crea el usuario con rol de realm `adm-clinica` y atributo `clinica_id` = identificador de la clínica nueva; el `sub` devuelto por Keycloak se guarda como `"Usuario"."idpSub"`.
 - Orden **IdP → Postgres** (obligado: `idpSub` es `NOT NULL UNIQUE`) con **compensación**: si la transacción de dominio falla, se elimina la identidad recién creada. No hay XA entre servicios; una caída entre ambos pasos deja una identidad huérfana que no alcanza dato de ninguna clínica (sin fila `"Usuario"` no hay tenant, I5 se sostiene).
@@ -200,13 +200,13 @@ Criterio del enunciado (*Identidad delegada*): realm/client al levantar, firma c
 | 1 | Keycloak en Compose con realm versionado | `id-provider/import/medicitas-realm.json` + servicio `keycloak` |
 | 2 | Client `api` + 4 roles de la matriz | mismo JSON |
 | 3 | Claim `clinica_id` en access token | mapper + atributo de usuario |
-| 4 | API valida firma RS256 / iss / exp vía JWKS | `api/auth.go` + tests |
-| 5 | Roles JWT → operaciones RF17 | `api/permissions.go`, `GET /permisos` |
-| 6 | Asociación IdP ↔ clínica documentada e implementada | `"Usuario"."idpSub"` = JWT `sub`; `api/users.go` |
+| 4 | API valida firma RS256 / iss / exp vía JWKS | `api/internal/identidad/auth.go` + tests |
+| 5 | Roles JWT → operaciones RF17 | `api/internal/permisos/permisos.go`, `GET /permisos` |
+| 6 | Asociación IdP ↔ clínica documentada e implementada | `"Usuario"."idpSub"` = JWT `sub`; `api/internal/identidad/usuarios.go` |
 | 7 | Clínica de dominio desde Postgres (no body/query) | `GET /pacientes` ignora `?clinicaId=` |
 | 8 | Claim JWT alineado con BD (si viene) | `assertClinicaClaimAligned` → 403 si diverge |
 | 9 | Rutas protegidas con patrón `secure(op)` | `requirePerm` + `loadDomainUser` |
-| 10 | `/ready` refleja dependencia real de Postgres | Ping en `api/db.go` |
+| 10 | `/ready` refleja dependencia real de Postgres | Ping en `api/internal/platform/postgres/postgres.go` |
 | 11 | Colección de peticiones versionada | [`docs/http/identidad.http`](http/identidad.http) |
 | 12 | Test de integración contra Compose | `go test -tags=integration` (`identity_integration_test.go`) |
 
