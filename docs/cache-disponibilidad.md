@@ -705,7 +705,7 @@ BenchmarkRF7_RedisHit-12     3772     309720 ns/op     5773 B/op     74 allocs/o
 
 ## 13. Referencias
 
-- Enunciado: [`spec.md`](../spec.md) — RF7, RF8, I7, I8 y criterios de aceptación.
+- Enunciado: [`enunciado-etapa1.md`](enunciado-etapa1.md) — RF7, RF8, I7, I8 y criterios de aceptación.
 - Código: [`api/internal/platform/availabilitycache/`](../api/internal/platform/availabilitycache/).
 - Loader RF7: [`api/internal/disponibilidad/loader.go`](../api/internal/disponibilidad/loader.go).
 - Integración API: [`api/internal/disponibilidad/disponibilidad.go`](../api/internal/disponibilidad/disponibilidad.go), [`api/internal/disponibilidad/cache_runtime.go`](../api/internal/disponibilidad/cache_runtime.go).

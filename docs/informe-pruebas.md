@@ -7,7 +7,7 @@ verificación.
 
 Fuentes:
 
-- Enunciado: [`spec.md`](../spec.md)
+- Enunciado: [`enunciado-etapa1.md`](enunciado-etapa1.md)
 - Esquema SQL: [`db/migrations/01_schema.sql`](../db/migrations/01_schema.sql)
 - Migraciones RLS/perfiles: [`db/migrations/03_rls.sql`](../db/migrations/03_rls.sql), [`db/migrations/04_db_roles_matrix.sql`](../db/migrations/04_db_roles_matrix.sql)
 - Caché: [`docs/cache-disponibilidad.md`](cache-disponibilidad.md)
@@ -66,7 +66,7 @@ Requiere PostgreSQL y Redis accesibles desde el host:
 cd api
 DB_HOST=localhost DB_PORT=5432 DB_USER=medicitas DB_PASSWORD=cambiar_en_local DB_NAME=medicitas \
 REDIS_ADDR=localhost:6379 REDIS_DB=15 \
-  go test -tags=integration -run '^$' -bench '^BenchmarkRF7' -benchmem -count=5 .
+  go test -tags=integration -run '^$' -bench '^BenchmarkRF7' -benchmem -count=5 ./internal/disponibilidad
 ```
 
 ## Trazabilidad RF ↔ pruebas

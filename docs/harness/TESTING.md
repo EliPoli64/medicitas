@@ -1,0 +1,58 @@
+# Testing
+
+## Gate
+
+```bash
+./scripts/gate.sh                    # go vet + unitarias + integración + Etapa 2
+./scripts/gate.sh --sin-integracion  # sin la pila
+```
+
+Corre en Linux, macOS, WSL y Git Bash. La integración se omite, avisando, si la
+API no responde en `API_BASE`. Antes de cada commit: todo en verde.
+
+## Qué probar y cómo
+
+- **Bug:** primero la prueba que falla por la razón reportada; verla roja; luego el arreglo.
+- **Unitarias de la API** (`api/internal/<dominio>/*_test.go`): handlers con stores falsos
+  (`testsupport`). Sin Docker.
+- **Integración** (`//go:build integration`): contra Postgres, Redis y Keycloak reales. Datos con
+  `testsupport/fixtures`; cada prueba crea su propia clínica.
+- **Fuente de la extracción** (`platform/postgres/origen_etl_integration_test.go`): garantías del
+  OLTP que el pipeline necesita (marca de tiempo, reprogramación, empates, sin borrado). Cuando
+  se agregue `version` a `Cita`, se prueba aquí primero.
+- **Control de Etapa 2** (`etapa2/tests/`, `unittest` de la biblioteca estándar): datos fijos,
+  esperados hechos a mano y un oráculo en Python puro. Sin dependencias.
+- **Pipeline PySpark** (cuando exista): lógica en funciones puras sobre DataFrames; Spark local y
+  Parquet en una carpeta temporal. Casos de bajo costo y alto riesgo: ventana y empates del corte,
+  orden por versión, deduplicación entre corridas, reescritura de una partición, las cuatro
+  fórmulas con denominador nulo, SCD2 sin solapes.
+- **Regla del esperado:** el resultado esperado nunca sale del mismo cálculo que se evalúa. Los
+  esperados viven en `etapa2/control/esperado.json`.
+- Una prueba nueva se nombra con su requisito: `TestE2_8_...`, `test_E2_9_b_...`, `TestIntegrationRF9...`.
+- Identificadores únicos en integración: `testsupport/fixtures.Sufijo()` (no el reloj).
+- Imports entre dominios: `api/internal/httpapi/arquitectura_test.go` exige la convención 7 con lista de excepciones.
+- Invariantes del motor: integración en `api/internal/platform/postgres` (p. ej. `TestRF10_ReprogramadaSinCitaHijaSeRechaza`).
+
+## Comprobar que una prueba sirve
+
+Muta el código (o la copia del oráculo) y mira que la prueba falle. Las 20 pruebas del control
+se verificaron así: contar `reprogramada` en el denominador de cancelación, o dejar que una
+versión atrasada reemplace, rompe 2 y 7 pruebas respectivamente.
+
+## Variables de las pruebas de integración
+
+`DB_HOST`, `DB_PORT` (por defecto **5432**; debe igualar `POSTGRES_PORT` en tu `.env`),
+`DB_USER`, `DB_PASSWORD`, `DB_NAME`, `REDIS_ADDR`, `API_BASE`, `KC_TOKEN_URL`.
+`scripts/gate.sh` y `scripts/e2e-smoke.sh` leen `DB_PORT` desde `.env`. Detalle en
+SETUP.md §7 y `skills/pruebas`.
+
+## Lo que las pruebas no muestran
+
+El tablero de Superset a ojo, filtros y caché vistos desde el navegador, recursos de la máquina.
+Se reportan como "no verificado" salvo que se haya visto.
+
+## Trampas de herramientas (Windows)
+
+- Smoke en Git Bash: una comprobación RF15 (tilde) falla por `jq.exe` (ver LESSONS 2026-11-28).
+- Escribir archivos con `Set-Content`/`Out-File` mete BOM o CRLF; normaliza a UTF-8 sin BOM y LF.
+- Si otro Postgres ocupa 5432 en el host, cambia `POSTGRES_PORT` en `.env` y alinea `DB_PORT`.

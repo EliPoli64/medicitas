@@ -133,6 +133,10 @@ no se expone. La especificación vive en
 
 ## 7. Pruebas
 
+Todo junto, antes de cada commit (vet, unitarias, integración si la pila está
+arriba, y las pruebas de Etapa 2): `./scripts/gate.sh`. Lee `POSTGRES_PORT` de
+`.env` para no correr contra otra base del host.
+
 ```bash
 # 1) Unitarias (no necesitan Docker)
 cd api && go test ./...
@@ -149,13 +153,29 @@ cd api && go test -tags=integration ./...
 Variables de entorno que usan las pruebas de integración (con valores por
 defecto): `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`,
 `REDIS_ADDR`, `REDIS_PASSWORD`, `REDIS_DB`, `API_BASE`, `KC_TOKEN_URL`.
+**`DB_PORT` por defecto es 5432** (como en `.env.example`); debe ser igual a
+`POSTGRES_PORT` de tu `.env` si lo cambiaste. `scripts/gate.sh` y
+`scripts/e2e-smoke.sh` ya leen ese valor del archivo; si corres `go test` a
+mano, exporta `DB_PORT` en consecuencia.
+
+El smoke `scripts/e2e-smoke.sh` corre en Linux, macOS (bash 3.2, `date` BSD) y
+Git Bash: las fechas las calcula el Postgres de la pila, no el host.
+**Windows (Git Bash):** hace falta `jq` (`winget install jqlang.jq`). El
+`jq.exe` estropea UTF-8 y falla 1 comprobación (nota con tilde, RF15); solo
+entorno. `gate.sh` y `go test` sí corren en Windows sin esa limitación.
 
 Sin Go en el host:
 
 ```bash
 docker run --rm -v "$PWD/api:/src:z" -w /src golang:1.25-alpine go test ./...
-docker run --rm --network host -v "$PWD/api:/src:z" -w /src golang:1.25-alpine go test -tags=integration ./...
+docker run --rm --add-host=host.docker.internal:host-gateway \
+  -e DB_HOST=host.docker.internal -e DB_PORT="${POSTGRES_PORT:-5432}" -e DB_PASSWORD="$POSTGRES_PASSWORD" \
+  -e REDIS_ADDR=host.docker.internal:6379 -e API_BASE=http://host.docker.internal:8080 \
+  -e KC_TOKEN_URL=http://host.docker.internal:6767/realms/medicitas/protocol/openid-connect/token \
+  -v "$PWD/api:/src:z" -w /src golang:1.25-alpine go test -tags=integration ./...
 ```
+
+(`--network host` no alcanza los puertos publicados en Docker Desktop; `./scripts/e2e-smoke.sh --with-go` ya arma este comando con los puertos del `.env`.)
 
 ## 8. Problemas frecuentes
 
@@ -190,3 +210,14 @@ docker compose exec redis redis-cli                     # consola de Redis
 docker compose restart api        # reiniciar solo la API
 docker compose down -v            # reset completo
 ```
+
+## 11. Skills de agentes (Linux y Windows)
+
+Las skills viven en `skills/`; los agentes las buscan también en
+`.claude/skills/` y `.opencode/skill/` (enlaces a `skills/`). Cursor usa
+`.cursor/rules/medicitas.mdc` y puede leer `skills/` directo.
+
+| Sistema | Qué hacer |
+|---------|-----------|
+| **Linux / macOS** | Nada tras el clone: `core.symlinks` ya es `true` y git crea los enlaces. |
+| **Windows** | Tras clone o pull: `powershell -ExecutionPolicy Bypass -File scripts/link-skills.ps1` (junctions/hardlinks, sin admin). O Modo desarrollador + `git config core.symlinks true` y re-checkout de `.claude` y `.opencode`. Si no aplica, lee `skills/<nombre>/SKILL.md` (AGENTS.md y la regla de Cursor apuntan ahí). |

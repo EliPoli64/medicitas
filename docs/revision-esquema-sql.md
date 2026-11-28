@@ -1,6 +1,6 @@
 # Revisión del esquema SQL — MediCitas
 
-Documento de revisión del modelo de datos implementado en [`db/migrations/01_schema.sql`](../db/migrations/01_schema.sql), contrastado con [`spec.md`](../spec.md), [`esquema-er.md`](esquema-er.md) y [`modelo-datos.md`](modelo-datos.md).
+Documento de revisión del modelo de datos implementado en [`db/migrations/01_schema.sql`](../db/migrations/01_schema.sql), contrastado con [`enunciado-etapa1.md`](enunciado-etapa1.md), [`esquema-er.md`](esquema-er.md) y [`modelo-datos.md`](modelo-datos.md).
 
 **Alcance:** solo hallazgos. Este documento **no** aplica cambios al DDL.
 

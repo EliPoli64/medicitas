@@ -9,7 +9,7 @@ Proyecto del curso de Arquitectura e Ingeniería de Datos (Bases de Datos 2).
 **Integrantes:** Matías Benavides Sandoval · Cristian Borbon Martínez ·
 Elías Ramírez Hernández
 
-Enunciado del curso: [`spec.md`](spec.md) · Puesta en marcha:
+Enunciados: [Etapa 1](docs/enunciado-etapa1.md) · [Etapa 2](spec.md) · Puesta en marcha:
 [`SETUP.md`](SETUP.md) · Instrucciones para agentes: [`AGENTS.md`](AGENTS.md)
 
 ## Servicios
@@ -52,7 +52,7 @@ Detalle de variables, tokens, pruebas y troubleshooting: [`SETUP.md`](SETUP.md).
 ├── docker-compose.yml    # api + db + keycloak + redis + seed
 ├── AGENTS.md             # Instrucciones operativas para agentes
 ├── SETUP.md              # Instalación paso a paso
-└── spec.md               # Enunciado del curso
+└── spec.md               # Enunciado de la Etapa 2 (OLAP)
 ```
 
 La API está organizada en **módulos por dominio** (`identidad`, `clinicas`,

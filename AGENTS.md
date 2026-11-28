@@ -5,8 +5,24 @@ este repositorio. El idioma del proyecto y de su documentación es **español**.
 
 MediCitas es una plataforma SaaS multi-tenant de gestión de citas médicas:
 API REST en Go (Gin), PostgreSQL con RLS, Keycloak para identidad y Redis
-para la caché de disponibilidad. Es la Etapa 1 (OLTP) del curso de
-Arquitectura e Ingeniería de Datos.
+para la caché de disponibilidad. Etapa 1 (OLTP) está entregada; Etapa 2
+(capa analítica OLAP con Spark, Airflow y Superset) está en curso en la rama
+`olap-dev`. Curso de Arquitectura e Ingeniería de Datos.
+
+## Antes de empezar
+
+1. Lee este archivo y luego [`docs/harness/LESSONS.md`](docs/harness/LESSONS.md)
+   (errores que no se repiten).
+2. Mira [`docs/harness/FEATURES.md`](docs/harness/FEATURES.md) (qué existe) y
+   [`docs/harness/ROADMAP.md`](docs/harness/ROADMAP.md) (qué falta, con su
+   requisito y su prueba).
+3. Lee [`docs/harness/TESTING.md`](docs/harness/TESTING.md): el gate y qué no
+   se puede probar.
+4. `git status` y `git log --oneline -15`: rama actual y qué está sin commitear.
+5. Skills: `skills/ponytail` aplica **siempre**. En Windows, si
+   `.claude/skills/` son archivos de texto y no enlaces, mira
+   [`SETUP.md`](SETUP.md#11-skills-de-agentes-linux-y-windows); las rutas de `skills/` funcionan
+   igual leyéndolas directo.
 
 ## Mapa del repositorio
 
@@ -28,11 +44,14 @@ Arquitectura e Ingeniería de Datos.
 ├── docs/                   # Documentación (ver índice abajo)
 │   ├── api/                # Contratos narrativos por dominio
 │   ├── diagramas/          # Diagramas de secuencia (Mermaid)
+│   ├── harness/            # FEATURES, ROADMAP, LESSONS, TESTING
 │   └── http/               # Colecciones .http por requisito
-├── scripts/                # e2e-smoke.sh, smoke-identidad.ps1
+├── etapa2/                 # Etapa 2 (OLAP): control/ (datos y esperados), tests/
+├── scripts/                # gate.sh, link-skills.ps1, e2e-smoke.sh, smoke-identidad.ps1
 ├── skills/                 # Skills de este proyecto (ver más abajo)
+├── .cursor/                # Regla siempre activa y subagentes (agents/)
 ├── docker-compose.yml      # api + db + keycloak + redis + seed
-└── spec.md                 # Enunciado del curso
+└── spec.md                 # Enunciado de la Etapa 2 (OLAP)
 ```
 
 ## Comandos canónicos
@@ -71,8 +90,62 @@ Si el host no tiene Go: `docker run --rm -v "$PWD/api:/src:z" -w /src golang:1.2
 7. **Los módulos no se importan entre sí.** Un dominio depende de
    `internal/platform` y de lo que se le inyecta; si hace falta algo de otro
    dominio, se inyecta una función (ver la invalidación por servicio).
+   `identidad` y `permisos` son el núcleo compartido; las excepciones vigentes
+   están listadas y se verifican en `api/internal/httpapi/arquitectura_test.go`.
 8. **El README enlaza, no duplica.** La documentación vive en `docs/`.
 
+## Presupuesto de contexto
+
+1. **Coordinar, no hacer.** Si la tarea tiene más de 2 pasos, el chat principal
+   es coordinador: delega cada paso a un subagente (uno por paso, en serie,
+   nunca en paralelo sobre los mismos archivos) y conserva solo su reporte.
+   Pasos mecánicos (docs, renombres, pruebas de tabla, config) van a
+   `medicitas-step`; pasos difíciles (concurrencia, transacciones, parsing,
+   un bug raro) van a `medicitas-hard`. Ambos están fijados en
+   `.cursor/agents/`; no se lanza un subagente sin fijar ni variantes Fast.
+2. **Briefing** = texto del paso + pistas de archivos + el gate. **Reporte** =
+   máximo ~10 líneas: qué cambió, archivos, hash del commit, resultado del
+   gate, bloqueos. Sin diffs ni logs pegados.
+3. **Lectura estrecha.** Busca con `rg -n` y lee solo el rango necesario.
+   No releas un archivo que acabas de editar.
+4. **Comandos silenciosos.** Itera con `go test ./internal/<módulo>`; el gate
+   completo una vez por paso, al final. Si falla, mira solo el primer error.
+5. **Sin trabajo extra.** Sin pruebas ni verificaciones que el paso no pida.
+6. **Estado corto.** Sin narración entre llamadas. Reporte final: una línea por
+   paso (hash + una frase) y los pendientes.
+
+## Gate (antes de cada commit)
+
+```bash
+./scripts/gate.sh          # vet + unitarias (+ integración si la pila está arriba) + Etapa 2
+```
+
+Verde completo o no hay commit. Sin Git Bash ni WSL, los comandos están dentro
+del script.
+
+## Bucle TDD
+
+1. **Bug:** primero la prueba que falla por la razón reportada; córrela y
+   mira cómo falla.
+2. **Rojo → verde:** el cambio más pequeño que la pasa (`skills/ponytail`). Sin
+   refactors de paso.
+3. **Refactor** con todo en verde, en commit aparte.
+4. **Feature:** la lógica va en una función pura que se prueba; el handler o el
+   job quedan delgados. Nombra cada prueba con el requisito (`RF9`, `I5`,
+   `E2-8`).
+5. Lo que no se puede probar automático (tablero de Superset a ojo, hardware)
+   se reporta como "no verificado".
+6. **Commits** con `skills/commit-work`: Conventional Commits, uno por cambio
+   lógico, sin `git add .`. Se commitea al terminar un bloque de trabajo, no
+   paso a paso. Push solo cuando el equipo lo pide.
+
+## Después de cada tarea
+
+- Un error que costó tiempo → entrada en `docs/harness/LESSONS.md`.
+- Comportamiento nuevo o cambiado → `FEATURES.md`. Lo que falta →
+  `ROADMAP.md`. Patrón de prueba nuevo → `TESTING.md`.
+- Cada archivo respeta su presupuesto de líneas: se reemplaza lo viejo en vez
+  de acumular. El README no lleva avance.
 ## Definition of Done
 
 Un cambio está terminado cuando incluye:
@@ -88,10 +161,15 @@ Un cambio está terminado cuando incluye:
 ## Skills del proyecto
 
 En `skills/` (formato `SKILL.md`, enlazados desde `.claude/skills/` y
-`.opencode/skill/` para los agentes que losdetectan automáticamente):
+`.opencode/skill/` para los agentes que los detectan automáticamente):
 
 | Skill | Para qué |
 |-------|----------|
+| `ponytail` | **Siempre activa**: el cambio mínimo y completo |
+| `test-driven-development` | Ciclo rojo-verde-refactor |
+| `commit-work` | Commits convencionales, atómicos y seguros |
+| `golang-testing`, `golang-code-style` | Pruebas y estilo en Go |
+| `bash-defensive-patterns` | Scripts de `scripts/` y arranque |
 | `nuevo-endpoint` | Checklist completo al agregar un endpoint |
 | `migracion-db` | Convenciones de migraciones, RLS y perfiles SQL |
 | `pruebas` | Cómo correr y escribir pruebas; qué cubre cada suite |
@@ -113,10 +191,12 @@ En `skills/` (formato `SKILL.md`, enlazados desde `.claude/skills/` y
 | `docs/cache-disponibilidad.md` | Diseño de la caché |
 | `docs/disponibilidad.md` | Cálculo de RF7/RF8 e índices con `EXPLAIN` |
 | `docs/diagramas/*.md` | Diagramas de secuencia de los flujos críticos |
+| `docs/harness/*.md` | Harness: qué existe, qué falta, lecciones, pruebas |
 | `docs/informe-pruebas.md` | Trazabilidad RF/I ↔ pruebas |
 | `docs/division-trabajo.md` | Reparto de responsabilidades |
 | `SETUP.md` | Instalación y puesta en marcha paso a paso |
-| `spec.md` | Enunciado del curso |
+| `spec.md` | Enunciado de la Etapa 2 (OLAP) |
+| `docs/enunciado-etapa1.md` | Enunciado de la Etapa 1 (OLTP) |
 
 ## Comandos de la base de datos
 
