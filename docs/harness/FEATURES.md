@@ -47,13 +47,13 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 
 | Fecha | Feature | Requisitos | Pruebas | Commit |
 |-------|---------|------------|---------|--------|
-| 2026-11-28 | Gate, harness y subagentes | R9 | `./scripts/gate.sh` | sin commit |
-| 2026-11-28 | Skills en el proyecto (Linux y Windows) | R9 | `link-skills.ps1` en Windows | sin commit |
-| 2026-11-28 | Control de Etapa 2 y oráculo | E2-5, E2-8, E2-9, SCD2 | `etapa2/tests` (20) | sin commit |
-| 2026-11-28 | Garantías del OLTP como fuente | E2-1, E2-2, E2-8 | `TestE2_*` (4) | sin commit |
-| 2026-11-28 | Fixtures únicos (`fixtures.Sufijo`) | I1 | integración paralela estable | sin commit |
-| 2026-11-28 | Timeouts HTTP, límite 1 MiB, 500 seguros | R9 | unitarias handlers | sin commit |
-| 2026-11-28 | Migración 06 reprogramación + triggers | I1, RF10 | `TestRF10_ReprogramadaSinCitaHijaSeRechaza` | sin commit |
-| 2026-11-28 | Smoke portable y `--with-go` sin host net | R9 | `e2e-smoke.sh` | sin commit |
-| 2026-11-28 | Bind 127.0.0.1 y API non-root | R9 | compose + integración | sin commit |
-| 2026-11-28 | Prueba arquitectura imports dominio | conv. 7 | `arquitectura_test.go` | sin commit |
+| 2026-11-28 | Gate, harness y subagentes | R9 | `./scripts/gate.sh` | 7ea9f7c |
+| 2026-11-28 | Skills en el proyecto (Linux y Windows) | R9 | `link-skills.ps1` en Windows | bf3626b, 4d9eb3c, d1a2c1e |
+| 2026-11-28 | Control de Etapa 2 y oráculo | E2-5, E2-8, E2-9, SCD2 | `etapa2/tests` (20) | 6cf5dac |
+| 2026-11-28 | Garantías del OLTP como fuente | E2-1, E2-2, E2-8 | `TestE2_*` (4) | 6cf5dac |
+| 2026-11-28 | Fixtures únicos (`fixtures.Sufijo`) | I1 | integración paralela estable | a008471 |
+| 2026-11-28 | Timeouts HTTP, límite 1 MiB, 500 seguros | R9 | unitarias handlers | a50bcd8 |
+| 2026-11-28 | Migración 06 reprogramación + triggers | I1, RF10 | `TestRF10_ReprogramadaSinCitaHijaSeRechaza` | 8c78189 |
+| 2026-11-28 | Smoke portable y `--with-go` sin host net | R9 | `e2e-smoke.sh` | 46f71cc |
+| 2026-11-28 | Bind 127.0.0.1 y API non-root | R9 | compose + integración | d1b399b |
+| 2026-11-28 | Prueba arquitectura imports dominio | conv. 7 | `arquitectura_test.go` | 3bfa546 |
