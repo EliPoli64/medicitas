@@ -199,7 +199,7 @@ una vez por rango (no por fecha).
   fin hacia abajo al pasar a minutos, para que ningún espacio calculado pueda
   ser rechazado por el trigger.
 - **Caché**: el cálculo está cableado como `LoaderFunc` de
-  [`api/internal/availabilitycache`](../api/internal/availabilitycache/cache.go).
+  [`api/internal/platform/availabilitycache`](../api/internal/platform/availabilitycache/cache.go).
   RF7 consulta la caché cuando está disponible y valida cada HIT contra
   `AgendaVersion` en PostgreSQL (doble barrera: epochs + versión). Ver
   [`docs/cache-disponibilidad.md`](cache-disponibilidad.md) para el diseño

@@ -121,6 +121,9 @@ services:
       KC_REALM: ${KC_REALM}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      # UI de Swagger en /swagger (solo desarrollo; la especificación siempre
+      # está disponible en /openapi.yaml). SWAGGER_ENABLED=1 en .env la activa.
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-0}
     ports:
       - "${API_PORT:-8080}:${API_PORT:-8080}"
     depends_on:
