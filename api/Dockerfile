@@ -14,7 +14,10 @@ FROM alpine:3.22
 # Zonas IANA (America/Costa_Rica, etc.) para RF20/RF21.
 RUN apk add --no-cache tzdata
 
+RUN adduser -D -H -u 10001 medicitas
+
 COPY --from=builder /medicitas-api /usr/local/bin/medicitas-api
 EXPOSE 8080
 
+USER medicitas
 ENTRYPOINT ["medicitas-api"]

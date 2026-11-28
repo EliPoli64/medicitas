@@ -30,3 +30,6 @@ node_modules/
 *~
 .DS_Store
 Thumbs.db
+
+# PDF del curso (no versionar)
+docs/PY-Etapa2-OLAP.pdf
