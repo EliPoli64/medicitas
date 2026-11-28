@@ -7,7 +7,7 @@ COPY go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o /medicitas-api .
+RUN CGO_ENABLED=0 GOOS=linux go build -o /medicitas-api ./cmd/server
 
 FROM alpine:3.22
 
