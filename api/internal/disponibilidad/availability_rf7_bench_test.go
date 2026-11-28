@@ -57,7 +57,7 @@ func setupBenchRF7Env(b *testing.B) *benchRF7Env {
 	b.Cleanup(func() { nowFn = prevNow })
 
 	store := newIntegrationRedisStoreForVersion(b)
-	prefix := fmt.Sprintf("medicitas-bench-%d", time.Now().UnixNano())
+	prefix := fmt.Sprintf("medicitas-bench-%s", fixtures.Sufijo())
 	cleanupPrefixFromStore(b, store, prefix)
 
 	cfg := availabilitycache.DefaultConfig()

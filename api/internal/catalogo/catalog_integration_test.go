@@ -22,6 +22,7 @@ import (
 	"medicitas/api/internal/identidad"
 	"medicitas/api/internal/testsupport/env"
 	apitest "medicitas/api/internal/testsupport/api"
+	"medicitas/api/internal/testsupport/fixtures"
 )
 
 func TestIntegrationRF2aRF4Catalogo(t *testing.T) {
@@ -32,7 +33,7 @@ func TestIntegrationRF2aRF4Catalogo(t *testing.T) {
 	apitest.WaitReady(t, client, apiBase+"/ready")
 
 	// --- Fixtures: clínica propia del test (RF1) y su admin ---
-	suffix := fmt.Sprintf("%d", time.Now().Unix()%1000000)
+	suffix := fixtures.Sufijo()
 	ident := "clinica-cat-" + suffix
 	admUser := "adm-cat-" + suffix
 	platTok := apitest.FetchToken(t, client, tokenURL, "plat-admin", "plat123")

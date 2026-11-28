@@ -31,16 +31,16 @@ func TestIntegrationRLS(t *testing.T) {
 
 	norte := fixtures.NewUUID()
 	sur := fixtures.NewUUID()
-	suf := time.Now().UnixNano()
+	suf := fixtures.Sufijo()
 	fixtures.MustExec(ctx, t, super, `
 INSERT INTO "Clinica" ("id", "identificador", "nombre")
 VALUES ($1::uuid, $2, 'RLS norte'), ($3::uuid, $4, 'RLS sur')`,
-		norte, fmt.Sprintf("rls-norte-%d", suf), sur, fmt.Sprintf("rls-sur-%d", suf))
+		norte, fmt.Sprintf("rls-norte-%s", suf), sur, fmt.Sprintf("rls-sur-%s", suf))
 	fixtures.MustExec(ctx, t, super, `
 INSERT INTO "Paciente" ("clinicaId", "identificacion", "nombre", "fechaNacimiento")
 VALUES ($1::uuid, $2, 'Paciente norte', '1990-01-01'),
        ($3::uuid, $4, 'Paciente sur', '1991-02-02')`,
-		norte, fmt.Sprintf("rn-%d", suf), sur, fmt.Sprintf("rs-%d", suf))
+		norte, fmt.Sprintf("rn-%s", suf), sur, fmt.Sprintf("rs-%s", suf))
 	t.Cleanup(func() {
 		_, _ = super.Exec(`DELETE FROM "Paciente" WHERE "clinicaId" IN ($1::uuid, $2::uuid)`, norte, sur)
 		_, _ = super.Exec(`DELETE FROM "Clinica" WHERE "id" IN ($1::uuid, $2::uuid)`, norte, sur)
@@ -74,12 +74,12 @@ SELECT set_config('app.rol', 'recepcion', true),
 		}
 		if _, err := tx.ExecContext(ctx, `
 INSERT INTO "Paciente" ("clinicaId", "identificacion", "nombre", "fechaNacimiento")
-VALUES ($1::uuid, $2, 'Propio', '1992-03-03')`, norte, fmt.Sprintf("propio-%d", suf)); err != nil {
+VALUES ($1::uuid, $2, 'Propio', '1992-03-03')`, norte, fmt.Sprintf("propio-%s", suf)); err != nil {
 			t.Fatalf("INSERT en la clínica propia: %v", err)
 		}
 		_, insertErr = tx.ExecContext(ctx, `
 INSERT INTO "Paciente" ("clinicaId", "identificacion", "nombre", "fechaNacimiento")
-VALUES ($1::uuid, $2, 'Fuga', '1992-03-03')`, sur, fmt.Sprintf("fuga-%d", suf))
+VALUES ($1::uuid, $2, 'Fuga', '1992-03-03')`, sur, fmt.Sprintf("fuga-%s", suf))
 	})
 	var pgErr *pgconn.PgError
 	if !errors.As(insertErr, &pgErr) || pgErr.Code != "42501" {

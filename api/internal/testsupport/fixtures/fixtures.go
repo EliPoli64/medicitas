@@ -22,6 +22,13 @@ type Execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
+// Sufijo devuelve 12 caracteres hex aleatorios, únicos entre procesos de prueba en paralelo (a diferencia del reloj).
+func Sufijo() string {
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	return fmt.Sprintf("%x", b)
+}
+
 // NewUUID devuelve un uuid v4 aleatorio.
 func NewUUID() string {
 	var b [16]byte
@@ -56,8 +63,8 @@ func ProximoLunesLocal() (time.Time, int) {
 // servicio y asociación profesional-servicio. Devuelve los ids.
 func AgendaVersion(t testing.TB, db *sql.DB) (clinicaID, profesionalID, servicioID, usuarioID string) {
 	t.Helper()
-	sufNum := time.Now().UnixNano()
-	ident := fmt.Sprintf("clinica-%d", sufNum)
+	suf := Sufijo()
+	ident := fmt.Sprintf("clinica-%s", suf)
 
 	clinicaID = NewUUID()
 	usuarioID = NewUUID()
@@ -80,16 +87,16 @@ func AgendaVersion(t testing.TB, db *sql.DB) (clinicaID, profesionalID, servicio
 		clinicaID, ident, "Clínica "+ident)
 	MustExec(ctx, t, db,
 		`INSERT INTO "Usuario" ("id", "idpSub", "clinicaId", "rolId", "activo") VALUES ($1::uuid, $2, $3::uuid, $4::uuid, true)`,
-		usuarioID, fmt.Sprintf("idp-%d", sufNum), clinicaID, rolID)
+		usuarioID, fmt.Sprintf("idp-%s", suf), clinicaID, rolID)
 	MustExec(ctx, t, db,
 		`INSERT INTO "Especialidad" ("id", "codigo", "nombre") VALUES ($1::uuid, $2, $3)`,
-		especialidadID, fmt.Sprintf("esp-%d", sufNum), fmt.Sprintf("Especialidad %d", sufNum))
+		especialidadID, fmt.Sprintf("esp-%s", suf), fmt.Sprintf("Especialidad %s", suf))
 	MustExec(ctx, t, db,
 		`INSERT INTO "Profesional" ("id", "clinicaId", "usuarioId", "especialidadId", "activo") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, true)`,
 		profesionalID, clinicaID, usuarioID, especialidadID)
 	MustExec(ctx, t, db,
 		`INSERT INTO "Servicio" ("id", "clinicaId", "nombre", "duracionMinutos", "especialidadId", "activo") VALUES ($1::uuid, $2::uuid, $3, 30, $4::uuid, true)`,
-		servicioID, clinicaID, fmt.Sprintf("Servicio %d", sufNum), especialidadID)
+		servicioID, clinicaID, fmt.Sprintf("Servicio %s", suf), especialidadID)
 	MustExec(ctx, t, db,
 		`INSERT INTO "ProfesionalServicio" ("clinicaId", "profesionalId", "servicioId") VALUES ($1::uuid, $2::uuid, $3::uuid)`,
 		clinicaID, profesionalID, servicioID)
@@ -104,9 +111,10 @@ func HorarioYPaciente(t testing.TB, db *sql.DB, clinicaID, profesionalID string)
 	t.Helper()
 	ctx := context.Background()
 	pacienteID = NewUUID()
+	suf := Sufijo()
 	MustExec(ctx, t, db,
 		`INSERT INTO "Paciente" ("id", "clinicaId", "identificacion", "nombre", "fechaNacimiento") VALUES ($1::uuid, $2::uuid, $3, $4, '2000-01-01')`,
-		pacienteID, clinicaID, fmt.Sprintf("id-%d", time.Now().UnixNano()), fmt.Sprintf("Paciente %d", time.Now().UnixNano()))
+		pacienteID, clinicaID, fmt.Sprintf("id-%s", suf), fmt.Sprintf("Paciente %s", suf))
 
 	lunes, dow := ProximoLunesLocal()
 	MustExec(ctx, t, db,
@@ -138,7 +146,7 @@ func CitaReservada(t testing.TB, db *sql.DB, clinicaID, profesionalID, servicioI
 func SegundoProfesional(t testing.TB, db *sql.DB, clinicaID, servicioID string, _ time.Time) (profesionalID, usuarioID string) {
 	t.Helper()
 	ctx := context.Background()
-	sufNum := time.Now().UnixNano()
+	suf := Sufijo()
 	usuarioID = NewUUID()
 	profesionalID = NewUUID()
 
@@ -152,7 +160,7 @@ func SegundoProfesional(t testing.TB, db *sql.DB, clinicaID, servicioID string, 
 
 	MustExec(ctx, t, db,
 		`INSERT INTO "Usuario" ("id", "idpSub", "clinicaId", "rolId", "activo") VALUES ($1::uuid, $2, $3::uuid, $4::uuid, true)`,
-		usuarioID, fmt.Sprintf("idp2-%d", sufNum), clinicaID, rolID)
+		usuarioID, fmt.Sprintf("idp2-%s", suf), clinicaID, rolID)
 	MustExec(ctx, t, db,
 		`INSERT INTO "Profesional" ("id", "clinicaId", "usuarioId", "especialidadId", "activo") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, true)`,
 		profesionalID, clinicaID, usuarioID, especialidadID)

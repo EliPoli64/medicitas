@@ -52,7 +52,7 @@ func TestIntegrationRF15RF18RF19NotasBitacora(t *testing.T) {
 	vigenteStr := lunes.AddDate(0, 0, -14).Format("2006-01-02")
 
 	// --- Fixtures por API (RF1–RF5, RF14) ---
-	suffix := fmt.Sprintf("%d", time.Now().Unix()%1000000)
+	suffix := fixtures.Sufijo()
 	ident := "clinica-nota-" + suffix
 	admUser := "adm-nota-" + suffix
 	platTok := apitest.FetchToken(t, client, tokenURL, "plat-admin", "plat123")

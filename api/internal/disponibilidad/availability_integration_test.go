@@ -50,7 +50,7 @@ func TestIntegrationRF7RF8Disponibilidad(t *testing.T) {
 	lunesStr := lunes.Format("2006-01-02")
 
 	// --- Fixtures por API (RF1–RF4, RF5, RF14) ---
-	suffix := fmt.Sprintf("%d", time.Now().Unix()%1000000)
+	suffix := fixtures.Sufijo()
 	ident := "clinica-dispo-" + suffix
 	admUser := "adm-dispo-" + suffix
 	platTok := apitest.FetchToken(t, client, tokenURL, "plat-admin", "plat123")

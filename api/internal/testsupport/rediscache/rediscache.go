@@ -18,6 +18,7 @@ import (
 
 	"medicitas/api/internal/disponibilidad"
 	"medicitas/api/internal/platform/availabilitycache"
+	"medicitas/api/internal/testsupport/fixtures"
 )
 
 // New levanta una caché real sobre Redis con un prefijo único. Devuelve la
@@ -53,7 +54,7 @@ func New(t *testing.T) (*availabilitycache.Cache, *redis.Client, string) {
 		t.Fatalf("Redis no disponible en %s: %v", addr, err)
 	}
 
-	prefix := fmt.Sprintf("medicitas-it-%d", time.Now().UnixNano())
+	prefix := fmt.Sprintf("medicitas-it-%s", fixtures.Sufijo())
 	t.Cleanup(func() {
 		cleanupPrefix(t, client, prefix)
 		_ = client.Close()

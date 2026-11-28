@@ -77,7 +77,7 @@ func newRF7Cache(t *testing.T, db *sql.DB) (*availabilitycache.Cache, *availabil
 	t.Helper()
 
 	store := newIntegrationRedisStoreForVersion(t)
-	prefix := fmt.Sprintf("medicitas-rf7-%d", time.Now().UnixNano())
+	prefix := fmt.Sprintf("medicitas-rf7-%s", fixtures.Sufijo())
 	cleanupPrefixFromStore(t, store, prefix)
 
 	cfg := availabilitycache.DefaultConfig()

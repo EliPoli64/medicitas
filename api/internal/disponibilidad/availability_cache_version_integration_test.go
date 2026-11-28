@@ -92,7 +92,7 @@ func TestAvailabilityCacheVersionIntegration_HitThenInvalidatedByAgendaChange(t 
 	defer db.Close()
 
 	store := newIntegrationRedisStoreForVersion(t)
-	prefix := fmt.Sprintf("medicitas-it-%d", time.Now().UnixNano())
+	prefix := fmt.Sprintf("medicitas-it-%s", fixtures.Sufijo())
 	cleanupPrefixFromStore(t, store, prefix)
 
 	cfg := availabilitycache.DefaultConfig()
@@ -194,7 +194,7 @@ func TestAvailabilityCacheVersionIntegration_FallbackWhenResolverFails(t *testin
 	defer db.Close()
 
 	store := newIntegrationRedisStoreForVersion(t)
-	prefix := fmt.Sprintf("medicitas-it-%d", time.Now().UnixNano())
+	prefix := fmt.Sprintf("medicitas-it-%s", fixtures.Sufijo())
 	cleanupPrefixFromStore(t, store, prefix)
 
 	cfg := availabilitycache.DefaultConfig()

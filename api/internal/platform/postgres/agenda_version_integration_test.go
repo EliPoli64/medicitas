@@ -28,8 +28,8 @@ import (
 // asociación. Devuelve los IDs generados.
 func fixturesAgendaVersion(t testing.TB, db *sql.DB) (clinicaID, profesionalID, servicioID, usuarioID string) {
 	t.Helper()
-	sufNum := time.Now().UnixNano()
-	ident := fmt.Sprintf("clinica-%d", sufNum)
+	suf := fixtures.Sufijo()
+	ident := fmt.Sprintf("clinica-%s", suf)
 
 	clinicaID = fixtures.NewUUID()
 	usuarioID = fixtures.NewUUID()
@@ -52,16 +52,16 @@ func fixturesAgendaVersion(t testing.TB, db *sql.DB) (clinicaID, profesionalID, 
 		clinicaID, ident, "Clínica "+ident)
 	fixtures.MustExec(ctx, t, db,
 		`INSERT INTO "Usuario" ("id", "idpSub", "clinicaId", "rolId", "activo") VALUES ($1::uuid, $2, $3::uuid, $4::uuid, true)`,
-		usuarioID, fmt.Sprintf("idp-%d", sufNum), clinicaID, rolID)
+		usuarioID, fmt.Sprintf("idp-%s", suf), clinicaID, rolID)
 	fixtures.MustExec(ctx, t, db,
 		`INSERT INTO "Especialidad" ("id", "codigo", "nombre") VALUES ($1::uuid, $2, $3)`,
-		especialidadID, fmt.Sprintf("esp-%d", sufNum), fmt.Sprintf("Especialidad %d", sufNum))
+		especialidadID, fmt.Sprintf("esp-%s", suf), fmt.Sprintf("Especialidad %s", suf))
 	fixtures.MustExec(ctx, t, db,
 		`INSERT INTO "Profesional" ("id", "clinicaId", "usuarioId", "especialidadId", "activo") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, true)`,
 		profesionalID, clinicaID, usuarioID, especialidadID)
 	fixtures.MustExec(ctx, t, db,
 		`INSERT INTO "Servicio" ("id", "clinicaId", "nombre", "duracionMinutos", "especialidadId", "activo") VALUES ($1::uuid, $2::uuid, $3, 30, $4::uuid, true)`,
-		servicioID, clinicaID, fmt.Sprintf("Servicio %d", sufNum), especialidadID)
+		servicioID, clinicaID, fmt.Sprintf("Servicio %s", suf), especialidadID)
 	fixtures.MustExec(ctx, t, db,
 		`INSERT INTO "ProfesionalServicio" ("clinicaId", "profesionalId", "servicioId") VALUES ($1::uuid, $2::uuid, $3::uuid)`,
 		clinicaID, profesionalID, servicioID)
@@ -84,8 +84,8 @@ func TestAgendaVersionCreadaAlRegistrarProfesional(t *testing.T) {
 	defer db.Close()
 
 	ctx := context.Background()
-	sufNum := time.Now().UnixNano()
-	ident := fmt.Sprintf("clinica-%d", sufNum)
+	suf := fixtures.Sufijo()
+	ident := fmt.Sprintf("clinica-%s", suf)
 	clinicaID := fixtures.NewUUID()
 	usuarioID := fixtures.NewUUID()
 	especialidadID := fixtures.NewUUID()
@@ -102,10 +102,10 @@ func TestAgendaVersionCreadaAlRegistrarProfesional(t *testing.T) {
 		clinicaID, ident, "Clínica "+ident)
 	fixtures.MustExec(ctx, t, db,
 		`INSERT INTO "Usuario" ("id", "idpSub", "clinicaId", "rolId", "activo") VALUES ($1::uuid, $2, $3::uuid, $4::uuid, true)`,
-		usuarioID, fmt.Sprintf("idp-%d", sufNum), clinicaID, rolID)
+		usuarioID, fmt.Sprintf("idp-%s", suf), clinicaID, rolID)
 	fixtures.MustExec(ctx, t, db,
 		`INSERT INTO "Especialidad" ("id", "codigo", "nombre") VALUES ($1::uuid, $2, $3)`,
-		especialidadID, fmt.Sprintf("esp-%d", sufNum), fmt.Sprintf("Especialidad %d", sufNum))
+		especialidadID, fmt.Sprintf("esp-%s", suf), fmt.Sprintf("Especialidad %s", suf))
 	fixtures.MustExec(ctx, t, db,
 		`INSERT INTO "Profesional" ("id", "clinicaId", "usuarioId", "especialidadId", "activo") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, true)`,
 		profesionalID, clinicaID, usuarioID, especialidadID)

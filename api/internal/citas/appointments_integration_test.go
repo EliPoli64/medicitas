@@ -50,7 +50,7 @@ func setupRF9Fixtures(t *testing.T) (string, string, *http.Client, rf9Fixtures) 
 		lunes = lunes.AddDate(0, 0, 1)
 	}
 
-	suffix := fmt.Sprintf("%d", time.Now().UnixNano()%1_000_000_000)
+	suffix := fixtures.Sufijo()
 	fx := rf9Fixtures{
 		Ident:      "clinica-rf9-" + suffix,
 		AdminsUser: "adm-rf9-" + suffix,

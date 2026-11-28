@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"medicitas/api/internal/testsupport/fixtures"
 )
 
 func TestRedisStore_Connection(t *testing.T) {
@@ -25,7 +27,7 @@ func TestRedisStore_Connection(t *testing.T) {
 
 func TestRedisStore_SetGetSetNX(t *testing.T) {
 	store := newTestRedisStore(t)
-	prefix := fmt.Sprintf("medicitas-test-%d", time.Now().UnixNano())
+	prefix := fmt.Sprintf("medicitas-test-%s", fixtures.Sufijo())
 	cleanupPrefix(t, store, prefix)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

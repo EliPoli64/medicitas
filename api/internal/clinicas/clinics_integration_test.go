@@ -15,6 +15,7 @@ import (
 	"time"
 	"medicitas/api/internal/testsupport/env"
 	apitest "medicitas/api/internal/testsupport/api"
+	"medicitas/api/internal/testsupport/fixtures"
 )
 
 func TestIntegrationRF1AltaClinica(t *testing.T) {
@@ -25,8 +26,9 @@ func TestIntegrationRF1AltaClinica(t *testing.T) {
 	apitest.WaitReady(t, client, apiBase+"/ready")
 
 	// Identificador único por corrida para no chocar con el seed.
-	ident := fmt.Sprintf("clinica-demo-%d", time.Now().Unix()%1000000)
-	username := "adm-demo-" + fmt.Sprintf("%d", time.Now().Unix()%1000000)
+	suf := fixtures.Sufijo()
+	ident := fmt.Sprintf("clinica-demo-%s", suf)
+	username := "adm-demo-" + suf
 	body := fmt.Sprintf(`{
 		"nombre": "Clínica Demo",
 		"identificador": %q,

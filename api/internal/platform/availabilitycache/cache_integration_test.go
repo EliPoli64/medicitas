@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"medicitas/api/internal/testsupport/fixtures"
 )
 
 // newIntegrationCache crea una caché contra el Redis real y registra la
@@ -18,7 +20,7 @@ func newIntegrationCache(t *testing.T) (*Cache, *RedisStore, string) {
 	t.Helper()
 
 	store := newTestRedisStore(t)
-	prefix := fmt.Sprintf("medicitas-it-%d", time.Now().UnixNano())
+	prefix := fmt.Sprintf("medicitas-it-%s", fixtures.Sufijo())
 	cleanupPrefix(t, store, prefix)
 
 	cfg := DefaultConfig()
@@ -568,7 +570,7 @@ func (s failingSetStore) Set(context.Context, string, string, time.Duration) err
 
 func TestCacheIntegration_WriteFailureDoesNotCorruptState(t *testing.T) {
 	store := newTestRedisStore(t)
-	prefix := fmt.Sprintf("medicitas-it-%d", time.Now().UnixNano())
+	prefix := fmt.Sprintf("medicitas-it-%s", fixtures.Sufijo())
 	cleanupPrefix(t, store, prefix)
 
 	cfg := DefaultConfig()
