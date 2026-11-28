@@ -1,0 +1,6 @@
+profesional_id,clinica_id,especialidad,actualizado_en
+p1,clinica-norte,medicina-general,2026-09-01T08:00:00-06:00
+p2,clinica-norte,cardiologia,2026-10-05T12:00:00-06:00
+p2,clinica-norte,cardiologia,2026-10-05T12:00:00-06:00
+p3,clinica-sur,pediatria,2026-09-01T08:00:00-06:00
+p4,clinica-este,dermatologia,2026-09-01T08:00:00-06:00

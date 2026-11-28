@@ -1,0 +1,17 @@
+cita_id,clinica_id,profesional_id,servicio_id,creado_en,inicio,estado,version,cita_origen_id
+c01,clinica-norte,p1,s1,2026-10-01T08:00:00-06:00,2026-10-05T08:00:00-06:00,atendida,2,
+c01,clinica-norte,p1,s1,2026-10-01T08:00:00-06:00,2026-10-05T08:00:00-06:00,atendida,2,
+c02,clinica-norte,p1,s1,2026-10-02T08:00:00-06:00,2026-10-06T08:00:00-06:00,ausente,2,
+c03,clinica-norte,p2,s2,2026-10-03T08:00:00-06:00,2026-10-10T08:00:00-06:00,cancelada,2,
+c04,clinica-norte,p2,s2,2026-10-04T08:00:00-06:00,2026-10-12T08:00:00-06:00,reprogramada,2,
+c05,clinica-norte,p2,s2,2026-10-06T08:00:00-06:00,2026-10-20T08:00:00-06:00,reservada,1,c04
+c07,clinica-norte,p1,s1,2026-11-01T08:00:00-06:00,2026-11-03T08:00:00-06:00,reservada,1,
+c08,clinica-sur,p3,s1,2026-10-01T08:00:00-06:00,2026-10-02T08:00:00-06:00,atendida,2,
+c09,clinica-sur,p3,s1,2026-10-01T09:00:00-06:00,2026-10-02T09:00:00-06:00,ausente,2,
+c11,clinica-este,p4,s1,2026-11-01T08:00:00-06:00,2026-11-05T08:00:00-06:00,cancelada,2,
+c12,clinica-este,p4,s1,2026-10-10T08:00:00-06:00,2026-10-15T08:00:00-06:00,reprogramada,2,
+c13,clinica-este,p4,s1,2026-10-12T08:00:00-06:00,2026-11-20T08:00:00-06:00,reservada,1,c12
+c90,clinica-norte,p1,s1,2026-10-07T08:00:00-06:00,2026-10-09T08:00:00-06:00,confirmada,1,
+c91,,p1,s1,2026-10-07T08:00:00-06:00,2026-10-09T08:00:00-06:00,reservada,1,
+c92,clinica-sur,p3,s1,2026-10-07T08:00:00-06:00,,reservada,1,
+c93,clinica-sur,p9,s1,2026-10-07T08:00:00-06:00,2026-10-09T08:00:00-06:00,reservada,1,
