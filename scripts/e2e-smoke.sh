@@ -26,17 +26,17 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-API="${API_BASE:-http://localhost:8080}"
-KC="${KC_BASE:-http://localhost:6767}"
-TOKEN_URL="$KC/realms/medicitas/protocol/openid-connect/token"
-TZCLINICA="America/Costa_Rica"
-
 # cfg CLAVE defecto → valor del entorno, si no del .env de la raíz, si no el defecto.
 cfg() {
   local v=${!1:-}
   [ -n "$v" ] || v=$(grep -E "^$1=" "$ROOT/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\r\"'")
   printf '%s' "${v:-$2}"
 }
+
+API="${API_BASE:-http://localhost:$(cfg API_PORT 8080)}"
+KC="${KC_BASE:-http://localhost:$(cfg KC_HTTP_PORT 6767)}"
+TOKEN_URL="$KC/realms/medicitas/protocol/openid-connect/token"
+TZCLINICA="America/Costa_Rica"
 PGU=$(cfg POSTGRES_USER medicitas)
 PGD=$(cfg POSTGRES_DB medicitas)
 

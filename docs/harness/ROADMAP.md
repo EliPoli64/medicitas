@@ -79,7 +79,7 @@ prueba de arquitectura (`3bfa546`), skills y harness (`bf3626b`, `7ea9f7c`,
 | Instalación en clon limpio (`down -v`, proyecto Compose aparte, puertos alternos) | OK tras corregir la mig. 07 (no era reaplicable); seed OK y smoke 125/125 en el clon |
 | Superset a ojo, hardware | no verificado (no es automático) |
 
-Para repetirlo: clonar, `cp .env.example .env` (puertos alternos si hay otra pila), `docker compose -p mc_clean up --build -d`, luego el smoke con `COMPOSE_PROJECT_NAME=mc_clean API_BASE=… KC_BASE=…`.
+Para repetirlo: clonar, `cp .env.example .env` (puertos alternos si hay otra pila), `docker compose -p mc_clean up --build -d`, luego el smoke con `COMPOSE_PROJECT_NAME=mc_clean` (el smoke toma `API_PORT` y `KC_HTTP_PORT` del `.env`).
 
 ## 5. Etapa 2 (OLAP)
 
