@@ -1,18 +1,98 @@
-# Roadmap
+# Roadmap — estado completo del proyecto
 
-Lo que falta, lo más importante primero. Al terminar algo se quita de aquí y
-pasa a `FEATURES.md`. Enunciado: [`spec.md`](../../spec.md). Presupuesto: ~100 líneas.
+Fuente única del estado para futuros chats: qué está hecho, cómo se verificó,
+qué decisiones siguen abiertas y qué falta. Al terminar algo de "Falta" se
+mueve a "Hecho" (y a `FEATURES.md` si es comportamiento). Actualizado:
+2026-11-28, rama `olap-dev`. Enunciados: [`docs/enunciado-etapa1.md`](../enunciado-etapa1.md)
+y [`spec.md`](../../spec.md). Este archivo es la excepción al presupuesto de
+líneas: concentra el estado a propósito.
 
-## Antes de escribir el pipeline
+## 1. Dónde estamos
+
+| Frente | Estado |
+|--------|--------|
+| Etapa 1 (OLTP, rúbrica §14) | Entregada y endurecida; sigue cumpliendo la rúbrica (sección 2) |
+| Etapa 2 (OLAP) | Preparación hecha (control, oráculo, garantías del origen); pipeline bloqueado por decisiones y Compose del docente (sección 5) |
+| Rama | `olap-dev`; `main` no se toca. Push solo cuando el equipo lo pide |
+| Verificación | `./scripts/gate.sh` en verde; smoke 125/125; 319 funciones `Test`, 7 migraciones, 32 rutas OpenAPI / 40 operaciones |
+
+Reglas vigentes: no tocar la defensa de Etapa 1; no commitear `docs/PY-Etapa2-OLAP.pdf`;
+no recrear `medicitas-olap`; sin MinIO, Kafka, Neo4j ni Hive como motor; las
+decisiones de diseño de Etapa 2 las cierra Matías.
+
+## 2. Rúbrica de Etapa 1: cumplimiento y evidencia
+
+| Criterio (peso) | Estado | Evidencia principal |
+|-----------------|--------|---------------------|
+| Modelo (7) | Cumple | 3FN, `docs/modelo-datos.md`, `docs/diccionario-datos.md`, `docs/esquema-er.md`, migraciones 01–07 |
+| Funcionalidad (10) | Cumple | 21 RF; contratos `docs/api/`, OpenAPI, colecciones `docs/http/`; smoke 125/125 |
+| Multi-tenancy (9) | Cumple | I5: tenant desde la BD; RLS en cada tabla; `docs/multi-tenancy.md`, `docs/rls.md` |
+| Transacciones y concurrencia (12) | Cumple, reforzado | I1–I3 con `EXCLUDE` y candado de agenda (mig. 07); I7/I8 caché tras COMMIT; carrera cita/bloqueo cerrada |
+| Identidad delegada (7) | Cumple, reforzado | JWT RS256 con `azp`/`aud`, JWKS en cerrado, RF17 = token ∩ rol en BD, `api-admin` de mínimo privilegio |
+| Protección de datos y auditoría (8) | Cumple, reforzado | I6 append-only por triggers; lecturas auditadas antes de responder; EXECUTE del esquema `app` acotado; errores 500 genéricos |
+| Caché (6) | Cumple | Redis, invalidación tras COMMIT, `docs/cache-disponibilidad.md` |
+| Pruebas e índices (6) | Cumple | `docs/informe-pruebas.md` (RF/I ↔ prueba); I1–I8 con prueba nombrada; `EXPLAIN` en `docs/disponibilidad.md` |
+| Módulo de grupo (5) | Cumple | Módulos por dominio; `TestArquitectura_ModulosNoSeImportanEntreSi` sin excepciones |
+| Argumentación y defensa (15) | A cargo del equipo | `docs/diagramas/`, `docs/arquitectura-etapa1.md`, `docs/division-trabajo.md` |
+| Profesionalidad (15) | Cumple | Skills locales, harness, commits convencionales, README que enlaza, Swagger opcional |
+
+Criterios de aceptación 1–7: "levanta solo" con `docker compose up --build`
+(seed y `api-admin` incluidos) y "las pruebas corren" (`go test ./...`,
+`-tags=integration`, smoke). Verificación en clon limpio: ver sección 4.
+
+## 3. Hecho en la ronda de auditoría (commits locales sobre `4aed242`)
+
+Los 12 anteriores (`63cd8d6..4aed242`) ya están publicados en `origin/olap-dev`.
+Los siguientes están **sin push**.
+
+| Commit | Qué |
+|--------|-----|
+| `d4827a9` | Smoke portable y sin corrupción UTF-8 en Windows (RF15 vuelve a pasar; `--data-binary @file`, `jq --rawfile`) |
+| `f12a8d1` | JWT: `azp` o `aud` deben ser `KC_CLIENT_ID`; JWKS expira a 10 min y falla cerrado si no refresca |
+| `9c5b0e4` | RF17 real: permiso efectivo = token ∩ `"Usuario".rolCodigo`; `/permisos` y "solo propio" salen del rol en BD |
+| `a330e38` | Keycloak `api-admin` (client_credentials, `manage-users` + `view-realm`); redirect URIs acotadas; Compose: Postgres/Redis en loopback, API no-root, `GIN_MODE=release`, healthcheck, Swagger con `SWAGGER_ENABLED=1` |
+| `2238211` | Mig. 07: candado por agenda (I3 sin TOCTOU), validación al cambiar horarios, `EXCLUDE` de bloqueos, EXECUTE mínimo en `app` |
+| `2c84f07` | Refactor: cero imports entre dominios (invalidación en `platform/availabilitycache`, RF18 en `platform/audit`), `httpx.BindJSON`, archivos divididos, `gofmt` |
+| `a8fe4c2` | Harness sincronizado tras cerrar pendientes |
+| (docs) | Esta ronda: contratos, diseño, skills, `informe-pruebas.md` y este roadmap alineados con el código (ver `FEATURES.md`) |
+
+Rondas anteriores publicadas (resumen): flake de fixtures (`a008471`, ids con
+`crypto/rand`), timeouts y límite de cuerpo (`a50bcd8`), mig. 06 reprogramación
+enlazada (`8c78189`), smoke portable (`46f71cc`), Compose en loopback (`d1b399b`),
+prueba de arquitectura (`3bfa546`), skills y harness (`bf3626b`, `7ea9f7c`,
+`4d9eb3c`, `d1a2c1e`), datos de control Etapa 2 (`6cf5dac`).
+
+### Detalle técnico que conviene recordar
+
+- **Migraciones:** 06 `CitaReprogramadaEnlazada` (diferida: `reprogramada` exige cita hija con `citaOrigenId`; P0001 → 400) y `search_path` fijo; 07 candado `pg_advisory_xact_lock` por (clínica, profesional), `app."validarCitasTrasCambioHorario"` (P0001 → 409), `BloqueoSinSolapeProfesional` (23P01 → 409), EXECUTE revocado a PUBLIC y re-otorgado solo donde hace falta.
+- **Entorno:** `KC_CLIENT_ID` (def. `api`), `KC_ADMIN_CLIENT_ID`/`KC_ADMIN_CLIENT_SECRET` (si el secreto va vacío, cae a las credenciales del bootstrap), `SWAGGER_ENABLED`, `DB_PORT` en pruebas de integración (debe igualar `POSTGRES_PORT`; en la máquina de Matías es 5433).
+- **HTTP:** cuerpo > 1 MiB → **400** (no 413) con detalle seguro; `http.Server` con timeouts; 500 sin detalles internos.
+- **Windows:** `core.autocrlf=true` (los avisos LF son inocuos); symlinks de skills con `scripts/link-skills.ps1`; si `git add` rompe un enlace (120000) o el +x de `gate.sh`, corregir con `git update-index --cacheinfo` / `--chmod=+x` en commit hacia delante.
+
+## 4. Verificación (último estado conocido)
+
+| Chequeo | Resultado |
+|---------|-----------|
+| `./scripts/gate.sh` (vet + unitarias + integración + Etapa 2) | verde sobre el código final |
+| `scripts/e2e-smoke.sh` | 125/125 en Windows (Git Bash) |
+| Instalación en clon limpio (proyecto Compose aparte, puertos alternos) | ver nota al pie de esta tabla |
+| Superset a ojo, hardware | no verificado (no es automático) |
+
+Nota: el resultado del clon limpio se registra aquí en cuanto el equipo lo corra
+(`git clone` → `cp .env.example .env` → `docker compose up --build` → smoke).
+
+## 5. Etapa 2 (OLAP)
+
+### Antes de escribir el pipeline
 
 | Tarea | Estado |
 |-------|--------|
 | Compose base del docente (Spark, Metastore, Thrift, Superset): pedirlo en Discord | pendiente |
 | Fechas de entrega y defensa (Discord) | pendiente |
 | Reparto del trabajo entre los tres | lo propone Matías |
-| Tag o commit de la Etapa 1 | pendiente |
+| Tag o commit de la Etapa 1 | pendiente (candidato: el último commit de `olap-dev` verde) |
 
-## Decisiones de diseño sin cerrar
+### Decisiones de diseño sin cerrar
 
 Bloquean el código. Las cierra Matías con Elías y Cristian.
 
@@ -24,7 +104,7 @@ Bloquean el código. Las cierra Matías con Elías y Cristian.
 
 Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo`.
 
-## Requisitos (prueba esperada → estado)
+### Requisitos (prueba esperada → estado)
 
 | Req. | Qué | Prueba que lo demuestra | Estado |
 |------|-----|-------------------------|--------|
@@ -35,23 +115,35 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-5 | PySpark, validación, dedup, cuarentena | Contra `etapa2/control/esperado.json` | pendiente |
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | pendiente |
 | E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva | pendiente |
-| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente |
+| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente (`TestE2_8_*` cubre la reprogramación en el origen) |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | pendiente |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | pendiente |
 | E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | pendiente |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente |
 | SCD2 | Profesional con historia | Esperado `scd2` del control | pendiente |
 
-## Aceptación (CA1–CA8)
+Ya existe: `etapa2/control/` (datos y esperados), `etapa2/tests/test_control.py`
+(oráculo, 20 pruebas) y `origen_etl_integration_test.go` (`TestE2_1_*`,
+`TestE2_2_*`, `TestE2_8_*`).
+
+### Aceptación (CA1–CA8)
 
 CA1 instalación y persistencia · CA2 API → pipeline y reprogramación · CA3 duplicados y lote
 repetido · CA4 cortes en extracción, tarea y publicación · CA5 cuarentena y versión atrasada ·
 CA6 indicadores contra el control · CA7 aislamiento · CA8 regresiones de Etapa 1 y
 optimización. Todas pendientes; CA8 (Etapa 1) hoy en verde.
 
-## Decisiones pendientes de la auditoría (2026-11-28)
-
-Lo implementado en esta ronda ya está en `FEATURES.md`. Quedan solo trade-offs conscientes:
+## 6. Trade-offs conscientes y pendientes menores
 
 - Globals `Set*Store` a nivel de paquete: se mantienen para pruebas de handler ligeras sin cablear el router completo.
-- `directAccessGrantsEnabled: true` en el realm de desarrollo: necesario para CLI, smoke y colecciones `.http` (no es el modelo de producción).
+- `directAccessGrantsEnabled: true` en el realm de desarrollo: necesario para CLI, smoke y `.http` (no es el modelo de producción).
+- Sin prueba unitaria dedicada de `permisos.RolDesdeCodigoBD`/`CanCodigoBD`; los cubren las pruebas RF17 de integración y de handler.
+- `docs/PY-Etapa2-OLAP.pdf` queda fuera del control de versiones.
+- Subagente `medicitas-hard` fijado en `grok-4.7-medium`; no se comprobó que el modelo se aplique.
+
+## 7. Para el próximo chat
+
+1. Leer `AGENTS.md`, `LESSONS.md`, este archivo y `FEATURES.md`; correr `git status` y `git log --oneline -15`.
+2. Hay commits locales sin push (`d4827a9..a8fe4c2` y los de docs): no hacer push hasta que el equipo lo pida.
+3. Siguiente trabajo útil: cerrar las 3 decisiones de la sección 5 con Matías, conseguir el Compose del docente y empezar por E2-1 (versión por cita) en TDD.
+4. Gate antes de cada commit: `./scripts/gate.sh`.

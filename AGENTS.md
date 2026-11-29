@@ -14,8 +14,7 @@ para la caché de disponibilidad. Etapa 1 (OLTP) está entregada; Etapa 2
 1. Lee este archivo y luego [`docs/harness/LESSONS.md`](docs/harness/LESSONS.md)
    (errores que no se repiten).
 2. Mira [`docs/harness/FEATURES.md`](docs/harness/FEATURES.md) (qué existe) y
-   [`docs/harness/ROADMAP.md`](docs/harness/ROADMAP.md) (qué falta, con su
-   requisito y su prueba).
+   [`docs/harness/ROADMAP.md`](docs/harness/ROADMAP.md) (estado completo: rúbrica de Etapa 1, lo hecho, verificación y lo que falta).
 3. Lee [`docs/harness/TESTING.md`](docs/harness/TESTING.md): el gate y qué no
    se puede probar.
 4. `git status` y `git log --oneline -15`: rama actual y qué está sin commitear.
@@ -34,7 +33,7 @@ para la caché de disponibilidad. Etapa 1 (OLTP) está entregada; Etapa 2
 │       ├── <dominio>/      # identidad, permisos, clinicas, catalogo, agenda,
 │       │                   # disponibilidad, citas, pacientes, notas,
 │       │                   # auditoria, operacion
-│       ├── platform/       # postgres, httpx, keycloak, availabilitycache,
+│       ├── platform/       # audit, postgres, httpx, keycloak, availabilitycache,
 │       │                   # availabilityversion, rlsctx
 │       ├── httpapi/        # router: registra las rutas de cada módulo
 │       └── testsupport/    # llaves JWKS, helpers HTTP, fixtures, dobles
@@ -78,7 +77,8 @@ Si el host no tiene Go: `docker run --rm -v "$PWD/api:/src:z" -w /src golang:1.2
    `"Usuario"."idpSub"`, nunca de `?clinicaId=` ni del claim del token. Se
    pide con `identidad.ClinicaFromContext`.
 2. **Matriz RF17 en un solo lugar.** `internal/permisos` contiene la
-   matriz; las rutas se protegen con `identidad.Secure(permisos.OpX)`.
+   matriz; las rutas se protegen con `identidad.Secure(permisos.OpX)` (permiso
+   efectivo = intersección roles JWT y `"Usuario"."rolCodigo"`).
 3. **I4 — la duración la fija el servicio**, nunca el cuerpo de la petición.
 4. **I6 — la bitácora es append-only.** Se inserta; nunca se actualiza ni se
    borra (triggers a nivel de motor). Las lecturas se registran **antes** de

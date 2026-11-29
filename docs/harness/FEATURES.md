@@ -59,3 +59,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-11-28 | Migración 07: I3, horario, bloqueo, EXECUTE | I1, I3, RF7 | integración postgres | 2238211 |
 | 2026-11-28 | Imports 0 excepciones; BindJSON; partición | conv. 7 | `arquitectura_test.go` | 2c84f07 |
 | 2026-11-28 | `gofmt` en `api/cmd` e `internal` | R9 | `gofmt -l` vacío | 2c84f07 |
+| 2026-11-28 | Docs alineadas con el código; trazabilidad y ROADMAP con el estado completo | R9 | `informe-pruebas.md`, gate | (ver `git log`) |

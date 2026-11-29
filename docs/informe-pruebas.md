@@ -14,6 +14,15 @@ Fuentes:
 - Disponibilidad: [`docs/disponibilidad.md`](disponibilidad.md)
 - RLS: [`docs/rls.md`](rls.md)
 
+## Panorama cuantitativo
+
+| Métrica | Valor | Cómo se verifica |
+|---------|-------|------------------|
+| Funciones `Test` en `api/` | **319** | `rg -c "^func Test" api --glob "*_test.go"` (suma por archivo) |
+| Migraciones SQL | **7** | `db/migrations/*.sql` |
+| Rutas en OpenAPI | **32** | `api/openapi/openapi.yaml` |
+| Operaciones HTTP documentadas | **40** | verbos `get`/`post`/`put`/`patch`/`delete` en el mismo archivo |
+
 ## Cómo ejecutar las pruebas
 
 ### 1. Arranque del sistema
@@ -26,7 +35,19 @@ docker compose up --build
 El comando anterior levanta PostgreSQL, Keycloak, Redis, la API y el job de
 semilla. No requiere pasos manuales adicionales.
 
-### 2. Pruebas unitarias (sin Docker)
+### 2. Gate (recomendado antes de cada commit)
+
+Desde la raíz del repositorio:
+
+```bash
+./scripts/gate.sh                    # go vet + unitarias + integración (si /ready responde) + Etapa 2
+./scripts/gate.sh --sin-integracion  # omite integración aunque la pila esté arriba
+```
+
+`gate.sh` lee `POSTGRES_PORT` y `DB_PORT` desde `.env` (deben coincidir). Ver
+[`docs/harness/TESTING.md`](harness/TESTING.md) y [`SETUP.md`](../SETUP.md) §7.
+
+### 3. Pruebas unitarias (sin Docker)
 
 Desde el directorio [`api/`](../api/):
 
@@ -35,20 +56,28 @@ cd api
 go test ./...
 ```
 
-### 3. Pruebas de integración (requieren la pila real)
+### 4. Pruebas de integración (requieren la pila real)
 
 ```bash
 cd api
 go test -tags=integration ./...
 ```
 
-### 4. Smoke E2E
+Si corres integración a mano (sin `gate.sh`), exporta las mismas variables que
+documenta SETUP.md §7; **`DB_PORT` debe igualar `POSTGRES_PORT`** en tu `.env`
+(por defecto 5432).
 
-Con la pila arriba:
+### 5. Smoke E2E
+
+Con la pila arriba (Linux, macOS o **Git Bash** en Windows, con `jq` en el
+`PATH`):
 
 ```bash
 ./scripts/e2e-smoke.sh
 ```
+
+El script ejecuta **125 comprobaciones** repartidas en 12 fases y resume
+`E2E SMOKE: OK` o `FAIL`.
 
 Opciones:
 
@@ -58,7 +87,7 @@ Opciones:
 ./scripts/e2e-smoke.sh --keep     # conserva los datos E2E creados
 ```
 
-### 5. Benchmark de caché RF7
+### 6. Benchmark de caché RF7
 
 Requiere PostgreSQL y Redis accesibles desde el host:
 
@@ -110,6 +139,7 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 | `TestIntegrationRF5InvalidaCache` | Integración | Crear/actualizar un horario invalida la caché de disponibilidad |
 | `TestAgendaVersionRF5InsertarHorarioIncrementa` | Integración | Trigger de `AgendaVersion` al insertar horario |
 | `TestIntegrationI3DentroDeHorarioYBloqueo` | Integración | Cita fuera del horario es rechazada |
+| `TestRF5_AcortarHorarioConCitaReservadaFuturaSeRechaza` | Integración | Acortar horario con cita reservada futura fuera del rango → `P0001` en el motor |
 | Fase 4 de `e2e-smoke.sh` | E2E | Creación de horarios; horarios solapados devuelven 409 |
 
 ### RF6 — Bloqueos de agenda
@@ -119,6 +149,8 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 | `TestIntegrationRF6InvalidaCache` | Integración | Crear/eliminar un bloqueo invalida la caché |
 | `TestAgendaVersionRF6BloqueoInsertDelete` | Integración | Trigger de `AgendaVersion` al insertar/eliminar bloqueo |
 | `TestIntegrationI3DentroDeHorarioYBloqueo` | Integración | Cita dentro de un bloqueo es rechazada |
+| `TestRF6_BloqueoSolapadoSeRechaza23P01` | Integración | Dos bloqueos solapados del mismo profesional → `23P01` |
+| `TestCreateBloqueoSolapado409` | Unitaria | Store devuelve solape de bloqueo → API `409` (`errBloqueoSolapado`) |
 | Fase 4 de `e2e-smoke.sh` | E2E | Creación de bloqueo; la disponibilidad oculta el espacio bloqueado |
 
 ### RF7 — Disponibilidad por profesional
@@ -153,6 +185,7 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 | Prueba | Tipo | Qué verifica |
 |--------|------|--------------|
 | `TestIntegrationRF10a13CicloCita` | Integración | Reprogramación atómica vía `app.reprogramarCita`; origen pasa a `reprogramada`; nueva cita `reservada` |
+| `TestRF10_ReprogramadaSinCitaHijaSeRechaza` | Integración | `UPDATE` directo a `reprogramada` sin cita hija → `P0001`; la fila sigue `reservada` |
 | Fase 6 de `e2e-smoke.sh` | E2E | Reprogramar libera el espacio anterior y ocupa el nuevo |
 
 ### RF11 — Cancelar cita
@@ -174,6 +207,7 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 | Prueba | Tipo | Qué verifica |
 |--------|------|--------------|
 | `TestIntegrationRF10a13CicloCita` | Integración | Estados terminales inmutables; transiciones ilegales rechazadas |
+| `TestRF10_ReprogramadaSinCitaHijaSeRechaza` | Integración | `reprogramada` sin enlace a cita nueva no es un estado válido en BD |
 | Fase 6 de `e2e-smoke.sh` | E2E | Desenlace sobre cita cancelada devuelve 400 |
 
 ### RF14 — Pacientes y contactos
@@ -202,6 +236,19 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 | Prueba | Tipo | Qué verifica |
 |--------|------|--------------|
 | `TestIntegrationIdentityStack` | Integración | Validación JWKS, token inválido → 401, rol incorrecto → 403, `/me`, `/permisos` |
+| `TestAuth_JWT_RechazaOtroClienteAzp` | Unitaria | Token con `azp` distinto del cliente API → 401 |
+| `TestAuth_JWT_RechazaSinAzpNiAud` | Unitaria | Sin `azp` ni `aud` válido → 401 |
+| `TestAuth_JWT_AceptaAudExplicito` | Unitaria | `aud` con el cliente API → 200 |
+| `TestAuth_JWKS_CacheExpiradaFallaCerradoSiRefreshFalla` | Unitaria | JWKS vencido y sin refresh → 401 (fallo cerrado) |
+| `TestSecure_RF17_RolBDPrevaleceSobreJWT` | Unitaria | Rol en Postgres (`RolCodigo`) prevalece sobre `realm_access.roles` del JWT |
+| `TestListPermisos_RF17_OperacionesDesdeRolBD` | Unitaria | `GET /permisos` lista operaciones según rol BD, no el JWT |
+| `TestHorarioRF17_JWTAdmNoAmpliaRolBD` | Unitaria | JWT con rol amplio no autoriza horarios si la BD dice recepción |
+| `TestDesenlaceRF17_JWTRecepcionNoAmpliaRolBD` | Unitaria | JWT recepción no habilita desenlace si la BD dice otro rol |
+| `TestAgendaRF17_JWTRecepcionNoAmpliaRolBD` | Unitaria | JWT recepción no amplía permisos de agenda del día |
+| `TestCanMatrixCells` | Unitaria | Matriz RF17 en `internal/permisos` (celdas rol × operación) |
+| `TestClientCredentialsTokenYAltaUsuario` | Unitaria | Cliente admin Keycloak usa `client_credentials` y reutiliza token en caché |
+| `TestAdminTokenPasswordSoloSinSecreto` | Unitaria | Sin client secret, solo entonces token admin por password en `master` |
+| `TestNewFromEnvPrefiereClientSecret` | Unitaria | `NewFromEnv` prefiere `KC_ADMIN_CLIENT_SECRET` sobre bootstrap password |
 | `TestIntegrationRLS` | Integración | Sesión con `app.clinica_id` correcta; manipulación de query no cruza de clínica |
 | `TestIntegrationPerfilesSQL` | Integración | Perfiles SQL de menor privilegio aplican la matriz |
 | Fase 1 de `e2e-smoke.sh` | E2E | Sin token → 401; `adm-plataforma` sobre `/pacientes` → 403; token recepción funciona |
@@ -241,7 +288,7 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 |------------|---------|------------------|
 | **I1** — Sin solape de profesional | `TestIntegrationRF9CarreraUnaGanadora`, `TestIntegrationRF9ReservarCita`, Fase 7 de `e2e-smoke.sh` | `EXCLUDE USING gist` en `Cita` con `WHERE estado = 'reservada'` |
 | **I2** — Sin solape de paciente | `TestIntegrationI2PacienteSinSolape`, Fase 6 de `e2e-smoke.sh` | `EXCLUDE USING gist` en `Cita` con `WHERE estado = 'reservada'` |
-| **I3** — Dentro de horario y fuera de bloqueos | `TestIntegrationI3DentroDeHorarioYBloqueo`, `TestIntegrationRF10a13CicloCita`, Fase 6 de `e2e-smoke.sh` | Trigger `CitaValidarHorario` |
+| **I3** — Dentro de horario y fuera de bloqueos | `TestIntegrationI3DentroDeHorarioYBloqueo`, `TestI3_CarreraCitaYBloqueoSerializada`, `TestRF5_AcortarHorarioConCitaReservadaFuturaSeRechaza`, `TestIntegrationRF10a13CicloCita`, Fase 6 de `e2e-smoke.sh` | Trigger `CitaValidarHorario`; candado de advisory durante carrera cita/bloqueo |
 | **I4** — Duración fijada por servicio | `TestIntegrationRF10a13CicloCita`, `TestIntegrationRF9ReservarCita`, Fase 6 de `e2e-smoke.sh` | Trigger `CitaPreparar` copia duración y calcula `fin` |
 | **I5** — Aislamiento entre clínicas | `TestIntegrationRLS`, `TestIntegrationPerfilesSQL`, `TestReservarCitaI5IgnoresQuery`, `TestListPacientesI5IgnoresQueryClinicaId`, `TestCreateBloqueoI5IgnoresQuery`, `TestCreateHorarioI5IgnoresQuery`, `TestAgendaDiaI5IgnoresQuery`, `TestCreatePacienteI5IgnoresQuery`, `TestIntegrationRF7Cache_ClinicIsolation`, Fases 1–2 de `e2e-smoke.sh` | `clinicaId` + FKs compuestas + RLS + validación en API |
 | **I6** — Bitácora append-only | `TestIntegrationRF15RF18RF19NotasBitacora`, Fase 9 de `e2e-smoke.sh` | Triggers `AuditoriaSinUpdate/Delete/Truncate` |
@@ -263,6 +310,12 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 - Prueba de carrera: `TestIntegrationRF9CarreraUnaGanadora` y Fase 7 de
   `e2e-smoke.sh` lanzan varios clientes concurrentes contra el último espacio y
   verifican que solo una reserva resulta concedida.
+
+### Carrera horario / bloqueo / cita (I3)
+
+- `TestI3_CarreraCitaYBloqueoSerializada` mantiene abierta una transacción con
+  `INSERT` en `Bloqueo` mientras otra intenta reservar en el mismo intervalo; la
+  segunda queda bloqueada hasta el `COMMIT` de la primera y luego falla por I3.
 
 ### Reprogramación (RF10)
 
@@ -298,13 +351,56 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 - Triggers en `Cita`, `Bloqueo`, `HorarioAtencion`, `Profesional`,
   `ProfesionalServicio` y `Servicio` incrementan `AgendaVersion` dentro de la
   transacción de la mutación.
-- Después del COMMIT, la API llama a `InvalidateAgenda` para publicar un nuevo
-  epoch.
+- Después del COMMIT, la API llama a
+  `availabilitycache.InvalidateAgenda` (`internal/platform/availabilitycache/runtime.go`)
+  para publicar un nuevo epoch.
 - Si Redis falla, `AgendaVersion` sigue garantizando que un snapshot obsoleto no
   se sirve.
 - Pruebas: `TestIntegrationRF7Cache_*`, `TestIntegrationRF5InvalidaCache`,
   `TestIntegrationRF6InvalidaCache`, `TestIntegrationRF9I8ConsultarReservarConsultar`
   y Fase 8 de `e2e-smoke.sh`.
+
+## Protección de datos (enunciado §5.5)
+
+| Prueba | Tipo | Qué verifica |
+|--------|------|--------------|
+| `TestPermisosApp_MenorPrivilegioFunciones` | Integración | Perfiles `medicitas_app` / clínica / recepción / profesional: `EXECUTE` mínimo en funciones `app.*` y `reprogramarCita` solo donde corresponde |
+| `TestIntegrationPerfilesSQL` | Integración | Matriz de menor privilegio en tablas con RLS |
+| Fase 11 de `e2e-smoke.sh` | E2E | `adm_plataforma` no lee datos clínicos; perfiles sin GUC ven 0 filas |
+
+**Nota:** `RolDesdeCodigoBD` y `CanCodigoBD` no tienen prueba unitaria dedicada; se
+ejercitan en `TestSecure_RF17_*` y handlers con `Secure`.
+
+## Operación HTTP (`internal/platform/httpx`)
+
+| Prueba | Tipo | Qué verifica |
+|--------|------|--------------|
+| `TestLimitarCuerpo` | Unitaria | Middleware de tope de cuerpo: petición dentro del límite → 200; excedida → 400 (en producción el router fija **1 MiB**: `httpx.LimitarCuerpo(1 << 20)` en `httpapi/router.go`) |
+| `TestBindJSONDetalleSeguro` | Unitaria | Errores de JSON → 400 con `detalles` en español (sin nombres de tipos Go) |
+| `TestBindJSONOK` | Unitaria | Cuerpo válido se decodifica sin error |
+
+## Arquitectura de módulos (convención 7)
+
+| Prueba | Tipo | Qué verifica |
+|--------|------|--------------|
+| `TestArquitectura_ModulosNoSeImportanEntreSi` | Unitaria | Ningún paquete de dominio importa otro dominio; allowlist vacía (solo `platform`, `identidad`, `permisos` como núcleo compartido) |
+
+## Etapa 2 — garantías del origen (no cuenta como Etapa 1)
+
+Pruebas de integración en `api/internal/platform/postgres/origen_etl_integration_test.go`
+documentan lo que el OLTP debe garantizar al pipeline OLAP (marca `actualizadoEn`,
+reprogramación enlazada, confirmación tardía, sin `DELETE` de citas):
+
+| Prueba | Tipo | Qué verifica |
+|--------|------|--------------|
+| `TestE2_1_ActualizadoEnAvanzaConCadaCambio` | Integración | Cada mutación avanza `actualizadoEn`; `creadoEn` inmutable |
+| `TestE2_8_ReprogramarCreaCitaEnlazadaEnUnaTransaccion` | Integración | `reprogramarCita` atómica: origen `reprogramada`, hija `reservada` con `citaOrigenId` |
+| `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo` | Integración | Transacción lenta confirma con marca menor que el máximo vigente (riesgo de corte incremental) |
+| `TestE2_1_NingunPerfilDeLaAppBorraCitas` | Integración | Ningún rol de aplicación tiene privilegio `DELETE` en `"Cita"` |
+
+**Oráculo Etapa 2 (Python):** `etapa2/tests/test_control.py` — **20** pruebas
+`unittest` sobre el conjunto de control y fórmulas E2 (no forman parte del
+informe de cobertura Etapa 1; `gate.sh` las ejecuta aparte).
 
 ## Resultados verificables
 
@@ -328,7 +424,8 @@ entrega:
 | Unitarias | `cd api && go test ./...` | PASS |
 | Integración | `cd api && go test -tags=integration ./...` | PASS |
 | Smoke E2E | `./scripts/e2e-smoke.sh --with-go` | `E2E SMOKE: OK` y Go tests PASS |
-| Benchmark RF7 | comando en §5 | Resultados comparativos reproducibles |
+| Benchmark RF7 | comando en §6 (Benchmark RF7) | Resultados comparativos reproducibles |
+| Gate completo | `./scripts/gate.sh` | vet + unitarias + integración + Etapa 2 en verde |
 
 ### Pendientes manuales del equipo
 
