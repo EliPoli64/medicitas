@@ -10,6 +10,13 @@ import requests
 
 from catalog import KEYCLOAK_ROLE_BY_DB, UserSpec
 
+# Verificado en Keycloak 26 de este Compose: manage-users + view-realm bastan
+# para crear/borrar usuarios, leer un rol de realm y asignarlo o quitarlo
+# (RF1/RF2), sin manage-realm y sin poseer adm-clinica/recepcion/profesional.
+API_ADMIN_CLIENT_ROLES = ("manage-users", "view-realm")
+API_REDIRECT_URIS = ["http://localhost:8080/*", "http://127.0.0.1:8080/*"]
+API_WEB_ORIGINS = ["http://localhost:8080", "http://127.0.0.1:8080"]
+
 
 class KeycloakError(RuntimeError):
     """Error controlado al comunicarse con Keycloak."""
@@ -212,6 +219,108 @@ class KeycloakAdmin:
             json=payload,
             expected=(204,),
         )
+
+    def _client_by_client_id(self, client_id: str) -> dict[str, Any] | None:
+        response = self._request(
+            "GET",
+            "/clients",
+            params={"clientId": client_id},
+            expected=(200,),
+        )
+        for client in response.json():
+            if client.get("clientId") == client_id:
+                return client
+        return None
+
+    def _put_client(self, client_uuid: str, representation: dict[str, Any]) -> None:
+        self._request(
+            "PUT",
+            f"/clients/{quote(client_uuid, safe='')}",
+            json=representation,
+            expected=(204,),
+        )
+
+    def _assign_client_role(
+        self, user_id: str, client_uuid: str, role_name: str
+    ) -> None:
+        role = self._request(
+            "GET",
+            f"/clients/{quote(client_uuid, safe='')}/roles/{quote(role_name, safe='')}",
+            expected=(200,),
+        ).json()
+        current = self._request(
+            "GET",
+            f"/users/{quote(user_id, safe='')}/role-mappings/clients/{quote(client_uuid, safe='')}",
+            expected=(200,),
+        ).json()
+        if any(item.get("name") == role_name for item in current):
+            return
+        self._request(
+            "POST",
+            f"/users/{quote(user_id, safe='')}/role-mappings/clients/{quote(client_uuid, safe='')}",
+            json=[{"id": role["id"], "name": role["name"]}],
+            expected=(204,),
+        )
+
+    def ensure_api_admin_client(self, client_id: str, client_secret: str) -> None:
+        """Crea o actualiza el client confidencial que usa la API (RF1/RF2)."""
+        desired = {
+            "clientId": client_id,
+            "name": "MediCitas API admin",
+            "enabled": True,
+            "protocol": "openid-connect",
+            "publicClient": False,
+            "serviceAccountsEnabled": True,
+            "standardFlowEnabled": False,
+            "directAccessGrantsEnabled": False,
+            "implicitFlowEnabled": False,
+            "clientAuthenticatorType": "client-secret",
+            "secret": client_secret,
+            "fullScopeAllowed": True,
+        }
+        existing = self._client_by_client_id(client_id)
+        if existing is None:
+            self._request("POST", "/clients", json=desired, expected=(201,))
+            existing = self._client_by_client_id(client_id)
+            if existing is None:
+                raise KeycloakError(
+                    f"Keycloak no devolvió el client {client_id!r} tras crearlo."
+                )
+        else:
+            full = self._request(
+                "GET",
+                f"/clients/{quote(existing['id'], safe='')}",
+                expected=(200,),
+            ).json()
+            full.update(desired)
+            self._put_client(existing["id"], full)
+
+        client_uuid = existing["id"]
+        service_account = self._request(
+            "GET",
+            f"/clients/{quote(client_uuid, safe='')}/service-account-user",
+            expected=(200,),
+        ).json()
+        realm_mgmt = self._client_by_client_id("realm-management")
+        if realm_mgmt is None:
+            raise KeycloakError("Falta el client realm-management en el realm.")
+        for role_name in API_ADMIN_CLIENT_ROLES:
+            self._assign_client_role(service_account["id"], realm_mgmt["id"], role_name)
+
+    def ensure_api_client_redirects(self) -> None:
+        """Acota redirectUris y webOrigins del client público api."""
+        existing = self._client_by_client_id("api")
+        if existing is None:
+            raise KeycloakError("Falta el client api en el realm.")
+        full = self._request(
+            "GET",
+            f"/clients/{quote(existing['id'], safe='')}",
+            expected=(200,),
+        ).json()
+        full["redirectUris"] = list(API_REDIRECT_URIS)
+        full["webOrigins"] = list(API_WEB_ORIGINS)
+        full["directAccessGrantsEnabled"] = True
+        self._put_client(existing["id"], full)
 
     def assign_realm_role(self, user_id: str, role: dict[str, Any]) -> None:
         current = self._request(

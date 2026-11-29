@@ -4,16 +4,12 @@ package keycloak
 //
 // La identidad se delega en Keycloak: dar de alta un usuario de dominio exige
 // crear antes su identidad en el proveedor, porque "Usuario"."idpSub" es NOT
-// NULL y UNIQUE. Este cliente usa el mismo mecanismo que el job de semilla:
-// client `admin-cli` contra el realm master con las credenciales de arranque
-// (KC_BOOTSTRAP_ADMIN_*).
-//
-// Alternativa considerada: un client dedicado con service account y solo el
-// rol `realm-management/manage-users` (menor privilegio). Se dejó para el
-// endurecimiento de Etapa 2 porque exige cambiar el realm importado y sus
-// service-account role mappings; el trade-off queda documentado en
-// docs/keycloak.md. La API nunca emite ni firma tokens de usuario: solo llama
-// a esta API para provisionar (RF1/RF2), igual que el seed.
+// NULL y UNIQUE. Con KC_ADMIN_CLIENT_SECRET el cliente usa client_credentials
+// del client confidencial api-admin en el realm de la aplicación (roles
+// mínimos de realm-management; ver docs/keycloak.md). Si el secreto está
+// vacío, queda el flujo anterior: admin-cli contra el realm master con
+// KC_BOOTSTRAP_ADMIN_*. La API nunca emite ni firma tokens de usuario: solo
+// llama a esta API para provisionar (RF1/RF2).
 
 import (
 	"context"
@@ -71,11 +67,13 @@ var (
 
 // httpIdentityAdmin implementa IdentityAdmin contra la Admin API de Keycloak.
 type httpIdentityAdmin struct {
-	baseURL  string // p. ej. http://keycloak:6767
-	realm    string // realm de la aplicación (medicitas)
-	username string // admin de arranque
-	password string
-	client   *http.Client
+	baseURL      string // p. ej. http://keycloak:6767
+	realm        string // realm de la aplicación (medicitas)
+	username     string // admin de arranque (solo si no hay client secret)
+	password     string
+	clientID     string // client confidencial; vacío → "api-admin"
+	clientSecret string // si está, client_credentials en el realm de la app
+	client       *http.Client
 
 	mu       sync.Mutex
 	token    string
@@ -91,17 +89,24 @@ func NewFromEnv() IdentityAdmin {
 	if realm == "" {
 		realm = "medicitas"
 	}
+	clientID := os.Getenv("KC_ADMIN_CLIENT_ID")
+	if clientID == "" {
+		clientID = "api-admin"
+	}
 	return &httpIdentityAdmin{
-		baseURL:  strings.TrimRight(baseURL, "/"),
-		realm:    realm,
-		username: os.Getenv("KC_BOOTSTRAP_ADMIN_USERNAME"),
-		password: os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD"),
-		client:   &http.Client{Timeout: 15 * time.Second},
+		baseURL:      strings.TrimRight(baseURL, "/"),
+		realm:        realm,
+		username:     os.Getenv("KC_BOOTSTRAP_ADMIN_USERNAME"),
+		password:     os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD"),
+		clientID:     clientID,
+		clientSecret: os.Getenv("KC_ADMIN_CLIENT_SECRET"),
+		client:       &http.Client{Timeout: 15 * time.Second},
 	}
 }
 
-// adminToken obtiene (y cachea hasta expirar) un token de admin-cli contra el
-// realm master. Es el mismo flujo que seed/keycloak_admin.py.
+// adminToken obtiene (y cachea hasta expirar) un token para la Admin API.
+// Con client secret usa client_credentials en el realm de la aplicación; si
+// no, admin-cli contra master (compatibilidad).
 func (a *httpIdentityAdmin) adminToken(ctx context.Context) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -109,13 +114,25 @@ func (a *httpIdentityAdmin) adminToken(ctx context.Context) (string, error) {
 		return a.token, nil
 	}
 	form := url.Values{}
-	form.Set("client_id", "admin-cli")
-	form.Set("username", a.username)
-	form.Set("password", a.password)
-	form.Set("grant_type", "password")
+	tokenURL := a.baseURL + "/realms/master/protocol/openid-connect/token"
+	if a.clientSecret != "" {
+		clientID := a.clientID
+		if clientID == "" {
+			clientID = "api-admin"
+		}
+		form.Set("grant_type", "client_credentials")
+		form.Set("client_id", clientID)
+		form.Set("client_secret", a.clientSecret)
+		tokenURL = a.baseURL + "/realms/" + url.PathEscape(a.realm) + "/protocol/openid-connect/token"
+	} else {
+		form.Set("client_id", "admin-cli")
+		form.Set("username", a.username)
+		form.Set("password", a.password)
+		form.Set("grant_type", "password")
+	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		a.baseURL+"/realms/master/protocol/openid-connect/token",
+		tokenURL,
 		strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", err

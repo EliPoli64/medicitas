@@ -165,8 +165,8 @@ docker compose up --build db keycloak
 
 ## Contrato con el seed
 
-1. **Realm JSON:** realm, 4 roles, client `api`, mapper `clinica_id` y los users base.
-2. **Seed (`seed/keycloak_admin.py`):** crea/verifica usuarios con la Admin API y asigna exactamente un rol de la matriz.
+1. **Realm JSON:** realm, 4 roles, clients `api` y `api-admin`, mapper `clinica_id` y los users base.
+2. **Seed (`seed/keycloak_admin.py`):** crea/verifica usuarios con la Admin API y asigna exactamente un rol de la matriz. En cada arranque (aunque `SEED_VERSION` ya esté aplicada) asegura el client `api-admin` y acota los redirects de `api`.
 3. La lista canónica de users vive en [`seed/catalog.py`](../seed/catalog.py). El realm solo conserva `plat-admin` y `recep-norte` como users base.
 4. Roles y `client_id=api` no se reinventan en el seed: se leen del realm importado.
 5. Keycloak 26 descarta atributos que no estén declarados en el perfil de usuario. El seed agrega `clinica_id` al perfil de forma idempotente antes de crear users.
@@ -179,17 +179,19 @@ docker compose up --build db keycloak
 | `realmRoles` | uno de: `adm-plataforma`, `adm-clinica`, `recepcion`, `profesional` |
 | Atributo `clinica_id` | `identificador` de la clínica en Postgres; **omitir** si el rol es `adm-plataforma` |
 | Client para tokens de prueba | `api` (public + direct access grants ya en el realm) |
-| Admin del contenedor | `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` (token de admin master) |
+| Admin del contenedor (solo seed) | `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` (token de admin master) |
+| Admin API de la aplicación | client `api-admin` (`KC_ADMIN_CLIENT_ID` / `KC_ADMIN_CLIENT_SECRET`), `client_credentials` en el realm `medicitas` |
 
 Verificado 2026-11-02: import OK; `recep-norte` mantiene `recep123`; `dra-garcia` usa `SEED_USER_PASSWORD`; ambos tokens traen `realm_access.roles` y `clinica_id="clinica-norte"`; `plat-admin` trae `adm-plataforma` sin `clinica_id`.
 
 ## Admin API desde la API (RF1/RF2)
 
-La API no escribe usuarios a mano: [`api/internal/platform/keycloak/keycloak_admin.go`](../api/internal/platform/keycloak/keycloak_admin.go) provisiona identidades con la misma Admin API que usa el seed (`admin-cli` contra el realm master con `KC_BOOTSTRAP_ADMIN_*`, alcanzable por `KC_ADMIN_URL=http://keycloak:6767` dentro del Compose).
+La API no escribe usuarios a mano: [`api/internal/platform/keycloak/keycloak_admin.go`](../api/internal/platform/keycloak/keycloak_admin.go) provisiona identidades con el client confidencial `api-admin` (`client_credentials` contra el realm `medicitas`, `KC_ADMIN_URL=http://keycloak:6767` dentro del Compose). El admin de master (`KC_BOOTSTRAP_ADMIN_*`) queda solo en el contenedor de Keycloak y en el seed. Si `KC_ADMIN_CLIENT_SECRET` está vacío, la API aún acepta el flujo viejo de `admin-cli` en master.
+
+La cuenta de servicio solo tiene `realm-management/manage-users` y `view-realm` (sin `manage-realm` y sin roles de dominio). En el Keycloak 26 de Compose eso alcanza para crear usuarios y asignar `adm-clinica`, `recepcion` y `profesional`. No tiene fila en `"Usuario"` y su token trae `azp=api-admin`, distinto de `KC_CLIENT_ID` (`api`), así que la API lo rechaza. `directAccessGrants` del client `api` sigue activo (smoke, `.http` e integración). Sus `redirectUris` / `webOrigins` son `http://localhost:8080` y `http://127.0.0.1:8080`.
 
 - `POST /clinicas` (RF1) crea el usuario con rol de realm `adm-clinica` y atributo `clinica_id` = identificador de la clínica nueva; el `sub` devuelto por Keycloak se guarda como `"Usuario"."idpSub"`.
 - Orden **IdP → Postgres** (obligado: `idpSub` es `NOT NULL UNIQUE`) con **compensación**: si la transacción de dominio falla, se elimina la identidad recién creada. No hay XA entre servicios; una caída entre ambos pasos deja una identidad huérfana que no alcanza dato de ninguna clínica (sin fila `"Usuario"` no hay tenant, I5 se sostiene).
-- Alternativa considerada para Etapa 2: client dedicado con service account y solo `realm-management/manage-users` (menor privilegio que el admin de arranque). Exige cambiar el realm importado y sus service-account role mappings; queda pendiente del endurecimiento del despliegue.
 
 ## Checklist de aceptación — identidad (cerrado)
 

@@ -35,7 +35,8 @@ Variables que conviene revisar antes de levantar nada:
 |----------|-------------|----------|
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `medicitas` / `cambiar_en_local` / `medicitas` | Superusuario: migraciones y semilla |
 | `APP_DB_USER` / `APP_DB_PASSWORD` | `medicitas_app` / `medicitas_app` | Rol con el que entra la API (RLS) |
-| `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` | `admin` / `cambiar_en_local` | Admin de Keycloak (lo usa el seed y RF1/RF2) |
+| `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` | `admin` / `cambiar_en_local` | Admin de master: contenedor Keycloak y seed |
+| `KC_ADMIN_CLIENT_ID` / `KC_ADMIN_CLIENT_SECRET` | `api-admin` / `medicitas-api-admin-dev` | Cuenta de servicio de la API (RF1/RF2) |
 | `KC_REALM` | `medicitas` | Realm de la aplicación |
 | `KC_ISSUER_URL` | `http://localhost:6767/realms/medicitas` | `iss` de los tokens (lo ve el cliente) |
 | `KC_JWKS_URL` | `http://keycloak:6767/realms/medicitas/protocol/openid-connect/certs` | Llaves públicas (nombre DNS interno) |
@@ -160,9 +161,11 @@ mano, exporta `DB_PORT` en consecuencia.
 
 El smoke `scripts/e2e-smoke.sh` corre en Linux, macOS (bash 3.2, `date` BSD) y
 Git Bash: las fechas las calcula el Postgres de la pila, no el host.
-**Windows (Git Bash):** hace falta `jq` (`winget install jqlang.jq`). El
-`jq.exe` estropea UTF-8 y falla 1 comprobación (nota con tilde, RF15); solo
-entorno. `gate.sh` y `go test` sí corren en Windows sin esa limitación.
+**Windows (Git Bash):** hace falta `jq` (`winget install jqlang.jq`) en el
+`PATH` de la sesión. El smoke usa `--data-binary @archivo` para el cuerpo POST
+y `jq --rawfile` para comparar respuestas sin pasar UTF-8 por argv ni por la
+consola Win32; con eso las 125 comprobaciones pasan igual que en Linux/macOS.
+`gate.sh` y `go test` no dependen de ese truco.
 
 Sin Go en el host:
 

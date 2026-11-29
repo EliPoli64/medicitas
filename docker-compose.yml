@@ -94,6 +94,8 @@ services:
       KC_REALM: ${KC_REALM}
       KC_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
       KC_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      KC_ADMIN_CLIENT_ID: ${KC_ADMIN_CLIENT_ID:-api-admin}
+      KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET:-medicitas-api-admin-dev}
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD}
       SEED_VERSION: ${SEED_VERSION:-demo-v1}
     depends_on:
@@ -105,7 +107,8 @@ services:
 
   api:
     build: ./api
-    env_file: [.env]
+    # Sin env_file: .env trae el admin de master y el superusuario de Postgres.
+    # Aquí solo entran las variables que el proceso usa.
     environment:
       DB_HOST: db
       DB_PORT: 5432
@@ -117,16 +120,24 @@ services:
       PORT: ${API_PORT:-8080}
       KC_ISSUER_URL: ${KC_ISSUER_URL}
       KC_JWKS_URL: ${KC_JWKS_URL}
-      # Admin API (RF1/RF2): provisiona identidades. Mismo admin que el seed.
+      KC_CLIENT_ID: ${KC_CLIENT_ID:-api}
+      # Admin API (RF1/RF2): client confidencial del realm, no el admin de master.
       KC_ADMIN_URL: http://keycloak:${KC_HTTP_PORT:-6767}
       KC_REALM: ${KC_REALM}
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
-      # UI de Swagger en /swagger (solo desarrollo; la especificación siempre
-      # está disponible en /openapi.yaml). SWAGGER_ENABLED=1 en .env la activa.
+      KC_ADMIN_CLIENT_ID: ${KC_ADMIN_CLIENT_ID:-api-admin}
+      KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET:-medicitas-api-admin-dev}
+      GIN_MODE: ${GIN_MODE:-release}
+      # UI de Swagger en /swagger solo con SWAGGER_ENABLED=1 (GIN_MODE=release
+      # no la enciende). La especificación sigue en /openapi.yaml.
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-0}
     ports:
       - "${API_PORT:-8080}:${API_PORT:-8080}"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:${API_PORT:-8080}/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       db:
         condition: service_healthy

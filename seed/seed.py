@@ -651,6 +651,23 @@ def seed_database(
             )
 
 
+def _sync_keycloak_clients() -> KeycloakAdmin:
+    """Alinea clients de Keycloak aunque la semilla de Postgres ya esté aplicada."""
+    keycloak = KeycloakAdmin(
+        base_url=_required_env("KC_URL"),
+        realm=_required_env("KC_REALM"),
+        admin_username=_required_env("KC_ADMIN_USERNAME"),
+        admin_password=_required_env("KC_ADMIN_PASSWORD"),
+    )
+    keycloak.verify_realm()
+    client_id = os.getenv("KC_ADMIN_CLIENT_ID") or "api-admin"
+    client_secret = os.getenv("KC_ADMIN_CLIENT_SECRET") or "medicitas-api-admin-dev"
+    keycloak.ensure_api_admin_client(client_id, client_secret)
+    keycloak.ensure_api_client_redirects()
+    print(f"Keycloak: client {client_id} y redirects de api sincronizados.")
+    return keycloak
+
+
 def main() -> int:
     version = os.getenv("SEED_VERSION", "demo-v1")
 
@@ -667,23 +684,20 @@ def main() -> int:
         if applied:
             print(f"Migraciones aplicadas: {', '.join(applied)}")
 
+        # Siempre, incluso si SEED_VERSION ya está en ops."Semilla": los
+        # clients viven en Keycloak y un volumen viejo no reimporta el realm.
+        keycloak = _sync_keycloak_clients()
+
         with conn.cursor() as cur:
             cur.execute(
                 'SELECT 1 FROM ops."Semilla" WHERE "version" = %s',
                 (version,),
             )
             if cur.fetchone() is not None:
-                print(f"Semilla {version} ya aplicada; no hay nada que hacer.")
+                print(f"Semilla {version} ya aplicada; clients de Keycloak sincronizados.")
                 return 0
 
         user_password = _required_env("SEED_USER_PASSWORD")
-        keycloak = KeycloakAdmin(
-            base_url=_required_env("KC_URL"),
-            realm=_required_env("KC_REALM"),
-            admin_username=_required_env("KC_ADMIN_USERNAME"),
-            admin_password=_required_env("KC_ADMIN_PASSWORD"),
-        )
-        keycloak.verify_realm()
         keycloak.ensure_clinica_attribute()
 
         keycloak_ids: dict[str, str] = {}
