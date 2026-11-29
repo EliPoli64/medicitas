@@ -89,9 +89,12 @@ Si el host no tiene Go: `docker run --rm -v "$PWD/api:/src:z" -w /src golang:1.2
    resultado HTTP de una mutación ya confirmada.
 7. **Los módulos no se importan entre sí.** Un dominio depende de
    `internal/platform` y de lo que se le inyecta; si hace falta algo de otro
-   dominio, se inyecta una función (ver la invalidación por servicio).
-   `identidad` y `permisos` son el núcleo compartido; las excepciones vigentes
-   están listadas y se verifican en `api/internal/httpapi/arquitectura_test.go`.
+   dominio, se inyecta una función o un primitivo de `internal/platform`
+   (invalidación de caché en `availabilitycache`, bitácora RF18 en
+   `platform/audit`). `identidad` y `permisos` son el núcleo compartido. No
+   quedan excepciones de cruce entre dominios: `api/internal/httpapi/arquitectura_test.go`
+   falla ante cualquier import dominio→dominio fuera de `platform`, `identidad`
+   y `permisos`.
 8. **El README enlaza, no duplica.** La documentación vive en `docs/`.
 
 ## Presupuesto de contexto

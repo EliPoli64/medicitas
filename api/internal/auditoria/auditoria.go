@@ -35,75 +35,30 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"medicitas/api/internal/identidad"
+	"medicitas/api/internal/platform/audit"
 	"medicitas/api/internal/platform/httpx"
 	"medicitas/api/internal/platform/postgres"
 )
 
-const (
-	AccionLectura   = "lectura"
-	AccionEscritura = "escritura"
-
-	EntidadContactoPaciente = "contacto_paciente"
-	EntidadNotaClinica      = "nota_clinica"
+// Alias de los primitivos RF18. La implementación vive en platform/audit
+// para que notas y pacientes no importen este dominio.
+type (
+	Actor  = audit.Actor
+	Evento = audit.Evento
+	Execer = audit.Execer
 )
 
+const (
+	AccionLectura           = audit.AccionLectura
+	AccionEscritura         = audit.AccionEscritura
+	EntidadContactoPaciente = audit.EntidadContactoPaciente
+	EntidadNotaClinica      = audit.EntidadNotaClinica
+)
+
+// Insert registra un evento en la transacción del hecho.
+var Insert = audit.Insert
+
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
-// Actor identifica al usuario auditable. SIEMPRE proviene del contexto
-// autenticado (DomainUser + requestId), nunca del cuerpo de la petición.
-type Actor struct {
-	UsuarioID string
-	IdpSub    string
-	RequestID string
-}
-
-// Evento es un hecho de RF18.
-type Evento struct {
-	Accion     string         // lectura | escritura
-	Entidad    string         // contacto_paciente | nota_clinica
-	EntidadID  string         // id del objeto tocado (vacío si aplica a varios)
-	PacienteID string         // "sobre cuál paciente"
-	Metadata   map[string]any // nunca valores sensibles: tipos, estados, ids
-}
-
-// Execer es *sql.DB (lecturas) o *sql.Tx (escrituras en la transacción del hecho).
-type Execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
-// insertAuditoria registra un evento en "Auditoria".
-func Insert(ctx context.Context, ex Execer, clinicaIdent string, actor Actor, ev Evento) error {
-	meta := map[string]any{}
-	for k, v := range ev.Metadata {
-		meta[k] = v
-	}
-	metaJSON, err := json.Marshal(meta)
-	if err != nil {
-		return fmt.Errorf("codificar metadata: %w", err)
-	}
-	_, err = ex.ExecContext(ctx, `
-INSERT INTO "Auditoria" (
-  "clinicaId", "usuarioId", "idpSub", "accion", "entidad",
-  "entidadId", "pacienteId", "requestId", "metadata"
-) VALUES (
-  (SELECT "id" FROM "Clinica" WHERE "identificador" = $1),
-  $2, $3, $4, $5, $6, $7, $8, $9::jsonb
-)`,
-		clinicaIdent,
-		uuidOrNil(actor.UsuarioID),
-		strings.TrimSpace(actor.IdpSub),
-		ev.Accion,
-		ev.Entidad,
-		uuidOrNil(ev.EntidadID),
-		uuidOrNil(ev.PacienteID),
-		uuidOrNil(actor.RequestID),
-		string(metaJSON),
-	)
-	if err != nil {
-		return fmt.Errorf("registrar auditoría: %w", err)
-	}
-	return nil
-}
 
 func uuidOrNil(s string) any {
 	s = strings.TrimSpace(s)
@@ -140,9 +95,7 @@ type BitacoraFiltro struct {
 
 // AuditStore abstrae la bitácora (tests sin Postgres).
 type AuditStore interface {
-	// Registrar guarda eventos de lectura. Las escrituras NO pasan por aquí:
-	// se insertan en la transacción del hecho con insertAuditoria.
-	Registrar(ctx context.Context, clinicaIdent string, actor Actor, evs ...Evento) error
+	audit.Recorder
 	// Listar consulta la bitácora de la clínica (RF19).
 	Listar(ctx context.Context, clinicaIdent string, f BitacoraFiltro) ([]BitacoraEntrada, error)
 }
@@ -223,8 +176,16 @@ func nullableFecha(s string) any {
 // auditStore es el store global (inyectable en tests).
 var auditStore AuditStore
 
-// SetStore inyecta el store de la bitácora (arranque o tests).
-func SetStore(s AuditStore) { auditStore = s }
+// SetStore inyecta el store de la bitácora (arranque o tests) y el
+// registrador de lecturas que usan notas y pacientes.
+func SetStore(s AuditStore) {
+	auditStore = s
+	if s == nil {
+		audit.SetRecorder(nil)
+		return
+	}
+	audit.SetRecorder(s)
+}
 
 // CurrentStore devuelve el store activo (nil si no hay).
 func CurrentStore() AuditStore { return auditStore }
@@ -232,18 +193,8 @@ func CurrentStore() AuditStore { return auditStore }
 // NewPGAuditStore construye el store sobre PostgreSQL.
 func NewPGAuditStore(database *sql.DB) AuditStore { return newPGAuditStore(database) }
 
-// auditActorFromContext arma el actor auditable. Va después de loadDomainUser.
-func ActorFromContext(c *gin.Context) Actor {
-	du, ok := identidad.DomainUserFromContext(c)
-	if !ok {
-		return Actor{RequestID: httpx.RequestIDFromContext(c)}
-	}
-	return Actor{
-		UsuarioID: du.UsuarioID,
-		IdpSub:    du.IdpSub,
-		RequestID: httpx.RequestIDFromContext(c),
-	}
-}
+// ActorFromContext arma el actor auditable. Va después de loadDomainUser.
+func ActorFromContext(c *gin.Context) Actor { return audit.ActorFromContext(c) }
 
 // --- RF19: consulta de la bitácora ---
 

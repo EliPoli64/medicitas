@@ -6,13 +6,13 @@ package clinicas
 import (
 	"context"
 	"errors"
+	"github.com/gin-gonic/gin"
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
-	"github.com/gin-gonic/gin"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/identidad"
 	"medicitas/api/internal/permisos"
@@ -57,7 +57,6 @@ type fakeIdentityAdmin struct {
 	enabledSet map[string]bool
 	setErr     error
 }
-
 
 // setupClinicasTestEnv arma el router con stores falsos y token real.
 func setupClinicasTestEnv(t *testing.T, srvURL string, store ClinicStore, idp keycloak.IdentityAdmin, users map[string]identidad.DomainUser) *gin.Engine {

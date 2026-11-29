@@ -3,11 +3,11 @@ package pacientes
 import (
 	"context"
 	"encoding/json"
+	"github.com/gin-gonic/gin"
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"testing"
 	"time"
-	"github.com/gin-gonic/gin"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/auditoria"
 	"medicitas/api/internal/identidad"

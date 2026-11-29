@@ -5,17 +5,17 @@ package disponibilidad
 
 import (
 	"context"
+	"github.com/gin-gonic/gin"
+	"medicitas/api/internal/identidad"
+	"medicitas/api/internal/permisos"
+	"medicitas/api/internal/platform/availabilitycache"
+	"medicitas/api/internal/platform/keycloak"
+	"medicitas/api/internal/testsupport"
+	"medicitas/api/internal/testsupport/fixtures"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"github.com/gin-gonic/gin"
-	"medicitas/api/internal/platform/keycloak"
-	"medicitas/api/internal/testsupport"
-	"medicitas/api/internal/identidad"
-	"medicitas/api/internal/permisos"
-	"medicitas/api/internal/platform/availabilitycache"
-	"medicitas/api/internal/testsupport/fixtures"
 )
 
 // --- Helpers de tiempo ---
@@ -327,20 +327,20 @@ func (f *fakeDispoStore) DatosAgenda(_ context.Context, clinicaIdent, profesiona
 	return DatosAgenda{}, nil
 }
 
-// setupDispoTestEnv arma el router con el store falso de 
+// setupDispoTestEnv arma el router con el store falso de
 func setupDispoTestEnv(t *testing.T, srvURL string, dispo DisponibilidadStore, users map[string]identidad.DomainUser) *gin.Engine {
 	t.Helper()
 	r := setupDispoRouter(t, srvURL, users)
 	prevStore := disponibilidadStore
 	prevLoader := loaderDisponibilidad
-	prevCache := cache
+	prevCache := Cache()
 	disponibilidadStore = dispo
 	loaderDisponibilidad = newDisponibilidadLoader(dispo)
-	cache = nil // las pruebas unitarias de RF7 no usan Redis
+	SetCache(nil) // las pruebas unitarias de RF7 no usan Redis
 	t.Cleanup(func() {
 		disponibilidadStore = prevStore
 		loaderDisponibilidad = prevLoader
-		cache = prevCache
+		SetCache(prevCache)
 	})
 	return r
 }
@@ -437,13 +437,13 @@ func TestDisponibilidadProfesionalUsaCache(t *testing.T) {
 		t.Fatalf("NewCache() error = %v", err)
 	}
 
-	prevCache := cache
-	cache = cacheReal
+	prevCache := Cache()
+	SetCache(cacheReal)
 	prevLoader := loaderDisponibilidad
 	counter := &countingLoaderEnvuelve{inner: newDisponibilidadLoader(dispo).Load}
 	loaderDisponibilidad = counter
 	t.Cleanup(func() {
-		cache = prevCache
+		SetCache(prevCache)
 		loaderDisponibilidad = prevLoader
 	})
 
@@ -500,13 +500,13 @@ func TestDisponibilidadCacheHitOcultaEspaciosPasados(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCache() error = %v", err)
 	}
-	prevCache := cache
-	cache = cacheReal
+	prevCache := Cache()
+	SetCache(cacheReal)
 	prevLoader := loaderDisponibilidad
 	counter := &countingLoaderEnvuelve{inner: newDisponibilidadLoader(dispo).Load}
 	loaderDisponibilidad = counter
 	t.Cleanup(func() {
-		cache = prevCache
+		SetCache(prevCache)
 		loaderDisponibilidad = prevLoader
 	})
 
@@ -615,7 +615,7 @@ func TestDisponibilidadMatrizPlataforma403(t *testing.T) {
 	dispo := &fakeDispoStore{duracion: 30, activo: true, hab: true}
 	r := setupDispoTestEnv(t, srv.URL, dispo, testsupport.AdmClinicaUser())
 
-	// Matriz RF17: adm-plataforma no consulta 
+	// Matriz RF17: adm-plataforma no consulta
 	tok := tk.Mint(testsupport.Issuer, time.Now().Add(time.Hour), true, []string{permisos.RoleAdmPlataforma}, testsupport.Kid, "")
 	code, _ := testsupport.DoGet(t, r, "/profesionales/p1/disponibilidad?fecha=2030-03-11&servicioId=s1", tok)
 	if code != http.StatusForbidden {

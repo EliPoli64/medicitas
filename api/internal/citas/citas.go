@@ -23,9 +23,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"medicitas/api/internal/disponibilidad"
 	"medicitas/api/internal/identidad"
-	"medicitas/api/internal/permisos"
+	"medicitas/api/internal/platform/availabilitycache"
 	"medicitas/api/internal/platform/httpx"
 	"medicitas/api/internal/platform/postgres"
 )
@@ -274,9 +273,38 @@ func mapCitaMutacionError(err error, op string) error {
 		if strings.Contains(lower, "no existe") || strings.Contains(lower, "no está activo") {
 			return fmt.Errorf("%w: %s", errCitaRecursoFuera, msg)
 		}
-		return fmt.Errorf("%w: %s", errCitaNegocio, msg)
+		// Un P0001 que no es una regla conocida no se copia al cliente: el
+		// texto del trigger puede filtrar detalle interno. Las reglas de
+		// horario, bloqueo, transición, desenlace y servicio siguen en 400.
+		if mensajeReglaCita(msg) {
+			return fmt.Errorf("%w: %s", errCitaNegocio, msg)
+		}
+		return fmt.Errorf("%s: regla de cita no reconocida", op)
 	}
 	return fmt.Errorf("%s: %w", op, err)
+}
+
+func mensajeReglaCita(msg string) bool {
+	lower := strings.ToLower(msg)
+	reglas := []string{
+		"horario de atención",
+		"bloqueo de agenda",
+		"medianoche",
+		"estado final",
+		"aún no inicia",
+		"no está habilitado",
+		"no corresponde a la especialidad",
+		"estado reservada",
+		"no se pueden modificar",
+		"debe estar reprogramada",
+		"solo se puede reprogramar",
+	}
+	for _, regla := range reglas {
+		if strings.Contains(lower, regla) {
+			return true
+		}
+	}
+	return false
 }
 
 func exclusionConstraintHint(err error) string {
@@ -326,8 +354,7 @@ func createCita(c *gin.Context) {
 	}
 
 	var req createCitaRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 
@@ -362,7 +389,7 @@ func createCita(c *gin.Context) {
 		respondCitaError(c, err, "no se pudo reservar la cita")
 		return
 	}
-	disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(
+	availabilitycache.LogInvalidationFailure(availabilitycache.InvalidateAgenda(
 		c.Request.Context(), clinica, cita.ProfesionalID,
 	))
 	c.JSON(http.StatusCreated, gin.H{
@@ -383,8 +410,7 @@ func reprogramarCita(c *gin.Context) {
 		return
 	}
 	var req reprogramarCitaRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	inicio, err := httpx.ParseRFC3339Flexible(req.Inicio)
@@ -400,11 +426,11 @@ func reprogramarCita(c *gin.Context) {
 		respondCitaError(c, err, "no se pudo reprogramar la cita")
 		return
 	}
-	disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(
+	availabilitycache.LogInvalidationFailure(availabilitycache.InvalidateAgenda(
 		c.Request.Context(), clinica, res.ProfesionalAnteriorID,
 	))
 	if res.CitaNueva.ProfesionalID != res.ProfesionalAnteriorID {
-		disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(
+		availabilitycache.LogInvalidationFailure(availabilitycache.InvalidateAgenda(
 			c.Request.Context(), clinica, res.CitaNueva.ProfesionalID,
 		))
 	}
@@ -430,8 +456,7 @@ func cancelarCita(c *gin.Context) {
 		return
 	}
 	var req cancelarCitaRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	motivo := strings.TrimSpace(req.Motivo)
@@ -445,7 +470,7 @@ func cancelarCita(c *gin.Context) {
 		respondCitaError(c, err, "no se pudo cancelar la cita")
 		return
 	}
-	disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(
+	availabilitycache.LogInvalidationFailure(availabilitycache.InvalidateAgenda(
 		c.Request.Context(), clinica, cita.ProfesionalID,
 	))
 	c.JSON(http.StatusOK, gin.H{
@@ -464,8 +489,7 @@ func registrarDesenlace(c *gin.Context) {
 		return
 	}
 	var req desenlaceCitaRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	estado := strings.TrimSpace(req.Estado)
@@ -484,7 +508,7 @@ func registrarDesenlace(c *gin.Context) {
 		respondCitaError(c, err, "no se pudo registrar el desenlace")
 		return
 	}
-	disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(
+	availabilitycache.LogInvalidationFailure(availabilitycache.InvalidateAgenda(
 		c.Request.Context(), clinica, cita.ProfesionalID,
 	))
 	c.JSON(http.StatusOK, gin.H{
@@ -496,21 +520,14 @@ func registrarDesenlace(c *gin.Context) {
 // assertPuedeRegistrarDesenlace: adm/recepción cualquier cita de la clínica;
 // profesional solo la propia. Devuelve false si ya respondió error.
 func assertPuedeRegistrarDesenlace(c *gin.Context, clinica, citaID string) bool {
-	id, ok := identidad.IdentityFromContext(c)
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "token inválido o ausente"})
-		return false
-	}
-	esSoloProf := identidad.IdentityHasRole(id, permisos.RoleProfesional) &&
-		!identidad.IdentityHasRole(id, permisos.RoleAdmClinica) &&
-		!identidad.IdentityHasRole(id, permisos.RoleRecepcion)
-	if !esSoloProf {
-		return true
-	}
 	du, ok := identidad.DomainUserFromContext(c)
 	if !ok {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "usuario de dominio no disponible"})
 		return false
+	}
+	esSoloProf := du.RolCodigo == "profesional"
+	if !esSoloProf {
+		return true
 	}
 	propio, err := appointmentStore.ProfesionalIDByUsuarioID(c.Request.Context(), clinica, du.UsuarioID)
 	if errors.Is(err, errCitaSinProfesional) {

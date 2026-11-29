@@ -11,15 +11,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"medicitas/api/internal/catalogo"
+	"medicitas/api/internal/identidad"
+	apitest "medicitas/api/internal/testsupport/api"
+	"medicitas/api/internal/testsupport/env"
+	"medicitas/api/internal/testsupport/fixtures"
 	"net/http"
 	"sync"
 	"testing"
 	"time"
-	"medicitas/api/internal/catalogo"
-	"medicitas/api/internal/identidad"
-	"medicitas/api/internal/testsupport/env"
-	apitest "medicitas/api/internal/testsupport/api"
-	"medicitas/api/internal/testsupport/fixtures"
 )
 
 // rf9Fixtures crea clínica + servicio 30m + profesional + horario lunes + 2 pacientes + recepción.

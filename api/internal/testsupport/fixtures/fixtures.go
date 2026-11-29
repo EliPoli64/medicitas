@@ -9,9 +9,9 @@ package fixtures
 
 import (
 	"context"
-	"encoding/json"
 	"crypto/rand"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"

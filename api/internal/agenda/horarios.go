@@ -18,9 +18,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"medicitas/api/internal/disponibilidad"
 	"medicitas/api/internal/identidad"
-	"medicitas/api/internal/permisos"
+	"medicitas/api/internal/platform/availabilitycache"
 	"medicitas/api/internal/platform/httpx"
 	"medicitas/api/internal/platform/postgres"
 )
@@ -31,6 +30,7 @@ var (
 	errProfesionalAgendaFuera = errors.New("profesional no encontrado en la clínica")
 	errAgendaSinPermisoPropio = errors.New("solo puede gestionar la agenda propia")
 	errHorarioDatosInvalidos  = errors.New("datos de horario inválidos")
+	errHorarioCitasReservadas = errors.New("el cambio de horario deja citas reservadas fuera del horario de atención")
 	horaRe                    = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$`)
 )
 
@@ -267,6 +267,9 @@ RETURNING h."id"::text, h."profesionalId"::text, h."diaSemana",
 	if postgres.IsExclusionViolation(err) {
 		return Schedule{}, errHorarioSolapado
 	}
+	if postgres.IsRaiseException(err) {
+		return Schedule{}, errHorarioCitasReservadas
+	}
 	if postgres.IsCheckViolation(err) || postgres.IsNotNullViolation(err) {
 		return Schedule{}, errHorarioDatosInvalidos
 	}
@@ -293,24 +296,19 @@ func assertPuedeGestionarAgenda(c *gin.Context, clinicaIdent, profesionalID stri
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "no se pudo verificar el profesional"})
 		return false
 	}
-	id, ok := identidad.IdentityFromContext(c)
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "token inválido o ausente"})
-		return false
-	}
-	if identidad.IdentityHasRole(id, permisos.RoleAdmClinica) {
-		return true
-	}
 	du, ok := identidad.DomainUserFromContext(c)
 	if !ok {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "usuario de dominio no disponible"})
 		return false
 	}
-	if usuarioProf != du.UsuarioID {
-		c.JSON(http.StatusForbidden, gin.H{"error": errAgendaSinPermisoPropio.Error()})
-		return false
+	if du.RolCodigo == "adm_clinica" {
+		return true
 	}
-	return true
+	if du.RolCodigo == "profesional" && usuarioProf == du.UsuarioID {
+		return true
+	}
+	c.JSON(http.StatusForbidden, gin.H{"error": errAgendaSinPermisoPropio.Error()})
+	return false
 }
 
 type createHorarioRequest struct {
@@ -384,8 +382,7 @@ func createHorario(c *gin.Context) {
 		return
 	}
 	var req createHorarioRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	if errs := req.validate(); len(errs) > 0 {
@@ -420,7 +417,9 @@ func createHorario(c *gin.Context) {
 	default:
 		// El INSERT ya está confirmado. La invalidación es posterior al
 		// COMMIT y su fallo no cambia la respuesta de la mutación.
-		disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(c.Request.Context(), clinica, profesionalID))
+		availabilitycache.LogInvalidationFailure(
+			availabilitycache.InvalidateAgenda(c.Request.Context(), clinica, profesionalID),
+		)
 		c.JSON(http.StatusCreated, gin.H{
 			"clinicaIdentificador": clinica,
 			"horario":              h,
@@ -448,8 +447,7 @@ func updateHorario(c *gin.Context) {
 	}
 
 	var raw map[string]any
-	if err := c.ShouldBindJSON(&raw); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &raw) {
 		return
 	}
 	var patch SchedulePatch
@@ -525,7 +523,7 @@ func updateHorario(c *gin.Context) {
 	switch {
 	case errors.Is(err, errHorarioFueraDeClinica):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-	case errors.Is(err, errHorarioSolapado):
+	case errors.Is(err, errHorarioSolapado), errors.Is(err, errHorarioCitasReservadas):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, errHorarioDatosInvalidos):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -534,7 +532,9 @@ func updateHorario(c *gin.Context) {
 	default:
 		// El UPDATE ya está confirmado. La invalidación es posterior al
 		// COMMIT y su fallo no cambia la respuesta de la mutación.
-		disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(c.Request.Context(), clinica, profesionalID))
+		availabilitycache.LogInvalidationFailure(
+			availabilitycache.InvalidateAgenda(c.Request.Context(), clinica, profesionalID),
+		)
 		c.JSON(http.StatusOK, gin.H{
 			"clinicaIdentificador": clinica,
 			"horario":              h,

@@ -85,9 +85,9 @@ func installAvailabilityCache(t *testing.T, store availabilitycache.Store) *avai
 }
 
 func TestInvalidarDisponibilidadSinCacheEsNoOp(t *testing.T) {
-	prev := cache
-	cache = nil
-	t.Cleanup(func() { cache = prev })
+	prev := Cache()
+	SetCache(nil)
+	t.Cleanup(func() { SetCache(prev) })
 
 	if err := InvalidateAgenda(context.Background(), "clinica-norte", "p1"); err != nil {
 		t.Fatalf("error = %v, want nil sin caché", err)

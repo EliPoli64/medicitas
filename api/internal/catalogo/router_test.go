@@ -6,9 +6,8 @@ package catalogo
 import (
 	"github.com/gin-gonic/gin"
 
-	"medicitas/api/internal/platform/httpx"
 	"medicitas/api/internal/identidad"
-
+	"medicitas/api/internal/platform/httpx"
 )
 
 // setupRouter arma el router del módulo.

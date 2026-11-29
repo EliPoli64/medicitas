@@ -6,7 +6,10 @@ package httpx
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -70,6 +73,38 @@ func RequestIDFromContext(c *gin.Context) string {
 	}
 	id, _ := v.(string)
 	return id
+}
+
+// BindJSON decodifica el cuerpo en dst. Si falla, responde 400 con un detalle
+// en español que no incluye nombres internos de tipos Go, y devuelve false.
+func BindJSON(c *gin.Context, dst any) bool {
+	if err := c.ShouldBindJSON(dst); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error":    "cuerpo JSON inválido",
+			"detalles": []string{detalleSeguroJSON(err)},
+		})
+		return false
+	}
+	return true
+}
+
+// detalleSeguroJSON traduce el error de decodificación a un texto estable.
+func detalleSeguroJSON(err error) string {
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		if typeErr.Field != "" {
+			return fmt.Sprintf("el campo %q no tiene el tipo esperado", typeErr.Field)
+		}
+		return "tipo de dato JSON inesperado"
+	}
+	if errors.Is(err, io.EOF) {
+		return "cuerpo JSON vacío"
+	}
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		return "cuerpo supera el tamaño máximo permitido"
+	}
+	return "sintaxis JSON inválida"
 }
 
 // AbortRLS corta la petición cuando no se pudo fijar la sesión de la clínica

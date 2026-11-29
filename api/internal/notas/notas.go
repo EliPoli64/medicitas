@@ -28,8 +28,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"medicitas/api/internal/auditoria"
 	"medicitas/api/internal/identidad"
+	"medicitas/api/internal/platform/audit"
+	"medicitas/api/internal/platform/httpx"
 	"medicitas/api/internal/platform/postgres"
 )
 
@@ -68,7 +69,7 @@ type NotaStore interface {
 	ProfesionalDeUsuario(ctx context.Context, clinicaIdent, usuarioID string) (string, error)
 	// CreateNota inserta la nota Y su evento de escritura en la misma
 	// transacción (errNotaYaExiste si la cita ya tiene nota).
-	CreateNota(ctx context.Context, clinicaIdent, citaID, profesionalID, contenido string, actor auditoria.Actor) (NotaClinica, error)
+	CreateNota(ctx context.Context, clinicaIdent, citaID, profesionalID, contenido string, actor audit.Actor) (NotaClinica, error)
 	// GetNota devuelve la nota de la cita (errNotaNoExiste si no tiene).
 	GetNota(ctx context.Context, clinicaIdent, citaID string) (NotaClinica, error)
 }
@@ -117,7 +118,7 @@ WHERE c."identificador" = $1 AND p."usuarioId" = $2`,
 	return profesionalID, nil
 }
 
-func (s *pgNotaStore) CreateNota(ctx context.Context, clinicaIdent, citaID, profesionalID, contenido string, actor auditoria.Actor) (NotaClinica, error) {
+func (s *pgNotaStore) CreateNota(ctx context.Context, clinicaIdent, citaID, profesionalID, contenido string, actor audit.Actor) (NotaClinica, error) {
 	tx, err := postgres.Begin(ctx, s.db)
 	if err != nil {
 		return NotaClinica{}, fmt.Errorf("abrir transacción: %w", err)
@@ -149,9 +150,9 @@ RETURNING "id"::text, "citaId"::text, "profesionalId"::text, "contenido", "cread
 	).Scan(&pacienteID); err != nil {
 		return NotaClinica{}, fmt.Errorf("resolver paciente de la cita: %w", err)
 	}
-	if err := auditoria.Insert(ctx, tx, clinicaIdent, actor, auditoria.Evento{
-		Accion:     auditoria.AccionEscritura,
-		Entidad:    auditoria.EntidadNotaClinica,
+	if err := audit.Insert(ctx, tx, clinicaIdent, actor, audit.Evento{
+		Accion:     audit.AccionEscritura,
+		Entidad:    audit.EntidadNotaClinica,
 		EntidadID:  n.ID,
 		PacienteID: pacienteID,
 		Metadata:   map[string]any{"citaId": citaID},
@@ -236,8 +237,7 @@ func createNota(c *gin.Context) {
 		return
 	}
 	var req createNotaRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	req.Contenido = strings.TrimSpace(req.Contenido)
@@ -255,7 +255,7 @@ func createNota(c *gin.Context) {
 		return
 	}
 
-	nota, err := notaStore.CreateNota(c.Request.Context(), clinica, cita.ID, profesionalID, req.Contenido, auditoria.ActorFromContext(c))
+	nota, err := notaStore.CreateNota(c.Request.Context(), clinica, cita.ID, profesionalID, req.Contenido, audit.ActorFromContext(c))
 	switch {
 	case errors.Is(err, errNotaYaExiste):
 		c.JSON(http.StatusConflict, gin.H{"error": errNotaYaExiste.Error()})
@@ -279,7 +279,7 @@ func getNota(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "notas clínicas no disponibles"})
 		return
 	}
-	if auditoria.CurrentStore() == nil {
+	if audit.CurrentRecorder() == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "bitácora no disponible"})
 		return
 	}
@@ -301,9 +301,9 @@ func getNota(c *gin.Context) {
 		return
 	}
 
-	if err := auditoria.CurrentStore().Registrar(c.Request.Context(), clinica, auditoria.ActorFromContext(c), auditoria.Evento{
-		Accion:     auditoria.AccionLectura,
-		Entidad:    auditoria.EntidadNotaClinica,
+	if err := audit.CurrentRecorder().Registrar(c.Request.Context(), clinica, audit.ActorFromContext(c), audit.Evento{
+		Accion:     audit.AccionLectura,
+		Entidad:    audit.EntidadNotaClinica,
 		EntidadID:  nota.ID,
 		PacienteID: cita.PacienteID,
 		Metadata:   map[string]any{"citaId": cita.ID},

@@ -16,15 +16,15 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"medicitas/api/internal/platform/availabilitycache"
+	"medicitas/api/internal/platform/availabilityversion"
+	"medicitas/api/internal/testsupport/env"
+	"medicitas/api/internal/testsupport/fixtures"
 	"net"
 	"os"
 	"strconv"
 	"testing"
 	"time"
-	"medicitas/api/internal/platform/availabilitycache"
-	"medicitas/api/internal/platform/availabilityversion"
-	"medicitas/api/internal/testsupport/env"
-	"medicitas/api/internal/testsupport/fixtures"
 )
 
 func newIntegrationRedisStoreForVersion(t testing.TB) *availabilitycache.RedisStore {

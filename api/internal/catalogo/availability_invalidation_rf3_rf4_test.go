@@ -6,12 +6,12 @@ package catalogo
 
 import (
 	"errors"
-	"net/http"
-	"strings"
-	"testing"
 	"github.com/gin-gonic/gin"
 	"medicitas/api/internal/testsupport"
 	cachetest "medicitas/api/internal/testsupport/cache"
+	"net/http"
+	"strings"
+	"testing"
 )
 
 func setupInvalidationCatalogTest(t *testing.T, svcs ServiceStore, profs ProfessionalStore) (*gin.Engine, *testsupport.Keys) {

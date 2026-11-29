@@ -17,12 +17,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"testing"
-	"time"
 	"medicitas/api/internal/platform/availabilitycache"
 	"medicitas/api/internal/platform/availabilityversion"
-	"medicitas/api/internal/testsupport/fixtures"
 	"medicitas/api/internal/testsupport/env"
+	"medicitas/api/internal/testsupport/fixtures"
+	"testing"
+	"time"
 )
 
 // benchRF7Env prepara una clínica, profesional, servicio, paciente y horario

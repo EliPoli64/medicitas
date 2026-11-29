@@ -21,14 +21,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"medicitas/api/internal/identidad"
+	apitest "medicitas/api/internal/testsupport/api"
+	"medicitas/api/internal/testsupport/env"
+	"medicitas/api/internal/testsupport/fixtures"
 	"net/http"
 	"testing"
 	"time"
-	_ "github.com/jackc/pgx/v5/stdlib"
-	"medicitas/api/internal/identidad"
-	"medicitas/api/internal/testsupport/env"
-	apitest "medicitas/api/internal/testsupport/api"
-	"medicitas/api/internal/testsupport/fixtures"
 )
 
 func TestIntegrationRF7RF8Disponibilidad(t *testing.T) {
@@ -306,20 +306,19 @@ RETURNING "id"::text`,
 // Son locales a propósito: el módulo de disponibilidad no debe importar el
 // módulo de catálogo (que a su vez depende de este).
 type especialidadDTO struct {
-	ID   string `json:"id"`
+	ID     string `json:"id"`
 	Nombre string `json:"nombre"`
 }
 
 type servicioDTO struct {
-	ID             string `json:"id"`
-	Nombre         string `json:"nombre"`
-	DuracionMinutos int   `json:"duracionMinutos"`
-	EspecialidadID string `json:"especialidadId"`
+	ID              string `json:"id"`
+	Nombre          string `json:"nombre"`
+	DuracionMinutos int    `json:"duracionMinutos"`
+	EspecialidadID  string `json:"especialidadId"`
 }
 
 type profesionalDTO struct {
-	ID            string `json:"id"`
-	UsuarioID     string `json:"usuarioId"`
+	ID             string `json:"id"`
+	UsuarioID      string `json:"usuarioId"`
 	EspecialidadID string `json:"especialidadId"`
 }
-

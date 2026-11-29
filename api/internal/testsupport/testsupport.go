@@ -11,11 +11,10 @@ import (
 	"context"
 	"testing"
 
-
 	"medicitas/api/internal/auditoria"
-	"medicitas/api/internal/testsupport/keys"
 	"medicitas/api/internal/identidad"
 	"medicitas/api/internal/platform/keycloak"
+	"medicitas/api/internal/testsupport/keys"
 )
 
 // Alias de las utilidades de llaves y HTTP (paquete keys, sin dependencias
@@ -172,7 +171,6 @@ func (f *FakeUserStore) FindByIdpSub(_ context.Context, idpSub string) (identida
 	}
 	return u, nil
 }
-
 
 // FakeAuditStore es un doble de la bitácora: registra los eventos y devuelve
 // las entradas que se le configuren.

@@ -15,14 +15,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"medicitas/api/internal/identidad"
+	apitest "medicitas/api/internal/testsupport/api"
+	"medicitas/api/internal/testsupport/env"
+	"medicitas/api/internal/testsupport/fixtures"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"medicitas/api/internal/identidad"
-	"medicitas/api/internal/testsupport/env"
-	apitest "medicitas/api/internal/testsupport/api"
-	"medicitas/api/internal/testsupport/fixtures"
 )
 
 func TestIntegrationRF2aRF4Catalogo(t *testing.T) {
@@ -57,7 +57,7 @@ func TestIntegrationRF2aRF4Catalogo(t *testing.T) {
 		t.Fatalf("alta usuario = %d body=%s", code, raw)
 	}
 	var alta struct {
-		ClinicaIdentificador string    `json:"clinicaIdentificador"`
+		ClinicaIdentificador string              `json:"clinicaIdentificador"`
 		Usuario              identidad.AdminUser `json:"usuario"`
 	}
 	if err := json.Unmarshal([]byte(raw), &alta); err != nil {

@@ -13,20 +13,20 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net/http"
-	"sync"
-	"sync/atomic"
-	"testing"
-	"time"
 	"github.com/gin-gonic/gin"
-	"medicitas/api/internal/testsupport"
 	"medicitas/api/internal/identidad"
 	"medicitas/api/internal/permisos"
 	"medicitas/api/internal/platform/availabilitycache"
 	"medicitas/api/internal/platform/availabilityversion"
 	"medicitas/api/internal/platform/postgres"
-	"medicitas/api/internal/testsupport/fixtures"
+	"medicitas/api/internal/testsupport"
 	"medicitas/api/internal/testsupport/env"
+	"medicitas/api/internal/testsupport/fixtures"
+	"net/http"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
 )
 
 // setupRF7CacheIntegrationEnv arma un router con stores reales de PostgreSQL,
@@ -49,14 +49,14 @@ func setupRF7CacheIntegrationEnv(t *testing.T, db *sql.DB, users map[string]iden
 
 	prevStore := disponibilidadStore
 	prevLoader := loaderDisponibilidad
-	prevCache := cache
+	prevCache := Cache()
 	disponibilidadStore = newPGDisponibilidadStore(db)
 	loaderDisponibilidad = newDisponibilidadLoader(disponibilidadStore)
-	cache = cacheReal
+	SetCache(cacheReal)
 	t.Cleanup(func() {
 		disponibilidadStore = prevStore
 		loaderDisponibilidad = prevLoader
-		cache = prevCache
+		SetCache(prevCache)
 	})
 
 	gin.SetMode(gin.TestMode)

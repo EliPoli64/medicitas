@@ -13,13 +13,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/jackc/pgx/v5/pgconn"
+	apitest "medicitas/api/internal/testsupport/api"
+	"medicitas/api/internal/testsupport/env"
+	"medicitas/api/internal/testsupport/fixtures"
 	"net/http"
 	"testing"
 	"time"
-	"github.com/jackc/pgx/v5/pgconn"
-	"medicitas/api/internal/testsupport/env"
-	apitest "medicitas/api/internal/testsupport/api"
-	"medicitas/api/internal/testsupport/fixtures"
 )
 
 func TestIntegrationRLS(t *testing.T) {

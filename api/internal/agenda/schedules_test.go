@@ -3,11 +3,11 @@ package agenda
 import (
 	"context"
 	"encoding/json"
+	"github.com/gin-gonic/gin"
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"testing"
 	"time"
-	"github.com/gin-gonic/gin"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/identidad"
 	"medicitas/api/internal/permisos"
@@ -272,6 +272,23 @@ func TestPatchHorarioDesactivar(t *testing.T) {
 	}
 }
 
+func TestPatchHorarioCitasReservadas409(t *testing.T) {
+	tk := testsupport.NewKeys(t)
+	srv := tk.JWKSServer(t)
+	defer srv.Close()
+	store := &fakeScheduleStore{
+		owners:       map[string]string{"p1": "u-prof"},
+		byProf:       map[string][]Schedule{"p1": {{ID: "h1", ProfesionalID: "p1", DiaSemana: 1, HoraInicio: "09:00:00", HoraFin: "13:00:00", VigenteDesde: "2026-01-01", Activo: true}}},
+		horarioOwner: map[string]string{"h1": "p1"},
+		updateErr:    errHorarioCitasReservadas,
+	}
+	r := setupAgendaTestEnv(t, srv.URL, store, &fakeBlockStore{}, admAgendaUser())
+	code, _ := testsupport.DoJSON(t, r, http.MethodPatch, "/horarios/h1", mintAgenda(t, tk, []string{permisos.RoleAdmClinica}), `{"horaFin":"10:00"}`)
+	if code != http.StatusConflict {
+		t.Fatalf("status=%d want 409", code)
+	}
+}
+
 func TestRecepcionHorarios403(t *testing.T) {
 	tk := testsupport.NewKeys(t)
 	srv := tk.JWKSServer(t)
@@ -284,5 +301,28 @@ func TestRecepcionHorarios403(t *testing.T) {
 	code, _ := testsupport.DoGet(t, r, "/profesionales/p1/horarios", mintAgenda(t, tk, []string{permisos.RoleRecepcion}))
 	if code != http.StatusForbidden {
 		t.Fatalf("status=%d want 403", code)
+	}
+}
+
+func TestHorarioRF17_JWTAdmNoAmpliaRolBD(t *testing.T) {
+	tk := testsupport.NewKeys(t)
+	srv := tk.JWKSServer(t)
+	defer srv.Close()
+	store := &fakeScheduleStore{
+		owners:       map[string]string{"p-otro": "u-prof-2", "p-mio": "u-prof-1"},
+		byProf:       map[string][]Schedule{},
+		horarioOwner: map[string]string{},
+	}
+	r := setupAgendaTestEnv(t, srv.URL, store, &fakeBlockStore{}, profAgendaUser("u-prof-1"))
+	body := `{"diaSemana":1,"horaInicio":"09:00","horaFin":"12:00","vigenteDesde":"2026-01-01"}`
+	tok := mintAgenda(t, tk, []string{permisos.RoleProfesional, permisos.RoleAdmClinica})
+	code, w := testsupport.DoJSON(t, r, http.MethodPost, "/profesionales/p-otro/horarios", tok, body)
+	if code != http.StatusForbidden {
+		t.Fatalf("RF17 horario ajeno: status=%d want 403 body=%s", code, w.Body.String())
+	}
+	code, w = testsupport.DoJSON(t, r, http.MethodPost, "/profesionales/p-otro/bloqueos", tok,
+		`{"inicio":"2026-11-21T14:00:00Z","fin":"2026-11-21T15:00:00Z","motivo":"x"}`)
+	if code != http.StatusForbidden {
+		t.Fatalf("RF17 bloqueo ajeno: status=%d want 403 body=%s", code, w.Body.String())
 	}
 }

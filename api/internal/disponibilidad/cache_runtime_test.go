@@ -1,6 +1,6 @@
 package disponibilidad
 
-// Pruebas de configuración e inicialización de la caché de 
+// Pruebas de configuración e inicialización de la caché de
 //
 // No requieren Redis: verifican el parseo de variables de entorno y que una
 // configuración inválida se distinga de una caída de conexión.

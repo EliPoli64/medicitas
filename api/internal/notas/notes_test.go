@@ -9,12 +9,12 @@ package notas
 import (
 	"context"
 	"errors"
+	"github.com/gin-gonic/gin"
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"github.com/gin-gonic/gin"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/auditoria"
 	"medicitas/api/internal/identidad"
@@ -32,7 +32,7 @@ type fakeNotaStore struct {
 	nota         NotaClinica
 	notaErr      error
 	createErr    error
-	gotClinica     string
+	gotClinica   string
 	gotCitaID    string
 	gotProfID    string
 	gotContenido string

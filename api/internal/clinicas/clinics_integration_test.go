@@ -10,12 +10,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	apitest "medicitas/api/internal/testsupport/api"
+	"medicitas/api/internal/testsupport/env"
+	"medicitas/api/internal/testsupport/fixtures"
 	"net/http"
 	"testing"
 	"time"
-	"medicitas/api/internal/testsupport/env"
-	apitest "medicitas/api/internal/testsupport/api"
-	"medicitas/api/internal/testsupport/fixtures"
 )
 
 func TestIntegrationRF1AltaClinica(t *testing.T) {

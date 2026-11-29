@@ -15,8 +15,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"medicitas/api/internal/disponibilidad"
 	"medicitas/api/internal/identidad"
+	"medicitas/api/internal/platform/availabilitycache"
 	"medicitas/api/internal/platform/httpx"
 	"medicitas/api/internal/platform/postgres"
 )
@@ -24,6 +24,7 @@ import (
 var (
 	errBloqueoFueraDeClinica = errors.New("bloqueo no encontrado en la clínica")
 	errBloqueoDatosInvalidos = errors.New("datos de bloqueo inválidos")
+	errBloqueoSolapado       = errors.New("el bloqueo se solapa con otro del mismo profesional")
 )
 
 // Block es la proyección de "Bloqueo".
@@ -184,6 +185,9 @@ RETURNING "id"::text, "profesionalId"::text, "inicio", "fin",
 	if postgres.IsForeignKeyViolation(err) {
 		return Block{}, nil, errProfesionalAgendaFuera
 	}
+	if postgres.IsExclusionViolation(err) {
+		return Block{}, nil, errBloqueoSolapado
+	}
 	if err != nil {
 		return Block{}, nil, fmt.Errorf("crear bloqueo: %w", err)
 	}
@@ -274,8 +278,7 @@ func createBloqueo(c *gin.Context) {
 	}
 
 	var req createBloqueoRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	var errs []string
@@ -305,13 +308,17 @@ func createBloqueo(c *gin.Context) {
 	// ese listado falla, la fila ya está confirmada aunque el handler responda
 	// error; la invalidación debe cubrir también ese caso parcial.
 	if b.ID != "" {
-		disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(c.Request.Context(), clinica, profesionalID))
+		availabilitycache.LogInvalidationFailure(
+			availabilitycache.InvalidateAgenda(c.Request.Context(), clinica, profesionalID),
+		)
 	}
 	switch {
 	case errors.Is(err, errProfesionalAgendaFuera):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case errors.Is(err, errBloqueoDatosInvalidos):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	case errors.Is(err, errBloqueoSolapado):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "no se pudo crear el bloqueo"})
 	default:
@@ -353,7 +360,9 @@ func deleteBloqueo(c *gin.Context) {
 	default:
 		// El DELETE ya está confirmado. La invalidación es posterior al
 		// COMMIT y su fallo no cambia la respuesta de la mutación.
-		disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(c.Request.Context(), clinica, profesionalID))
+		availabilitycache.LogInvalidationFailure(
+			availabilitycache.InvalidateAgenda(c.Request.Context(), clinica, profesionalID),
+		)
 		c.Status(http.StatusNoContent)
 	}
 }

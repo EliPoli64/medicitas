@@ -18,11 +18,11 @@ package identidad
 // Variables opcionales: API_BASE, KC_TOKEN_URL, SMOKE_USER, SMOKE_PASS.
 
 import (
+	apitest "medicitas/api/internal/testsupport/api"
+	"medicitas/api/internal/testsupport/env"
 	"net/http"
 	"testing"
 	"time"
-	"medicitas/api/internal/testsupport/env"
-	apitest "medicitas/api/internal/testsupport/api"
 )
 
 func TestIntegrationIdentityStack(t *testing.T) {
@@ -72,5 +72,3 @@ func TestIntegrationIdentityStack(t *testing.T) {
 		t.Fatalf("/me sin token=%d want 401", code)
 	}
 }
-
-

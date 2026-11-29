@@ -10,14 +10,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"medicitas/api/internal/platform/availabilitycache"
+	"medicitas/api/internal/testsupport"
+	"medicitas/api/internal/testsupport/fixtures"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-	"medicitas/api/internal/testsupport"
-	"medicitas/api/internal/platform/availabilitycache"
-	"medicitas/api/internal/testsupport/fixtures"
 )
 
 // nopAgendaVersionResolver es un resolver de prueba que siempre devuelve

@@ -20,8 +20,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"medicitas/api/internal/disponibilidad"
 	"medicitas/api/internal/identidad"
+	"medicitas/api/internal/platform/availabilitycache"
+	"medicitas/api/internal/platform/httpx"
 	"medicitas/api/internal/platform/postgres"
 )
 
@@ -347,8 +348,7 @@ func createServicio(c *gin.Context) {
 		return
 	}
 	var req createServicioRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	if errs := req.validate(); len(errs) > 0 {
@@ -403,8 +403,7 @@ func updateServicio(c *gin.Context) {
 		return
 	}
 	var req updateServicioRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	if req.Nombre == nil && req.DuracionMinutos == nil && req.Activo == nil {
@@ -432,7 +431,7 @@ func updateServicio(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "no se pudo actualizar el servicio"})
 	default:
 		if afectaDisponibilidad {
-			disponibilidad.InvalidateAgendasPorServicio(c.Request.Context(), clinica, id)
+			availabilitycache.InvalidateAgendasPorServicio(c.Request.Context(), clinica, id)
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"clinicaIdentificador": clinica,
@@ -454,4 +453,3 @@ func listEspecialidades(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"especialidades": esps})
 }
-

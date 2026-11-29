@@ -3,11 +3,11 @@ package citas
 import (
 	"context"
 	"encoding/json"
+	"github.com/gin-gonic/gin"
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"testing"
 	"time"
-	"github.com/gin-gonic/gin"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/identidad"
 	"medicitas/api/internal/permisos"
@@ -385,6 +385,23 @@ func TestDesenlacePropioOK(t *testing.T) {
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
 	if out.Cita.Estado != "atendida" {
 		t.Fatalf("estado=%s", out.Cita.Estado)
+	}
+}
+
+func TestDesenlaceRF17_JWTRecepcionNoAmpliaRolBD(t *testing.T) {
+	tk := testsupport.NewKeys(t)
+	srv := tk.JWKSServer(t)
+	defer srv.Close()
+	store := &fakeAppointmentStore{
+		byID:      map[string]Appointment{"c1": {ID: "c1", ProfesionalID: "p-otro", Estado: "reservada"}},
+		byUsuario: map[string]string{"u-prof": "p-mio"},
+	}
+	r := setupCitasEnv(t, srv.URL, store, profCitaUser())
+	tok := tk.Mint(testsupport.Issuer, time.Now().Add(time.Hour), true,
+		[]string{permisos.RoleProfesional, permisos.RoleRecepcion}, testsupport.Kid, "clinica-norte")
+	code, w := testsupport.DoJSON(t, r, http.MethodPost, "/citas/c1/desenlace", tok, `{"estado":"atendida"}`)
+	if code != http.StatusForbidden {
+		t.Fatalf("RF17 desenlace ajeno: status=%d want 403 body=%s", code, w.Body.String())
 	}
 }
 

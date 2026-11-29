@@ -1,7 +1,8 @@
 package httpapi
 
 // Comprueba la convención 7 (AGENTS.md): los dominios no se importan entre sí
-// salvo platform, el núcleo compartido (identidad, permisos) y excepciones listadas.
+// salvo platform y el núcleo compartido (identidad, permisos). La allowlist
+// está vacía: cualquier cruce dominio→dominio falla este test.
 
 import (
 	"go/parser"
@@ -37,17 +38,9 @@ func (e excepcionArquitectura) clave() string {
 	return e.origen + "->" + e.destino
 }
 
-// excepcionesPermitidas: cada entrada debe usarse al menos una vez en código no _test.go
-// o el test falla (la lista debe encogerse al refactorizar).
-var excepcionesPermitidas = []excepcionArquitectura{
-	// invalidación de caché (I7)
-	{origen: "agenda", destino: "disponibilidad"},
-	{origen: "catalogo", destino: "disponibilidad"},
-	{origen: "citas", destino: "disponibilidad"},
-	// bitácora RF18 en la misma transacción (I6)
-	{origen: "notas", destino: "auditoria"},
-	{origen: "pacientes", destino: "auditoria"},
-}
+// excepcionesPermitidas está vacía a propósito. Un import dominio→dominio
+// nuevo tiene que pasar por internal/platform; no se documentan atajos.
+var excepcionesPermitidas = []excepcionArquitectura{}
 
 func TestArquitectura_ModulosNoSeImportanEntreSi(t *testing.T) {
 	permitidas := make(map[string]struct{}, len(excepcionesPermitidas))

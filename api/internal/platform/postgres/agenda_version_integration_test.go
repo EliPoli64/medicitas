@@ -19,7 +19,6 @@ import (
 
 	"medicitas/api/internal/testsupport/env"
 	"medicitas/api/internal/testsupport/fixtures"
-
 )
 
 // agendaVersionDB abre una conexión directa a PostgreSQL.

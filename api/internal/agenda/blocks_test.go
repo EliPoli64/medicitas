@@ -3,10 +3,10 @@ package agenda
 import (
 	"context"
 	"encoding/json"
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"testing"
 	"time"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/permisos"
 )
@@ -162,6 +162,19 @@ func TestDeleteBloqueoOK(t *testing.T) {
 	code, _ := testsupport.DoJSON(t, r, http.MethodDelete, "/bloqueos/b1", mintAgenda(t, tk, []string{permisos.RoleAdmClinica}), "")
 	if code != http.StatusNoContent {
 		t.Fatalf("status=%d want 204", code)
+	}
+}
+
+func TestCreateBloqueoSolapado409(t *testing.T) {
+	tk := testsupport.NewKeys(t)
+	srv := tk.JWKSServer(t)
+	defer srv.Close()
+	sched := &fakeScheduleStore{owners: map[string]string{"p1": "u"}, byProf: map[string][]Schedule{}, horarioOwner: map[string]string{}}
+	r := setupAgendaTestEnv(t, srv.URL, sched, &fakeBlockStore{createErr: errBloqueoSolapado}, admAgendaUser())
+	body := `{"inicio":"2026-11-21T14:00:00Z","fin":"2026-11-21T15:00:00Z","motivo":"Solape"}`
+	code, _ := testsupport.DoJSON(t, r, http.MethodPost, "/profesionales/p1/bloqueos", mintAgenda(t, tk, []string{permisos.RoleAdmClinica}), body)
+	if code != http.StatusConflict {
+		t.Fatalf("status=%d want 409", code)
 	}
 }
 

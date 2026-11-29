@@ -8,9 +8,9 @@ package catalogo
 // cacheadas anteriores dejan de servirse.
 
 import (
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"testing"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/platform/availabilitycache"
 	rediscache "medicitas/api/internal/testsupport/rediscache"

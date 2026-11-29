@@ -23,8 +23,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"medicitas/api/internal/disponibilidad"
 	"medicitas/api/internal/identidad"
+	"medicitas/api/internal/platform/availabilitycache"
+	"medicitas/api/internal/platform/httpx"
 	"medicitas/api/internal/platform/postgres"
 )
 
@@ -360,8 +361,7 @@ func createProfesional(c *gin.Context) {
 		return
 	}
 	var req createProfesionalRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	if errs := req.validate(); len(errs) > 0 {
@@ -415,8 +415,7 @@ func setProfesionalServicios(c *gin.Context) {
 		return
 	}
 	var req setServiciosRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	if req.ServicioIDs == nil {
@@ -435,7 +434,9 @@ func setProfesionalServicios(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "no se pudieron actualizar los servicios"})
 	default:
 		// El reemplazo de servicios habilitados ya está confirmado.
-		disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(c.Request.Context(), clinica, c.Param("id")))
+		availabilitycache.LogInvalidationFailure(
+			availabilitycache.InvalidateAgenda(c.Request.Context(), clinica, c.Param("id")),
+		)
 		c.JSON(http.StatusOK, gin.H{
 			"clinicaIdentificador": clinica,
 			"servicios":            svcs,
@@ -454,8 +455,7 @@ func updateProfesional(c *gin.Context) {
 		return
 	}
 	var req updateProfesionalRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	if req.Activo == nil {
@@ -471,7 +471,9 @@ func updateProfesional(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "no se pudo actualizar el profesional"})
 	default:
 		// El cambio de estado del profesional ya está confirmado.
-		disponibilidad.LogInvalidationFailure(disponibilidad.InvalidateAgenda(c.Request.Context(), clinica, c.Param("id")))
+		availabilitycache.LogInvalidationFailure(
+			availabilitycache.InvalidateAgenda(c.Request.Context(), clinica, c.Param("id")),
+		)
 		c.JSON(http.StatusOK, gin.H{
 			"clinicaIdentificador": clinica,
 			"profesional":          p,

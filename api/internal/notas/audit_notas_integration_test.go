@@ -22,15 +22,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"testing"
-	"time"
 	"medicitas/api/internal/auditoria"
 	"medicitas/api/internal/catalogo"
 	"medicitas/api/internal/identidad"
-	"medicitas/api/internal/testsupport/env"
 	apitest "medicitas/api/internal/testsupport/api"
+	"medicitas/api/internal/testsupport/env"
 	"medicitas/api/internal/testsupport/fixtures"
+	"net/http"
+	"testing"
+	"time"
 )
 
 func TestIntegrationRF15RF18RF19NotasBitacora(t *testing.T) {
@@ -224,7 +224,7 @@ RETURNING "id"::text`,
 	if code, _ = apitest.GetRaw(t, client, apiBase+"/citas/"+cita2+"/nota", dr.Token); code != http.StatusForbidden {
 		t.Fatalf("lectura de nota ajena = %d, want 403", code)
 	}
-	// Matriz: recepción no toca 
+	// Matriz: recepción no toca
 	recepUser := "recep-nota-" + suffix
 	if code, raw = apitest.PostJSON(t, client, apiBase+"/usuarios", admTok,
 		fmt.Sprintf(`{"username":%q,"password":"nota1234","rol":"recepcion"}`, recepUser)); code != http.StatusCreated {

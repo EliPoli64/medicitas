@@ -6,12 +6,12 @@ package catalogo
 import (
 	"context"
 	"errors"
+	"github.com/gin-gonic/gin"
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-	"github.com/gin-gonic/gin"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/disponibilidad"
 	"medicitas/api/internal/identidad"

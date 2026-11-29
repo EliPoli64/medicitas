@@ -34,6 +34,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"medicitas/api/internal/identidad"
+	"medicitas/api/internal/platform/httpx"
 	"medicitas/api/internal/platform/keycloak"
 	"medicitas/api/internal/platform/postgres"
 )
@@ -197,8 +198,7 @@ func createClinica(c *gin.Context) {
 	}
 
 	var req createClinicaRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo JSON inválido", "detalles": []string{err.Error()}})
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	if errs := req.validate(); len(errs) > 0 {

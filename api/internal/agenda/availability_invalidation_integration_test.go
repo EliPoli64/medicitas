@@ -19,9 +19,9 @@ package agenda
 // se usa FLUSHDB.
 
 import (
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"testing"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/permisos"
 	"medicitas/api/internal/platform/availabilitycache"
