@@ -188,13 +188,24 @@ CREATE TRIGGER "HorarioAtencionValidarCitasReservadas"
     AFTER UPDATE OR DELETE ON "HorarioAtencion"
     FOR EACH ROW EXECUTE FUNCTION app."validarCitasTrasCambioHorario"();
 
-ALTER TABLE "Bloqueo"
-    ADD CONSTRAINT "BloqueoSinSolapeProfesional"
-    EXCLUDE USING gist (
-        "clinicaId" WITH =,
-        "profesionalId" WITH =,
-        tstzrange("inicio", "fin", '[)') WITH &&
-    );
+-- Reaplicable: el seed vuelve a correr esta migración tras el initdb.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'BloqueoSinSolapeProfesional'
+          AND conrelid = '"Bloqueo"'::regclass
+    ) THEN
+        ALTER TABLE "Bloqueo"
+            ADD CONSTRAINT "BloqueoSinSolapeProfesional"
+            EXCLUDE USING gist (
+                "clinicaId" WITH =,
+                "profesionalId" WITH =,
+                tstzrange("inicio", "fin", '[)') WITH &&
+            );
+    END IF;
+END
+$$;
 
 DROP INDEX IF EXISTS "AgendaVersionProfesionalIdx";
 

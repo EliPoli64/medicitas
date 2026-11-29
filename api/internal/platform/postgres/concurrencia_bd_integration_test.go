@@ -8,6 +8,8 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -137,6 +139,25 @@ INSERT INTO "Bloqueo" ("clinicaId", "profesionalId", "inicio", "fin", "motivo", 
 VALUES ($1::uuid, $2::uuid, $3, $4, 'adyacente', $5::uuid)`,
 		clinicaID, profesionalID, inicio.Add(time.Hour), inicio.Add(2*time.Hour), usuarioID); err != nil {
 		t.Fatalf("bloqueo adyacente: %v", err)
+	}
+}
+
+// El seed reaplica las migraciones que no se registran solas (05-07) justo
+// después del initdb de la imagen db: deben poder correr dos veces.
+func TestMigraciones_05a07SeReaplicanSinError(t *testing.T) {
+	db := env.OpenPostgres(t)
+	for _, f := range []string{
+		"05_restringir_notas_clinicas.sql",
+		"06_integridad_reprogramacion.sql",
+		"07_concurrencia_agenda_y_permisos_app.sql",
+	} {
+		sqlTxt, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", f))
+		if err != nil {
+			t.Fatalf("leer %s: %v", f, err)
+		}
+		if _, err := db.Exec(string(sqlTxt)); err != nil {
+			t.Fatalf("reaplicar %s: %v", f, err)
+		}
 	}
 }
 

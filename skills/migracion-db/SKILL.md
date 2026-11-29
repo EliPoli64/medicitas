@@ -60,7 +60,9 @@ Las migraciones actuales:
    esperado por la API.
 4. Actualizar el **diccionario de datos** (`docs/diccionario-datos.md`) en el
    mismo PR.
-5. Verificar:
+5. La migración debe correr dos veces sin error (el seed reaplica 05+ tras el initdb):
+   constraints en `DO` con `IF NOT EXISTS`, triggers con `DROP ... IF EXISTS`.
+6. Verificar:
    ```bash
    docker compose up --build          # aplica migraciones y semilla
    cd api && go test -tags=integration ./...
