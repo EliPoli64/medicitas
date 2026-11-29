@@ -73,6 +73,32 @@ func AllOperations() []Operation {
 	}
 }
 
+// RolDesdeCodigoBD traduce "Rol"."codigo" al rol de realm de la matriz.
+func RolDesdeCodigoBD(rolCodigo string) (string, bool) {
+	switch rolCodigo {
+	case "adm_plataforma":
+		return RoleAdmPlataforma, true
+	case "adm_clinica":
+		return RoleAdmClinica, true
+	case "recepcion":
+		return RoleRecepcion, true
+	case "profesional":
+		return RoleProfesional, true
+	default:
+		return "", false
+	}
+}
+
+// CanCodigoBD indica si el rol de Postgres ("Rol"."codigo") autoriza la operación.
+// Es la fuente de verdad de RF17; el JWT solo puede acotar, no ampliar.
+func CanCodigoBD(rolCodigo string, op Operation) bool {
+	rol, ok := RolDesdeCodigoBD(rolCodigo)
+	if !ok {
+		return false
+	}
+	return Can([]string{rol}, op)
+}
+
 // Can indica si alguno de los roles del JWT está autorizado a la operación.
 func Can(roles []string, op Operation) bool {
 	allowed, ok := matrix[op]

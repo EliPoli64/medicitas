@@ -19,7 +19,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"medicitas/api/internal/identidad"
-	"medicitas/api/internal/permisos"
 	"medicitas/api/internal/platform/postgres"
 )
 
@@ -199,20 +198,13 @@ type profesionalLookup interface {
 }
 
 func resolveFiltroProfesional(c *gin.Context, clinica, queryProf string, store profesionalLookup) (*string, bool) {
-	id, ok := identidad.IdentityFromContext(c)
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "token inválido o ausente"})
-		return nil, false
-	}
 	du, ok := identidad.DomainUserFromContext(c)
 	if !ok {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "usuario de dominio no disponible"})
 		return nil, false
 	}
 
-	esProf := identidad.IdentityHasRole(id, permisos.RoleProfesional) &&
-		!identidad.IdentityHasRole(id, permisos.RoleAdmClinica) &&
-		!identidad.IdentityHasRole(id, permisos.RoleRecepcion)
+	esProf := du.RolCodigo == "profesional"
 
 	if esProf {
 		propio, err := store.ProfesionalIDByUsuarioID(c.Request.Context(), clinica, du.UsuarioID)

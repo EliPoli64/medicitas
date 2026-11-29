@@ -144,9 +144,26 @@ func assertClinicaClaimAligned(id Identity, du DomainUser) error {
 	return nil
 }
 
-// Secure encadena permiso de matriz + Usuario de dominio (patrón de rutas de negocio).
+// Secure encadena permiso del JWT, Usuario de dominio y permiso del rol en Postgres.
+// El permiso efectivo es la intersección: el token no puede ampliar "Rol"."codigo".
 func Secure(op permisos.Operation) []gin.HandlerFunc {
-	return []gin.HandlerFunc{RequirePerm(op), LoadDomainUser()}
+	return []gin.HandlerFunc{RequirePerm(op), LoadDomainUser(), RequireDomainPerm(op)}
+}
+
+// RequireDomainPerm rechaza la operación si el rol de la BD no la concede (RF17).
+func RequireDomainPerm(op permisos.Operation) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		du, ok := DomainUserFromContext(c)
+		if !ok {
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "usuario de dominio no disponible"})
+			return
+		}
+		if !permisos.CanCodigoBD(du.RolCodigo, op) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "sin permiso para esta operación"})
+			return
+		}
+		c.Next()
+	}
 }
 
 func DomainUserFromContext(c *gin.Context) (DomainUser, bool) {

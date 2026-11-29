@@ -66,7 +66,11 @@ func listPermisos(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "usuario de dominio no disponible"})
 		return
 	}
-	ops := permisos.AllowedOperations(id.Roles)
+	rolRealm, ok := permisos.RolDesdeCodigoBD(du.RolCodigo)
+	var ops []permisos.Operation
+	if ok {
+		ops = permisos.AllowedOperations([]string{rolRealm})
+	}
 	names := make([]string, len(ops))
 	for i, op := range ops {
 		names[i] = string(op)

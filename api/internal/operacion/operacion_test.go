@@ -3,11 +3,11 @@ package operacion
 import (
 	"context"
 	"encoding/json"
+	"github.com/gin-gonic/gin"
+	"medicitas/api/internal/testsupport"
 	"net/http"
 	"testing"
 	"time"
-	"github.com/gin-gonic/gin"
-	"medicitas/api/internal/testsupport"
 
 	"medicitas/api/internal/identidad"
 	"medicitas/api/internal/permisos"
@@ -240,6 +240,32 @@ func TestAgendaProfesionalSoloPropia(t *testing.T) {
 	_ = json.Unmarshal(w.Body.Bytes(), &body)
 	if len(body.Citas) != 1 || body.Citas[0].ID != "c1" {
 		t.Fatalf("citas=%+v", body.Citas)
+	}
+}
+
+func TestAgendaRF17_JWTRecepcionNoAmpliaRolBD(t *testing.T) {
+	tk := testsupport.NewKeys(t)
+	srv := tk.JWKSServer(t)
+	defer srv.Close()
+	store := &fakeAgendaStore{
+		owners:    map[string]string{"p-mio": "u-prof", "p-otro": "u-otro"},
+		byUsuario: map[string]string{"u-prof": "p-mio"},
+		citas:     []AgendaCita{{ID: "c1", ProfesionalID: "p-mio"}},
+	}
+	r := setupOperacionEnv(t, srv.URL, store, &fakeStatsStore{}, profOperacionUser("u-prof"))
+	tok := tk.Mint(testsupport.Issuer, time.Now().Add(time.Hour), true,
+		[]string{permisos.RoleProfesional, permisos.RoleRecepcion}, testsupport.Kid, "clinica-norte")
+
+	code, w := testsupport.DoGet(t, r, "/agenda?fecha=2026-11-12&profesionalId=p-otro", tok)
+	if code != http.StatusForbidden {
+		t.Fatalf("RF17 agenda ajena: status=%d want 403 body=%s", code, w.Body.String())
+	}
+	code, w = testsupport.DoGet(t, r, "/agenda?fecha=2026-11-12", tok)
+	if code != http.StatusOK {
+		t.Fatalf("RF17 agenda propia: status=%d body=%s", code, w.Body.String())
+	}
+	if store.lastProfFilt == nil || *store.lastProfFilt != "p-mio" {
+		t.Fatalf("RF17: filtro=%v want p-mio", store.lastProfFilt)
 	}
 }
 

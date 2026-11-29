@@ -2,12 +2,16 @@ package identidad
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"medicitas/api/internal/permisos"
 )
 
 type fakeUserStore struct {
@@ -213,5 +217,79 @@ func TestFakeStore_FindByIdpSub(t *testing.T) {
 	_, err = store.FindByIdpSub(context.Background(), "missing")
 	if !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("want ErrUserNotFound, got %v", err)
+	}
+}
+
+// RF17: el rol de Postgres manda sobre realm_access.roles del JWT.
+func TestSecure_RF17_RolBDPrevaleceSobreJWT(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	clinica := "clinica-norte"
+	prev := userStore
+	userStore = &fakeUserStore{bySub: map[string]DomainUser{
+		"test-user": {
+			UsuarioID: "u-prof-1", IdpSub: "test-user", Activo: true,
+			ClinicaIdentificador: &clinica, RolCodigo: "profesional",
+		},
+	}}
+	t.Cleanup(func() { userStore = prev })
+
+	tk := newTestKeys(t)
+	srv := tk.jwksServer()
+	defer srv.Close()
+	withTestIssuer(t, srv.URL)
+
+	r := gin.New()
+	r.GET("/catalogo", append(Secure(permisos.OpGestionCatalogo), func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+	})...)
+
+	tok := tk.mint(testIssuer, time.Now().Add(time.Hour), true,
+		[]string{permisos.RoleProfesional, permisos.RoleAdmClinica}, testKid, "clinica-norte")
+	got, w := doGet(t, r, "/catalogo", tok)
+	if got != http.StatusForbidden {
+		t.Fatalf("RF17: status=%d want 403 body=%s", got, w.Body.String())
+	}
+}
+
+func TestListPermisos_RF17_OperacionesDesdeRolBD(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	clinica := "clinica-norte"
+	prev := userStore
+	userStore = &fakeUserStore{bySub: map[string]DomainUser{
+		"test-user": {
+			UsuarioID: "u-prof-1", IdpSub: "test-user", Activo: true,
+			ClinicaIdentificador: &clinica, RolCodigo: "profesional",
+		},
+	}}
+	t.Cleanup(func() { userStore = prev })
+
+	tk := newTestKeys(t)
+	srv := tk.jwksServer()
+	defer srv.Close()
+	withTestIssuer(t, srv.URL)
+
+	r := gin.New()
+	r.GET("/permisos", AuthRequired(), LoadDomainUser(), listPermisos)
+	tok := tk.mint(testIssuer, time.Now().Add(time.Hour), true,
+		[]string{permisos.RoleProfesional, permisos.RoleAdmClinica}, testKid, "clinica-norte")
+	got, w := doGet(t, r, "/permisos", tok)
+	if got != http.StatusOK {
+		t.Fatalf("status=%d body=%s", got, w.Body.String())
+	}
+	var body struct {
+		Roles       []string `json:"roles"`
+		RolCodigo   string   `json:"rolCodigo"`
+		Operaciones []string `json:"operaciones"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.RolCodigo != "profesional" || len(body.Roles) != 2 {
+		t.Fatalf("identidad=%+v", body)
+	}
+	for _, op := range body.Operaciones {
+		if op == string(permisos.OpGestionCatalogo) {
+			t.Fatal("RF17: /permisos no debe listar GestionCatalogo para rol BD profesional")
+		}
 	}
 }
