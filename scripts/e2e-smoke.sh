@@ -95,7 +95,10 @@ req() { # req METODO /ruta [token] [body-json]
   local args=(-sS -X "$method" -o "$BODY_FILE" -w '%{http_code}' --max-time 30
               -H 'Content-Type: application/json')
   [ -n "$token" ] && args+=(-H "Authorization: Bearer $token")
-  [ -n "$body" ] && args+=(-d "$body")
+  if [ -n "$body" ]; then
+    printf '%s' "$body" > "$TMP/req.json"
+    args+=(--data-binary "@$TMP/req.json")
+  fi
   STATUS=$(curl "${args[@]}" "$API$path" 2>/dev/null) || STATUS=000
   RESP=$(cat "$BODY_FILE" 2>/dev/null || true)
 }
@@ -106,9 +109,13 @@ want_status() { # want_status "descripción" código-esperado
 }
 want_jq() { # want_jq "descripción" expr-jq valor-esperado
   local got
-  got=$(printf '%s' "$RESP" | jq -r "$2" 2>/dev/null) || got="<jq-error>"
-  if [ "$got" = "$3" ]; then ok "$1"
-  else nok "$1" "jq: $2 => '$got' want '$3' | body=${RESP:0:180}"; fi
+  printf '%s' "$3" > "$TMP/want.txt"
+  if jq -e --rawfile want "$TMP/want.txt" "(($2) | tostring) == \$want" "$BODY_FILE" >/dev/null 2>&1; then
+    ok "$1"
+  else
+    got=$(jq -a -r "($2) | tostring" "$BODY_FILE" 2>/dev/null) || got="<jq-error>"
+    nok "$1" "jq: $2 => '$got' want '$3' | body=${RESP:0:180}"
+  fi
 }
 want_ge() { # want_ge "descripción" expr-jq mínimo-numérico
   local v
