@@ -23,7 +23,7 @@ sequenceDiagram
         API-->>R: 409 no se puede reprogramar
     else la nueva cita es válida
         DB-->>API: COMMIT (origen reprogramada + nueva reservada, enlazadas)
-        API->>C: InvalidateAgenda(clinica, profesional)
+        API->>C: availabilitycache.InvalidateAgenda(clinica, profesional)
         API-->>R: 200 {citaAnteriorId, cita}
     end
 ```

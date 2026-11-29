@@ -50,7 +50,10 @@ reservada → atendida | ausente | cancelada | reprogramada
   `canceladaPorUsuarioId` y `motivoCancelacion`.
 - La reprogramación no cambia la fila original. La cita original pasa a
   `reprogramada` y se crea otra cita con `citaOrigenId` apuntando a ella. La
-  función `app."reprogramarCita"` hace ambos pasos en una sola transacción.
+  función `app."reprogramarCita"` hace ambos pasos en una sola transacción. La
+  migración 06 añade el trigger diferido `CitaReprogramadaEnlazada` →
+  `app."validarReprogramacionEnlazada"`: un `UPDATE` directo a `reprogramada` sin
+  cita hija enlazada falla (`P0001` → 400).
 - La duración la fija el **servicio** y se copia a `Cita.duracionMinutos`; `fin`
   se calcula al insertar. Es una instantánea deliberada para conservar el
   histórico si el servicio cambia de duración.
@@ -248,6 +251,11 @@ muestra tal como aparece en [`01_schema.sql`](../db/migrations/01_schema.sql).
 | `creadoPorUsuarioId` | uuid | NO | `Usuario` | Usuario que creó el bloqueo | RF6 |
 | `creadoEn` | timestamptz | NO | — | Timestamp de creación | — |
 
+Restricción `BloqueoSinSolapeProfesional` (migración 07): `EXCLUDE USING gist`
+sobre `(clinicaId, profesionalId, tstzrange(inicio, fin, '[)'))`; bloques
+adyacentes permitidos; solape → `23P01` → 409. RF6 puede crear un bloque sobre
+citas ya `reservada` (conflictos listados).
+
 ### `Paciente`
 
 | Columna | Tipo | Nulo | FK | Descripción | Invariante |
@@ -383,7 +391,7 @@ Resultado esperado: 12 `reservada`, 9 `atendida`, 3 `ausente`, 3 `cancelada` y
 |------------|-------------------------------|
 | **I1** — sin solape de profesional | `EXCLUDE USING gist` en `Cita` sobre `(clinicaId, profesionalId, tstzrange(inicio, fin)) WHERE estado = 'reservada'` |
 | **I2** — sin solape de paciente | `EXCLUDE USING gist` en `Cita` sobre `(clinicaId, pacienteId, tstzrange(inicio, fin)) WHERE estado = 'reservada'` |
-| **I3** — dentro de horario y fuera de bloqueos | Trigger `CitaValidarHorario` verifica `HorarioAtencion` activo y ausencia de `Bloqueo` solapado |
+| **I3** — dentro de horario y fuera de bloqueos | `app."validarCitaEnHorario"` llama `app."bloquearAgendaProfesional"` (`pg_advisory_xact_lock` por clínica/profesional, migración 07) antes de comprobar horario y bloqueos; triggers en `HorarioAtencion` y `Bloqueo` serializan la agenda. `app."validarCitasTrasCambioHorario"` rechaza acortar/desactivar/borrar un horario que deje citas `reservada` futuras descubiertas (`P0001` → 409) |
 | **I4** — duración fijada por servicio | Trigger `CitaPreparar` copia `Servicio.duracionMinutos` a `Cita.duracionMinutos` y calcula `fin` |
 | **I5** — aislamiento entre clínicas | `clinicaId` en todas las tablas de negocio, FKs compuestas, RLS en `03_rls.sql` |
 | **I6** — bitácora append-only | Triggers `AuditoriaSinUpdate/Delete/Truncate` rechazan mutaciones |

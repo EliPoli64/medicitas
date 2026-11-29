@@ -54,7 +54,7 @@ Esa separación permite:
 | Errores | [`errors.go`](../api/internal/platform/availabilitycache/errors.go) | Errores centinela para distinguir fallos |
 | Loader RF7 | [`availability_loader.go`](../api/internal/disponibilidad/loader.go) | Adapta el cálculo de RF7 al contrato `LoaderFunc` |
 | Resolver `AgendaVersion` | [`availabilityversion/postgres.go`](../api/internal/platform/availabilityversion/postgres.go) | Consulta `AgendaVersion` en PostgreSQL |
-| Handler RF7 | [`availability.go`](../api/internal/disponibilidad/disponibilidad.go) | Expone el endpoint y decide caché vs cálculo directo |
+| Handler RF7 | [`handlers.go`](../api/internal/disponibilidad/handlers.go) | Expone el endpoint y decide caché vs cálculo directo |
 
 ### Flujo de lectura
 
@@ -71,7 +71,9 @@ Esa separación permite:
 
 1. La API ejecuta la mutación en PostgreSQL dentro de una transacción.
 2. Los triggers de `Cita`, `Bloqueo` y `HorarioAtencion` incrementan `AgendaVersion` del profesional afectado.
-3. Si el COMMIT es exitoso, llama a `InvalidateAgenda(ctx, clínica, profesional)` para publicar un epoch nuevo.
+3. Si el COMMIT es exitoso, el módulo que mutó llama a
+   `availabilitycache.InvalidateAgenda` (vía el runtime registrado en
+   `platform/availabilitycache`) para publicar un epoch nuevo.
 4. La próxima consulta encuentra un epoch nuevo o una `AgendaVersion` distinta y recalcula la agenda.
 5. Si la invalidación del epoch falla, `AgendaVersion` sigue actuando como segunda barrera: el snapshot cacheado se descarta al no coincidir con la versión autoritativa.
 
@@ -610,7 +612,7 @@ La clave actual es por fecha. Una consulta de rango puede resolverse llamando a 
 |---|---|---|---|
 | **RF7** | Cálculo de disponibilidad con índices; caché conectada al endpoint; fallback a PostgreSQL | Optimizar el cálculo si escala más allá del dataset de prueba | Pruebas unitarias, de integración y benchmark |
 | **I5** | La clínica forma parte de la clave; se rechazan snapshots de otra clínica; token deriva el tenant | — | Pruebas de claves, payload y aislamiento entre clínicas |
-| **I7** | Los triggers incrementan `AgendaVersion`; `InvalidateAgenda` publica epoch nuevo | Llamar a `InvalidateAgenda` desde cancelar/reprogramar (RF10–RF11) cuando existan | Pruebas de invalidación, RF9 y cambio de agenda |
+| **I7** | Los triggers incrementan `AgendaVersion`; `availabilitycache.InvalidateAgenda` publica epoch nuevo tras COMMIT | Dominios que mutan agenda invocan el runtime de `platform/availabilitycache` | Pruebas de invalidación, RF9 y cambio de agenda |
 | **I8** | `AgendaVersion` valida cada HIT; reserva por API invalida y el espacio desaparece | Política completa ante COMMIT exitoso + invalidación fallida (reintentos/métricas) | `TestIntegrationRF7Cache_CitaReservadaInvalidaSnapshot`, `TestIntegrationRF9I8ConsultarReservarConsultar` |
 
 E2E “consultar → reservar → consultar” por API: `TestIntegrationRF9I8ConsultarReservarConsultar`. La variante por SQL (`TestIntegrationRF7Cache_CitaReservadaInvalidaSnapshot`) sigue como prueba de `AgendaVersion`.

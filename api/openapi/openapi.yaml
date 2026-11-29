@@ -7,9 +7,15 @@ info:
     API REST de MediCitas: gestión de citas médicas multi-tenant.
 
     **Autenticación.** Todas las rutas de negocio exigen un JWT de Keycloak
-    (`Authorization: Bearer <token>`) y un rol de la matriz RF17. La clínica
+    (`Authorization: Bearer <token>`) válido para el client `api` (`azp` o
+    `aud` = `KC_CLIENT_ID`). El permiso efectivo RF17 es la intersección entre
+    `realm_access.roles` y `"Usuario"."rolCodigo"` en PostgreSQL. La clínica
     efectiva sale siempre de la base de datos (`"Usuario"."idpSub"`): los
     parámetros `clinicaId` del cliente se ignoran.
+
+    **Cuerpos y errores.** Los cuerpos de petición están limitados a 1 MiB; si
+    el JSON no cabe o es inválido, la API responde `400` (no `413`). Las
+    respuestas `500` son genéricas y no exponen detalle interno.
 
     **Permisos por operación.** Cada operación de la matriz RF17 se documenta
     en la descripción del endpoint.
@@ -106,7 +112,7 @@ paths:
     get:
       tags: [Identidad]
       summary: Operaciones permitidas al token
-      description: Lista las operaciones de la matriz RF17 que el token puede intentar.
+      description: Lista las operaciones RF17 permitidas al `rolCodigo` de dominio (intersección con roles JWT en rutas protegidas).
       responses:
         "200":
           description: Capacidades del token

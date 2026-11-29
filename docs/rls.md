@@ -62,3 +62,14 @@ Medición de una corrida (`TestIntegrationRLS`, 100 repeticiones, un paciente en
 - Superusuario + `WHERE`: 65 ms
 
 El número sale en el log del test como `RLS_MEDICION`. No es un benchmark de carga: la política y el filtro de columna cuestan casi lo mismo en este volumen.
+
+## Privilegio `EXECUTE` en funciones `app`
+
+La migración [`07_concurrencia_agenda_y_permisos_app.sql`](../db/migrations/07_concurrencia_agenda_y_permisos_app.sql) revoca `EXECUTE` de `PUBLIC` y de los perfiles de la API sobre **todas** las funciones del esquema `app`, y vuelve a otorgarlo solo donde hace falta:
+
+- `app.tenant_visible` — todos los perfiles de tenant.
+- `app."reprogramarCita"` — `medicitas_recepcion` y `medicitas_adm_clinica`.
+- Helpers de triggers no `SECURITY DEFINER` (`bloquearAgendaProfesional`, `incrementarAgendaVersion`, …).
+- `ALTER DEFAULT PRIVILEGES` revoca `EXECUTE` para funciones nuevas en `app`.
+
+La prueba `TestPermisosApp_MenorPrivilegioFunciones` verifica que un perfil no pueda ejecutar funciones no concedidas.

@@ -12,7 +12,7 @@ description: Cómo mantener el contrato de la API: contratos en docs/api, colecc
 | Contrato narrativo (permiso, códigos HTTP, notas de diseño) | `docs/api/<dominio>.md` | Personas y agentes |
 | Peticiones de ejemplo | `docs/http/<dominio>.http` | Herramientas HTTP y personas |
 | Especificación OpenAPI 3.1 | `api/openapi/openapi.yaml` | Swagger UI, generadores, validación en CI |
-| Índice de endpoints | `README.md` | Personas |
+| Índice de contratos | `README.md` → `docs/api/` | Personas |
 
 ## Reglas
 

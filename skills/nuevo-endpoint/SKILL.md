@@ -43,8 +43,9 @@ del mismo prefijo no pueden cruzarse.
   `postgres.IsForeignKeyViolation(err)`, etc. No se escribe el SQLSTATE a mano.
 - Mutaciones que cambian una agenda (horario, bloqueo, servicio,
   profesional, reserva, cancelación) deben invalidar la caché al final:
-  `disponibilidad.InvalidateAgenda(ctx, clinica, profesionalID)` o
-  `disponibilidad.InvalidateAgendasPorServicio(ctx, clinica, servicioID)`.
+  `availabilitycache.InvalidateAgenda(ctx, clinica, profesionalID)` o
+  `availabilitycache.InvalidateAgendasPorServicio(ctx, clinica, servicioID)`
+  (runtime de `internal/platform/availabilitycache`, tras COMMIT).
 
 ## 3. Pruebas
 

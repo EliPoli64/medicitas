@@ -42,7 +42,7 @@ Describe la identidad efectiva: la del JWT y la **fila de dominio**.
 | Código | Cuándo |
 |--------|--------|
 | `200` | Identidad resuelta |
-| `401` | Falta el token o no es válido |
+| `401` | Falta el token, la firma/JWKS falla, expiró o `azp`/`aud` no es el client `api` (`KC_CLIENT_ID`) |
 | `403` | El token no tiene fila `"Usuario"`, el usuario está inactivo o el claim `clinica_id` no coincide con la base de datos |
 
 ```json
@@ -64,12 +64,12 @@ usa es `clinicaIdentificador`, que sale de la base de datos.
 
 ## `GET /permisos`
 
-Capacidades del token según la matriz RF17.
+Capacidades según RF17: `operaciones` se calculan con `"Usuario"."rolCodigo"` en BD (intersección con los roles del JWT en rutas protegidas).
 
 | Código | Cuándo |
 |--------|--------|
 | `200` | Capacidades calculadas |
-| `401` | Falta el token o no es válido |
+| `401` | Falta el token, la firma/JWKS falla, expiró o `azp`/`aud` no es el client `api` (`KC_CLIENT_ID`) |
 
 ```json
 {
@@ -81,4 +81,4 @@ Capacidades del token según la matriz RF17.
 }
 ```
 
-La lista de operaciones es la de `api/internal/permisos` (matriz RF17).
+La lista `operaciones` es la de `permisos.CanCodigoBD` para el `rolCodigo` de dominio; los `roles` del cuerpo reflejan el JWT.

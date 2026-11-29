@@ -31,12 +31,12 @@ Regla de diseño: la API **no** confía un `clinica_id` del body/query para auto
 La API **no** hace login. El cliente pide el token a Keycloak y lo manda en `Authorization: Bearer …`.
 
 1. Middleware lee el Bearer.
-2. Descarga/cachea llaves públicas desde `KC_JWKS_URL` (dentro de Compose: host `keycloak`).
-3. Verifica firma RS256, `iss` (`KC_ISSUER_URL` = localhost) y expiración.
+2. Descarga/cachea llaves públicas desde `KC_JWKS_URL` (TTL de caché 10 min; si expiró y el refresco falla → **401**, sin llaves obsoletas).
+3. Verifica firma RS256, `iss` (`KC_ISSUER_URL` = localhost), `exp`, `kid` y que `azp` **o** `aud` coincidan con `KC_CLIENT_ID` (por defecto `api`); token de otro client → **401**.
 4. Lee `sub`, `preferred_username`, `realm_access.roles` y `clinica_id`.
-5. Sin token / token malo → **401**. Token OK sin el rol exigido por la ruta → **403**.
+5. Sin token / token malo / client incorrecto → **401**. Token OK sin permiso efectivo para la ruta → **403**.
 
-`GET /me` y `GET /permisos` exigen token válido **y** fila `"Usuario"` activa (`authRequired` + `loadDomainUser`). Rutas futuras usan `requirePerm(...)` / `requireRole(...)` para la matriz RF17; `Can(...)` sigue leyendo roles del JWT.
+`GET /me` y `GET /permisos` exigen token válido **y** fila `"Usuario"` activa (`authRequired` + `loadDomainUser`). Las rutas de dominio usan `identidad.Secure(permisos.OpX)`: exige rol en el JWT **y** que `"Usuario"."rolCodigo"` (BD) también autorice la operación (intersección RF17). Roles extra en el token no amplían permisos.
 
 ```bash
 # 1) Token
@@ -91,19 +91,17 @@ curl -s "http://localhost:8080/pacientes?clinicaId=clinica-sur" \
 
 Archivos: [`api/internal/platform/postgres/postgres.go`](../api/internal/platform/postgres/postgres.go) (pool/pgx), [`api/internal/identidad/usuarios.go`](../api/internal/identidad/usuarios.go) (`UserStore.FindByIdpSub`, `loadDomainUser`).
 
-Códigos de rol en BD (`adm_plataforma`, `adm_clinica`, …) vs realm (`adm-plataforma`, …): el seed los alinea; `Can` / `requirePerm` usan el rol **JWT**.
+Códigos de rol en BD (`adm_plataforma`, `adm_clinica`, …) vs realm (`adm-plataforma`, …): el seed los alinea; la API cruza JWT con `"Usuario"."rolCodigo"` vía `permisos.RolDesdeCodigoBD` y `permisos.CanCodigoBD`.
 
 ## Autorización (matriz RF17)
 
-Tras validar el token y resolver el usuario de dominio, la API decide **qué operaciones** puede intentar el rol (`api/internal/permisos/permisos.go`).
+Tras validar el token y resolver el usuario de dominio, el permiso efectivo es la **intersección** entre `realm_access.roles` y el rol de dominio en BD (`api/internal/permisos/permisos.go`).
 
-- `Can(roles, op)` — permiso base de la matriz del enunciado (roles JWT).
-- `requirePerm(op)` — middleware en rutas de dominio (401 / 403); ya usado en `GET /pacientes`.
-- `GET /permisos` — lista las operaciones permitidas para el token actual (demo) e incluye `usuarioId` / `rolCodigo` de BD.
+- `identidad.Secure(op)` — `RequirePerm` (token) + `LoadDomainUser` + `RequireDomainPerm` (rol BD).
+- `GET /permisos` — lista `operaciones` calculadas solo con el rol de BD; incluye `roles` del JWT, `usuarioId` y `rolCodigo`.
+- Comprobaciones “solo propio” (agenda/horarios, desenlace de citas, agenda del día): usan el rol de BD, no roles extra del token.
 
-401 = identidad inválida. 403 = no registrado / inactivo, o identidad OK pero la operación no está permitida para ese rol.
-
-Filas “solo propios” (horarios, notas): el rol `profesional` pasa la matriz; el handler del recurso debe comprobar ownership.
+401 = identidad inválida o client (`azp`/`aud`) distinto de `KC_CLIENT_ID`. 403 = no registrado / inactivo, o identidad OK pero la operación no está en la intersección token ∩ BD.
 
 ```bash
 TOKEN=$(curl -s -X POST "http://localhost:6767/realms/medicitas/protocol/openid-connect/token" \
@@ -182,8 +180,6 @@ docker compose up --build db keycloak
 | Admin del contenedor (solo seed) | `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` (token de admin master) |
 | Admin API de la aplicación | client `api-admin` (`KC_ADMIN_CLIENT_ID` / `KC_ADMIN_CLIENT_SECRET`), `client_credentials` en el realm `medicitas` |
 
-Verificado 2026-11-02: import OK; `recep-norte` mantiene `recep123`; `dra-garcia` usa `SEED_USER_PASSWORD`; ambos tokens traen `realm_access.roles` y `clinica_id="clinica-norte"`; `plat-admin` trae `adm-plataforma` sin `clinica_id`.
-
 ## Admin API desde la API (RF1/RF2)
 
 La API no escribe usuarios a mano: [`api/internal/platform/keycloak/keycloak_admin.go`](../api/internal/platform/keycloak/keycloak_admin.go) provisiona identidades con el client confidencial `api-admin` (`client_credentials` contra el realm `medicitas`, `KC_ADMIN_URL=http://keycloak:6767` dentro del Compose). El admin de master (`KC_BOOTSTRAP_ADMIN_*`) queda solo en el contenedor de Keycloak y en el seed. Si `KC_ADMIN_CLIENT_SECRET` está vacío, la API aún acepta el flujo viejo de `admin-cli` en master.
@@ -202,8 +198,8 @@ Criterio del enunciado (*Identidad delegada*): realm/client al levantar, firma c
 | 1 | Keycloak en Compose con realm versionado | `id-provider/import/medicitas-realm.json` + servicio `keycloak` |
 | 2 | Client `api` + 4 roles de la matriz | mismo JSON |
 | 3 | Claim `clinica_id` en access token | mapper + atributo de usuario |
-| 4 | API valida firma RS256 / iss / exp vía JWKS | `api/internal/identidad/auth.go` + tests |
-| 5 | Roles JWT → operaciones RF17 | `api/internal/permisos/permisos.go`, `GET /permisos` |
+| 4 | API valida RS256, iss, exp, kid, azp/aud y JWKS (fail-closed) | `api/internal/identidad/auth.go` + tests |
+| 5 | RF17 = intersección token ∩ rol BD; `GET /permisos` desde BD | `api/internal/permisos/permisos.go`, `identidad.Secure` |
 | 6 | Asociación IdP ↔ clínica documentada e implementada | `"Usuario"."idpSub"` = JWT `sub`; `api/internal/identidad/usuarios.go` |
 | 7 | Clínica de dominio desde Postgres (no body/query) | `GET /pacientes` ignora `?clinicaId=` |
 | 8 | Claim JWT alineado con BD (si viene) | `assertClinicaClaimAligned` → 403 si diverge |

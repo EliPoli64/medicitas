@@ -32,7 +32,7 @@ sequenceDiagram
         API-->>R: 409 la cita se solapa
     else el espacio sigue libre
         DB-->>API: COMMIT (cita reservada)
-        API->>C: InvalidateAgenda(clinica, profesional)
+        API->>C: availabilitycache.InvalidateAgenda(clinica, profesional)
         Note over API,C: si Redis falla, la cita sigue reservada:<br/>se registra el fallo y la respuesta no cambia
         API-->>R: 201 cita creada
     end

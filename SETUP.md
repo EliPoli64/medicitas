@@ -21,7 +21,10 @@ Puertos que usa la pila:
 | Keycloak | 6767 | `KC_HTTP_PORT` |
 | Redis | 6379 | `REDIS_PORT` |
 
-Si un puerto está ocupado, cámbialo en `.env` (el compose lo respeta).
+Postgres y Redis se publican solo en `127.0.0.1` del host (no en todas las
+interfaces). El contenedor `api` corre como uid `10001` y expone un healthcheck
+en `/health`. Si un puerto está ocupado, cámbialo en `.env` (el compose lo
+respeta).
 
 ## 2. Configuración
 
@@ -35,8 +38,9 @@ Variables que conviene revisar antes de levantar nada:
 |----------|-------------|----------|
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `medicitas` / `cambiar_en_local` / `medicitas` | Superusuario: migraciones y semilla |
 | `APP_DB_USER` / `APP_DB_PASSWORD` | `medicitas_app` / `medicitas_app` | Rol con el que entra la API (RLS) |
-| `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` | `admin` / `cambiar_en_local` | Admin de master: contenedor Keycloak y seed |
-| `KC_ADMIN_CLIENT_ID` / `KC_ADMIN_CLIENT_SECRET` | `api-admin` / `medicitas-api-admin-dev` | Cuenta de servicio de la API (RF1/RF2) |
+| `KC_CLIENT_ID` | `api` | Client esperado en `azp`/`aud` del JWT que consume la API |
+| `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` | `admin` / `cambiar_en_local` | Admin de master: solo Keycloak y seed (no va al contenedor `api`) |
+| `KC_ADMIN_CLIENT_ID` / `KC_ADMIN_CLIENT_SECRET` | `api-admin` / `medicitas-api-admin-dev` | Cuenta de servicio de la API (RF1/RF2, Admin API del realm) |
 | `KC_REALM` | `medicitas` | Realm de la aplicación |
 | `KC_ISSUER_URL` | `http://localhost:6767/realms/medicitas` | `iss` de los tokens (lo ve el cliente) |
 | `KC_JWKS_URL` | `http://keycloak:6767/realms/medicitas/protocol/openid-connect/certs` | Llaves públicas (nombre DNS interno) |
@@ -128,8 +132,8 @@ Con la API arriba:
 http://localhost:8080/swagger/index.html
 ```
 
-La UI se habilita con `SWAGGER_ENABLED=1` (o `GIN_MODE=debug`); por defecto
-no se expone. La especificación vive en
+`GIN_MODE` por defecto es `release`. La UI se habilita solo con
+`SWAGGER_ENABLED=1`; por defecto no se expone. La especificación vive en
 [`api/openapi/openapi.yaml`](api/openapi/openapi.yaml).
 
 ## 7. Pruebas

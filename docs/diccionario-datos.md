@@ -9,6 +9,18 @@ Convención del esquema: tablas y columnas en `PascalCase`/`camelCase` siempre
 citadas; las tablas de negocio viven en `public` y los objetos técnicos en los
 esquemas `app` (funciones de negocio) y `ops` (operación).
 
+### Archivos de migración
+
+| Archivo | Contenido |
+|---------|-----------|
+| `01_schema.sql` | Tablas, exclusiones, triggers y `app."reprogramarCita"` |
+| `02_agenda_version.sql` | `"AgendaVersion"` y triggers de versión |
+| `03_rls.sql` | RLS y rol de conexión `medicitas_app` |
+| `04_db_roles_matrix.sql` | Perfiles SQL de menor privilegio |
+| `05_restringir_notas_clinicas.sql` | Privilegios de notas clínicas |
+| `06_integridad_reprogramacion.sql` | Trigger `CitaReprogramadaEnlazada`; `search_path` en triggers |
+| `07_concurrencia_agenda_y_permisos_app.sql` | Advisory lock I3, `BloqueoSinSolapeProfesional`, `EXECUTE` mínimo en `app` |
+
 ## Cómo leer este documento
 
 - **Tenant**: las tablas con `clinicaId` pertenecen a una clínica. El tenant

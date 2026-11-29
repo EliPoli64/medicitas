@@ -140,6 +140,20 @@ pertenezca a la misma clínica y tenga rol `profesional`. El documento
 | **I5** a nivel motor | RLS habilitada; la API entra como `medicitas_app` y usa `SET ROLE` a perfiles de menor privilegio |
 | SP de reprogramación | Implementado en `app."reprogramarCita"` |
 
+### 8. Integridad reprogramación y `search_path` — corregido (06)
+
+**Resolución:** [`06_integridad_reprogramacion.sql`](../db/migrations/06_integridad_reprogramacion.sql):
+trigger diferido `CitaReprogramadaEnlazada` → `app."validarReprogramacionEnlazada"`;
+`search_path` fijado en `validarTransicionCita`, `impedirMutacionAuditoria` y
+`setActualizadoEn`.
+
+### 9. Carrera I3, horarios, bloqueos y `EXECUTE` — corregido (07)
+
+**Resolución:** [`07_concurrencia_agenda_y_permisos_app.sql`](../db/migrations/07_concurrencia_agenda_y_permisos_app.sql):
+`bloquearAgendaProfesional` + advisory lock; `validarCitasTrasCambioHorario`;
+`BloqueoSinSolapeProfesional`; revocación selectiva de `EXECUTE` en `app`;
+caída del índice redundante `AgendaVersionProfesionalIdx`.
+
 ---
 
 ## Relación con Tarea 1
@@ -159,8 +173,9 @@ El modelo MediCitas ya es el adecuado para citas médicas multi-tenant.
 Los puntos críticos de la revisión original ya están resueltos. Las mejoras
 futuras podrían orientarse a:
 
-1. Endurecer el despliegue de Keycloak (service account dedicado en lugar de
-   admin master para provisionar usuarios).
+1. ~~Endurecer Keycloak con service account dedicado~~ — **resuelto:** client
+   `api-admin` (`KC_ADMIN_CLIENT_ID` / `KC_ADMIN_CLIENT_SECRET`); master solo
+   en Keycloak/seed.
 2. Agregar métricas y reintentos explícitos ante fallos de invalidación de Redis
    (`ErrCacheInvalidation`).
 3. Evaluar single-flight en la caché de disponibilidad para reducir recálculos
@@ -173,10 +188,8 @@ futuras podrían orientarse a:
 
 El modelo **sostiene el dominio** y las invariantes centrales de agenda (I1, I2,
 I4, gran parte de I3/I6/I7/I8) están ancladas en el motor. Los hallazgos
-identificados en la revisión original ya fueron corregidos en el DDL: control
-de estados en INSERT, reprogramación atómica via SP, anti-solape de horarios,
-alineación de especialidad, validación de rol profesional, RLS, perfiles SQL y
-semilla multi-clínica. Los puntos a defender con honestidad ahora son el
-endurecimiento operativo (Keycloak service account, política ante fallo de
-invalidación de Redis) y la validación manual de las pruebas de integración en
-un entorno limpio. No hace falta rediseñar el ER.
+identificados en la revisión original ya fueron corregidos en el DDL, más las
+migraciones 06 y 07 (reprogramación enlazada, I3 con lock, bloqueos sin solape,
+`EXECUTE` mínimo). Los puntos abiertos operativos son la política ante fallo de
+invalidación de Redis y validación manual en entorno limpio. No hace falta
+rediseñar el ER.

@@ -257,7 +257,7 @@ erDiagram
 - **Cancelación:** vive en `Cita` mediante `canceladaEn`, `canceladaPorUsuarioId` y `motivoCancelacion`.
 - **Reprogramación:** la cita original pasa a `reprogramada` y se crea otra cita con `citaOrigenId` apuntando a la anterior. La función `app."reprogramarCita"` hace ambos pasos en una sola transacción.
 - **Duración:** `Cita.duracionMinutos` es una instantánea de `Servicio.duracionMinutos`; `fin` se calcula al insertar.
-- **Solapamientos:** `Cita` tiene restricciones de exclusión por profesional y por paciente para citas `reservada`.
+- **Solapamientos:** `Cita` tiene restricciones de exclusión por profesional y por paciente para citas `reservada`. `Bloqueo` tiene `BloqueoSinSolapeProfesional` (migración 07): dos bloqueos del mismo profesional no se solapan (`23P01` → 409).
 - **Horario y bloqueos:** se validan al insertar una cita, usando la zona horaria de `Clinica`; los horarios activos del mismo profesional no pueden solaparse.
 - **Profesional:** debe estar enlazado a un usuario con rol `profesional`; sus servicios deben ser de su misma especialidad.
 - **Nota clínica:** solo se permite en citas `atendida` y la FK compuesta obliga a que la escriba el profesional de la cita.

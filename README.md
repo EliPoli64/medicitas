@@ -58,8 +58,9 @@ Detalle de variables, tokens, pruebas y troubleshooting: [`SETUP.md`](SETUP.md).
 La API está organizada en **módulos por dominio** (`identidad`, `clinicas`,
 `catalogo`, `agenda`, `disponibilidad`, `citas`, `pacientes`, `notas`,
 `auditoria`, `operacion`), con la infraestructura compartida en
-`internal/platform` (PostgreSQL, HTTP, Keycloak, caché) y los módulos sin
-dependencias entre sí.
+`internal/platform` (`postgres`, `httpx`, `keycloak`, `availabilitycache`,
+`availabilityversion`, `audit`, `rlsctx`) y los módulos sin importaciones
+cruzadas entre dominios (`httpapi/arquitectura_test.go`).
 
 ## Documentación
 

@@ -66,13 +66,14 @@ api/
     ├── clinicas/          # RF1
     ├── catalogo/          # RF3, RF4
     ├── agenda/            # RF5, RF6
-    ├── disponibilidad/    # RF7, RF8 (+ caché e invalidación)
+    ├── disponibilidad/    # RF7, RF8 (cálculo; wrappers finos sobre platform)
     ├── citas/             # RF9–RF13
     ├── notas/             # RF15
     ├── pacientes/         # RF14, RF16
-    ├── auditoria/         # RF18, RF19
+    ├── auditoria/         # RF19 (consulta bitácora; RF18 vía platform/audit)
     ├── operacion/         # RF20, RF21
-    ├── platform/          # postgres, httpx, keycloak, availabilitycache, …
+    ├── platform/          # audit, availabilitycache, availabilityversion,
+    │                      # httpx, keycloak, postgres, rlsctx
     └── testsupport/       # llaves JWKS, fixtures y dobles de prueba
 ```
 
@@ -81,12 +82,14 @@ Reglas que sostienen el diseño:
 - El **tenant** sale de la base de datos (I5) y se pide con
   `identidad.ClinicaFromContext`.
 - La **matriz de permisos** vive aislada en `internal/permisos`; las rutas
-  se protegen con `identidad.Secure(permisos.OpX)`.
-- La **caché** se invalida desde el módulo que muta la agenda; el catálogo
-  inyecta su listador de profesionales para no depender del módulo de
-  disponibilidad.
-- La **bitácora** (`internal/auditoria`) registra los hechos sensibles y es
-  importada por los dominios que los producen.
+  usan `identidad.Secure(permisos.OpX)` (intersección token ∩ rol BD, RF17).
+- Los módulos **no se importan entre sí**; `httpapi/arquitectura_test.go`
+  (`TestArquitectura_ModulosNoSeImportanEntreSi`) lo exige sin excepciones.
+- Tras **COMMIT**, la invalidación de caché pasa por
+  `internal/platform/availabilitycache` (`InvalidateAgenda`,
+  `InvalidateAgendasPorServicio`).
+- Los **primitivos RF18** (`Actor`, `Evento`, `Insert`, `Recorder`) viven en
+  `internal/platform/audit`; `auditoria` conserva RF19.
 
 ## Ciclo de la cita
 
@@ -120,3 +123,11 @@ Concurrencia RF9: **READ COMMITTED** + `EXCLUDE` GiST. RF10: `app.reprogramarCit
 ## Defensa en una frase
 
 Compose multi-servicio; Postgres como verdad; JWT multi-tenant con RLS encima de `clinicaId`; reserva concurrente con una ganadora; caché de disponibilidad invalidada al mutar la agenda.
+
+## Referencia rápida (repo)
+
+| Artefacto | Conteo |
+|-----------|--------|
+| Migraciones SQL (`db/migrations/`) | 7 |
+| Funciones `Test*` en `api/**/*_test.go` | 321 |
+| Paths OpenAPI (`api/openapi/openapi.yaml`) | 32 paths / 40 operaciones |

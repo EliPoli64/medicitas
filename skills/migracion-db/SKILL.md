@@ -21,6 +21,8 @@ Las migraciones actuales:
 | `03_rls.sql` | Row Level Security y rol de conexión `medicitas_app` |
 | `04_db_roles_matrix.sql` | Perfiles SQL de menor privilegio (matrix §5.5) |
 | `05_restringir_notas_clinicas.sql` | Restricción de notas clínicas |
+| `06_integridad_reprogramacion.sql` | Trigger `CitaReprogramadaEnlazada`; `search_path` en triggers |
+| `07_concurrencia_agenda_y_permisos_app.sql` | Advisory lock I3, horarios, `BloqueoSinSolapeProfesional`, `EXECUTE` mínimo |
 
 ## Reglas del esquema
 

@@ -19,9 +19,9 @@ un profesional, se publica un epoch nuevo y quedan inalcanzables todas las
 entradas de datos de esa agenda (cualquier servicio, fecha o paso).
 
 ```go
-// en el módulo que muta la agenda
-if err := disponibilidad.InvalidateAgenda(ctx, clinica, profesionalID); err != nil {
-    disponibilidad.LogInvalidationFailure(err)
+// en el módulo que muta la agenda, tras COMMIT
+if err := availabilitycache.InvalidateAgenda(ctx, clinica, profesionalID); err != nil {
+    availabilitycache.LogInvalidationFailure(err)
 }
 ```
 

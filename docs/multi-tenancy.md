@@ -43,9 +43,13 @@ La columna se queda como camino principal porque un solo esquema encaja con Comp
 
 ## Cómo se asocia la identidad a la clínica
 
-- Keycloak emite el token (roles de realm).
-- La API valida firma/JWKS y obtiene `sub` + roles.
-- `"Usuario"."idpSub"` = `sub`. De ahí salen `clinicaId` (NULL solo para `adm_plataforma`) y el rol de dominio.
+- Keycloak emite el token (roles de realm) para el client `api` (`azp`/`aud`).
+- La API valida firma RS256, `iss`, `exp`, `kid`, JWKS (fail-closed) y que
+  `azp` o `aud` sea `KC_CLIENT_ID` (`api`); otro client → 401.
+- Obtiene `sub` y `realm_access.roles`.
+- `"Usuario"."idpSub"` = `sub`. De ahí salen `clinicaId` (NULL solo para
+  `adm_plataforma`) y `rolCodigo` (RF17: intersección con roles del token en
+  `identidad.Secure`).
 - Esa clínica se copia a `app.clinica_id` en la conexión de la petición. La política RLS usa ese valor, no el query string.
 - **La clínica no se confía desde el cliente** como fuente de autorización.
 

@@ -1,6 +1,7 @@
 # RF15 + RF18 — Nota clínica y su rastro en bitácora
 
-Módulo: `api/internal/notas` (con `api/internal/auditoria`) · Pruebas:
+Módulo: `api/internal/notas` · Inserción RF18: `api/internal/platform/audit` ·
+Consulta RF19: `api/internal/auditoria` · Pruebas:
 `TestIntegrationRF15RF18RF19NotasBitacora`.
 
 ```mermaid
@@ -20,7 +21,7 @@ sequenceDiagram
     else la cita es válida
         API->>DB: BEGIN
         API->>DB: INSERT "NotaClinica"
-        API->>B: INSERT "Auditoria" (misma transacción)
+        API->>B: platform/audit.Insert (misma transacción → "Auditoria")
         Note over DB,B: el rastro va en la misma transacción:<br/>o quedan nota y rastro, o ninguno
         API->>DB: COMMIT
         API-->>P: 201 nota creada
@@ -28,7 +29,7 @@ sequenceDiagram
 
     P->>API: GET /citas/:id/nota
     API->>DB: SELECT "NotaClinica"
-    API->>B: INSERT "Auditoria" (acción = lectura)
+    API->>B: platform/audit.Insert (lectura)
     alt el rastro falla
         B-->>API: error
         API-->>P: 500 sin entregar el dato
