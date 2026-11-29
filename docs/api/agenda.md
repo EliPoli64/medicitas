@@ -56,6 +56,7 @@ Actualiza el rango de horas, la vigencia o `activo` (baja lógica).
 | `200` | Horario actualizado |
 | `400` | Datos inválidos |
 | `404` | El horario no pertenece a la clínica |
+| `409` | El horario se solapa con otro, o el cambio deja citas `reservada` futuras fuera de la franja |
 
 ## `GET /profesionales/:id/bloqueos` (RF6)
 
@@ -82,6 +83,7 @@ estado `reservada` que chocan con el bloqueo. **No se cancelan**.
 | `201` | Bloqueo creado (con conflictos si los hay) |
 | `400` | Rango inválido o motivo vacío |
 | `403` | Sin permiso sobre ese profesional |
+| `409` | El bloqueo se solapa con otro del mismo profesional |
 
 ## `DELETE /bloqueos/:id` (RF6)
 

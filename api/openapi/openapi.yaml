@@ -598,6 +598,11 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          description: Solape con otro horario, o citas reservadas futuras quedarían fuera de la franja
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /profesionales/{id}/bloqueos:
     get:
@@ -665,6 +670,11 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          description: El bloqueo se solapa con otro del mismo profesional
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /bloqueos/{id}:
     delete:

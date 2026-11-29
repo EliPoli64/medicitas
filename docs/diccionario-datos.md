@@ -175,6 +175,9 @@ Ausencia puntual del profesional (RF6).
 
 Índice: `BloqueoProfesionalRangoIdx (clinicaId, profesionalId, inicio, fin)`.
 
+Exclusión `BloqueoSinSolapeProfesional`: dos bloqueos del mismo profesional
+no pueden solaparse (`tstzrange` semiabierto). La API traduce `23P01` a `409`.
+
 ---
 
 ## 4. Pacientes y contactos
@@ -310,7 +313,8 @@ validar cada acierto (I8).
 
 Se crea automáticamente al registrar al profesional y la mantienen los
 triggers de `02_agenda_version.sql` (horarios, bloqueos, citas, servicios y
-profesionales).
+profesionales). La clave primaria ya cubre `(clinicaId, profesionalId)`; no
+hay un índice secundario con las mismas columnas.
 
 ---
 
@@ -378,7 +382,9 @@ Funciones (no tablas) que aplican las reglas en el motor:
 | `app."validarRolProfesional"()` | Solo un usuario con rol `profesional` puede ser `Profesional` |
 | `app."validarEspecialidadProfesionalServicio"()` | El servicio corresponde a la especialidad del profesional |
 | `app."prepararCita"()` | Calcula `fin` con la duración del servicio (I4) |
-| `app."validarCitaEnHorario"()` | La cita cae en un horario vigente y no en un bloqueo (I3) |
+| `app."bloquearAgendaProfesional"(uuid, uuid)` | Lock transaccional de la agenda; serializa cita, horario y bloqueo (I3) |
+| `app."validarCitaEnHorario"()` | Toma ese lock y exige horario vigente y ausencia de bloqueo (I3) |
+| `app."validarCitasTrasCambioHorario"()` | Un horario más corto, inactivo o borrado no deja citas `reservada` futuras fuera de franja |
 | `app."validarTransicionCita"()` | Transiciones legales de estado (RF13) |
 | `app."validarCitaOrigen"()` | Una cita reprogramada apunta a su origen válida |
 | `app."reprogramarCita"(...)` | Reprogramación atómica: origen `reprogramada` + nueva `reservada` enlazada |
@@ -394,7 +400,7 @@ Funciones (no tablas) que aplican las reglas en el motor:
 |-------------|------------------------------|
 | I1 — sin solape de profesional | `CitaProfesionalSinSolape` |
 | I2 — sin solape de paciente | `CitaPacienteSinSolape` |
-| I3 — dentro de horario, fuera de bloqueos | `app."validarCitaEnHorario"` |
+| I3 — dentro de horario, fuera de bloqueos | `app."bloquearAgendaProfesional"` + `app."validarCitaEnHorario"` |
 | I4 — la duración la fija el servicio | `app."prepararCita"` + `CHECK (duracionMinutos > 0)` |
 | I5 — aislamiento entre clínicas | `clinicaId` + FKs compuestas + RLS (`03_rls.sql`) |
 | I6 — bitácora append-only | `AuditoriaSinUpdate/SinDelete/SinTruncate` |
