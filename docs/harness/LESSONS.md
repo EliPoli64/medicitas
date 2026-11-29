@@ -72,6 +72,12 @@ Causa: Keycloak `--import-realm` omite realms que ya existen en Postgres.
 Arreglo: el job `seed` sincroniza clientes y realm de forma idempotente además del import inicial.
 Guard: tras editar el realm, correr `seed` (rebuild de imagen si cambió el Dockerfile); reset con `down -v` solo si hace falta import limpio.
 
+## 2026-11-28 — Migración no reaplicable rompe la instalación limpia
+Síntoma: en un clon nuevo el job `seed` salía con 1: `relation BloqueoSinSolapeProfesional already exists` (mig. 07).
+Causa: la imagen `db` aplica 01–07 en el initdb y el seed reaplica las que no se auto-registran en `ops.Migracion` (05–07); `ADD CONSTRAINT` simple no es reaplicable. En el entorno de desarrollo no se veía porque la BD se migró de forma incremental.
+Arreglo: constraint dentro de `DO` con `IF NOT EXISTS`; `TestMigraciones_05a07SeReaplicanSinError`.
+Guard: toda migración nueva debe correr dos veces sin error; antes de cerrar un cambio de esquema, `down -v` + `up --build` en un clon limpio.
+
 ## 2026-11-28 — Archivos con CRLF o BOM no corren
 Síntoma: `scripts/gate.sh` creado con CRLF; AGENTS.md salió con BOM tras `Set-Content`.
 Causa: en Windows las herramientas de edición y `Set-Content` escriben CRLF, UTF-16 o BOM.

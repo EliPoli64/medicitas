@@ -54,6 +54,7 @@ Los siguientes están **sin push**.
 | `2238211` | Mig. 07: candado por agenda (I3 sin TOCTOU), validación al cambiar horarios, `EXCLUDE` de bloqueos, EXECUTE mínimo en `app` |
 | `2c84f07` | Refactor: cero imports entre dominios (invalidación en `platform/availabilitycache`, RF18 en `platform/audit`), `httpx.BindJSON`, archivos divididos, `gofmt` |
 | `a8fe4c2` | Harness sincronizado tras cerrar pendientes |
+| (fix) | Mig. 07 reaplicable: el clon limpio fallaba en el seed; prueba `TestMigraciones_05a07SeReaplicanSinError` |
 | (docs) | Esta ronda: contratos, diseño, skills, `informe-pruebas.md` y este roadmap alineados con el código (ver `FEATURES.md`) |
 
 Rondas anteriores publicadas (resumen): flake de fixtures (`a008471`, ids con
@@ -75,11 +76,10 @@ prueba de arquitectura (`3bfa546`), skills y harness (`bf3626b`, `7ea9f7c`,
 |---------|-----------|
 | `./scripts/gate.sh` (vet + unitarias + integración + Etapa 2) | verde sobre el código final |
 | `scripts/e2e-smoke.sh` | 125/125 en Windows (Git Bash) |
-| Instalación en clon limpio (proyecto Compose aparte, puertos alternos) | ver nota al pie de esta tabla |
+| Instalación en clon limpio (`down -v`, proyecto Compose aparte, puertos alternos) | OK tras corregir la mig. 07 (no era reaplicable); seed OK y smoke 125/125 en el clon |
 | Superset a ojo, hardware | no verificado (no es automático) |
 
-Nota: el resultado del clon limpio se registra aquí en cuanto el equipo lo corra
-(`git clone` → `cp .env.example .env` → `docker compose up --build` → smoke).
+Para repetirlo: clonar, `cp .env.example .env` (puertos alternos si hay otra pila), `docker compose -p mc_clean up --build -d`, luego el smoke con `COMPOSE_PROJECT_NAME=mc_clean API_BASE=… KC_BASE=…`.
 
 ## 5. Etapa 2 (OLAP)
 

@@ -149,6 +149,7 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 | `TestIntegrationRF6InvalidaCache` | Integración | Crear/eliminar un bloqueo invalida la caché |
 | `TestAgendaVersionRF6BloqueoInsertDelete` | Integración | Trigger de `AgendaVersion` al insertar/eliminar bloqueo |
 | `TestIntegrationI3DentroDeHorarioYBloqueo` | Integración | Cita dentro de un bloqueo es rechazada |
+| `TestMigraciones_05a07SeReaplicanSinError` | Integración | Las migraciones 05–07 se reaplican sin error (instalación limpia: initdb + seed) |
 | `TestRF6_BloqueoSolapadoSeRechaza23P01` | Integración | Dos bloqueos solapados del mismo profesional → `23P01` |
 | `TestCreateBloqueoSolapado409` | Unitaria | Store devuelve solape de bloqueo → API `409` (`errBloqueoSolapado`) |
 | Fase 4 de `e2e-smoke.sh` | E2E | Creación de bloqueo; la disponibilidad oculta el espacio bloqueado |
