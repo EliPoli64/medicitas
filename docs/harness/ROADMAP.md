@@ -51,19 +51,7 @@ optimización. Todas pendientes; CA8 (Etapa 1) hoy en verde.
 
 ## Decisiones pendientes de la auditoría (2026-11-28)
 
-Hallazgos documentados; no implementados (cambian Etapa 1 o requieren acuerdo del equipo).
+Lo implementado en esta ronda ya está en `FEATURES.md`. Quedan solo trade-offs conscientes:
 
-- RF17 «solo propio» en citas/horarios/agenda usa roles del JWT pero RLS hace `SET ROLE` con el rol de BD; un token con roles de más podría saltarse el chequeo → derivar permiso de `Usuario.rolCodigo`.
-- JWT sin validar `aud`/`azp`; si falla el refresh de JWKS se conserva caché vieja.
-- RF1/RF2 usan admin del realm `master` de Keycloak → cuenta de servicio con roles mínimos de `realm-management`.
-- Cliente del realm permisivo (público, grants directos, `redirect`/`webOrigins` `*`) → aceptable solo en desarrollo.
-- I3 TOCTOU: `validarCitaEnHorario` sin bloqueos; un bloqueo u horario concurrente puede ganar la carrera → advisory lock por (clínica, profesional) o `SERIALIZABLE`.
-- Acortar `HorarioAtencion` no revalida citas `reservada`; `Bloqueo` permite solapes (sin `EXCLUDE`).
-- `GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app` (03_rls.sql:58) → conceder función por función.
-- Globals `Set*Store` a nivel de paquete; archivos grandes (`disponibilidad.go`, `pacientes.go`); mapeo JSON de errores duplicado; cinco imports cruzados en allowlist → inyectar funciones.
-- Índice redundante `AgendaVersionProfesionalIdx`; sin healthcheck del servicio API en compose; Swagger con `GIN_MODE=debug` por defecto.
-
-## Vigilar
-
-- Hay código Go sin pasar por `gofmt` (41 archivos, incluido el refactor). Formatear cuando nadie
-  tenga cambios abiertos.
+- Globals `Set*Store` a nivel de paquete: se mantienen para pruebas de handler ligeras sin cablear el router completo.
+- `directAccessGrantsEnabled: true` en el realm de desarrollo: necesario para CLI, smoke y colecciones `.http` (no es el modelo de producción).

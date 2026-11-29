@@ -9,37 +9,32 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   con trazabilidad en [`docs/informe-pruebas.md`](../informe-pruebas.md).
 - Contratos en `docs/api/`, OpenAPI en `api/openapi/openapi.yaml`, diccionario en
   `docs/diccionario-datos.md`, diagramas en `docs/diagramas/`.
-- Regresión actual: `go test ./...` y `-tags=integration` en verde. HTTP con
-  timeouts, límite de cuerpo 1 MiB y 500 sin errores internos expuestos.
-  Postgres y Redis enlazados a `127.0.0.1`; contenedor de la API sin root.
-  Migración 06: `reprogramada` exige cita hija; `search_path` en tres triggers.
+- RF17 y ownership «solo propio»: matriz en `permisos` ∩ roles del JWT ∩ `Usuario.rolCodigo`
+  (I5: clínica desde BD, no del token).
+- JWT: `azp`/`aud` = `KC_CLIENT_ID`; JWKS en caché expira y falla cerrado si el refresh falla.
+- RF1/RF2: service account `api-admin` (`client_credentials`, solo `manage-users` +
+  `view-realm` en `realm-management`); cliente OIDC `api` con URIs explícitas (sin `*` en
+  redirect/webOrigins). `GIN_MODE=release` y healthcheck de `/health` en Compose.
+- Migración 06: `reprogramada` exige cita hija; `search_path` en tres triggers.
+- Migración 07: I3 con advisory lock `(clinicaId, profesionalId)`; acortar `HorarioAtencion`
+  revalida citas `reservada` futuras; `Bloqueo` con `EXCLUDE USING gist` (`23P01` → 409);
+  `GRANT EXECUTE` función por función en `app`; drop `AgendaVersionProfesionalIdx`.
+- HTTP: timeouts, cuerpo ≤ 1 MiB, 500 sin fugas. Postgres/Redis en `127.0.0.1`; API non-root.
+- Convención 7: cero imports dominio→dominio fuera de `identidad`/`permisos`; primitivos en
+  `platform/audit` y `platform/availabilitycache`; `httpx.BindJSON` compartido;
+  `disponibilidad` y `pacientes` particionados; `gofmt` limpio en `api/cmd` y `api/internal`.
 
 ## Harness y ecosistema de trabajo
 
-- `AGENTS.md`: orden de lectura, convenciones, presupuesto de contexto con coordinador y
-  subagentes, gate, bucle TDD y qué actualizar después de cada tarea.
-- Subagentes fijados en `.cursor/agents/`: `medicitas-step` (mecánico) y `medicitas-hard`
-  (difícil). Regla de Cursor en `.cursor/rules/medicitas.mdc`.
-- Skills en `skills/` (proyecto): `ponytail` (siempre), `test-driven-development`,
-  `commit-work`, `golang-testing`, `golang-code-style`, `bash-defensive-patterns`, y las
-  seis de dominio. En Linux los enlaces vienen del clon; en Windows,
-  `scripts/link-skills.ps1`.
-- `scripts/gate.sh`: vet, unitarias, integración si la pila está arriba,
-  pruebas de Etapa 2. `e2e-smoke.sh` portable (Linux, macOS, Git Bash);
-  `--with-go` sin `--network host`. Prueba de arquitectura de imports en
-  `httpapi/arquitectura_test.go`.
+- `AGENTS.md`, subagentes `.cursor/agents/`, skills en `skills/` (Windows: `link-skills.ps1`).
+- `scripts/gate.sh`: vet, unitarias, integración si la pila está arriba, Etapa 2.
+- `e2e-smoke.sh`: portable; 125/125 en Git Bash Windows (`--data-binary @$archivo`, `jq --rawfile`).
+- `httpapi/arquitectura_test.go`: convención de imports sin excepciones.
 
 ## Etapa 2 (OLAP): lo hecho
 
-- **Conjunto de control** `etapa2/control/`: 3 clínicas, 4 profesionales, 2 periodos, 5 estados,
-  2 reprogramaciones, un duplicado, una versión atrasada, 4 inválidos y un cambio de
-  especialidad. Esperados calculados a mano (E2-5, E2-8, E2-9, SCD2).
-- **Pruebas del control** `etapa2/tests/` (20): coberturas de la spec, contadores de lote,
-  un hecho por cita, versión atrasada, reprogramación, las cuatro fórmulas con denominador nulo
-  y SCD2. Verificadas por mutación.
-- **OLTP como fuente** (4 pruebas de integración, E2-1/E2-2/E2-8): `actualizadoEn` avanza en cada
-  cambio; reprogramar crea una cita enlazada en una transacción; una confirmación tardía queda
-  por debajo del máximo (el corte debe pausar escrituras); ningún perfil de la app borra citas.
+- Control `etapa2/control/` y 20 pruebas en `etapa2/tests/` (E2-5, E2-8, E2-9, SCD2).
+- OLTP como fuente: 4 integraciones E2-1/E2-2/E2-8 (`origen_etl_integration_test.go`).
 
 ## Bitácora
 
@@ -48,12 +43,19 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | Fecha | Feature | Requisitos | Pruebas | Commit |
 |-------|---------|------------|---------|--------|
 | 2026-11-28 | Gate, harness y subagentes | R9 | `./scripts/gate.sh` | 7ea9f7c |
-| 2026-11-28 | Skills en el proyecto (Linux y Windows) | R9 | `link-skills.ps1` en Windows | bf3626b, 4d9eb3c, d1a2c1e |
-| 2026-11-28 | Control de Etapa 2 y oráculo | E2-5, E2-8, E2-9, SCD2 | `etapa2/tests` (20) | 6cf5dac |
-| 2026-11-28 | Garantías del OLTP como fuente | E2-1, E2-2, E2-8 | `TestE2_*` (4) | 6cf5dac |
-| 2026-11-28 | Fixtures únicos (`fixtures.Sufijo`) | I1 | integración paralela estable | a008471 |
+| 2026-11-28 | Skills en el proyecto (Linux y Windows) | R9 | `link-skills.ps1` | bf3626b, 4d9eb3c, d1a2c1e |
+| 2026-11-28 | Control Etapa 2 y oráculo | E2-5, E2-8, E2-9, SCD2 | `etapa2/tests` (20) | 6cf5dac |
+| 2026-11-28 | Garantías OLTP como fuente | E2-1, E2-2, E2-8 | `TestE2_*` (4) | 6cf5dac |
+| 2026-11-28 | Fixtures únicos (`fixtures.Sufijo`) | I1 | integración paralela | a008471 |
 | 2026-11-28 | Timeouts HTTP, límite 1 MiB, 500 seguros | R9 | unitarias handlers | a50bcd8 |
 | 2026-11-28 | Migración 06 reprogramación + triggers | I1, RF10 | `TestRF10_ReprogramadaSinCitaHijaSeRechaza` | 8c78189 |
-| 2026-11-28 | Smoke portable y `--with-go` sin host net | R9 | `e2e-smoke.sh` | 46f71cc |
+| 2026-11-28 | Smoke portable y `--with-go` | R9 | `e2e-smoke.sh` | 46f71cc |
 | 2026-11-28 | Bind 127.0.0.1 y API non-root | R9 | compose + integración | d1b399b |
 | 2026-11-28 | Prueba arquitectura imports dominio | conv. 7 | `arquitectura_test.go` | 3bfa546 |
+| 2026-11-28 | Smoke E2E 125/125 en Windows (UTF-8) | R9 | `e2e-smoke.sh` RF15 | d4827a9 |
+| 2026-11-28 | RF17 ∩ `Usuario.rolCodigo` | RF17, I5 | unitarias permisos | 9c5b0e4, 2c84f07 |
+| 2026-11-28 | JWT `azp`/`aud` y JWKS fail-closed | R9 | unitarias keycloak | f12a8d1 |
+| 2026-11-28 | `api-admin`, cliente OIDC, release, health | RF1, R9 | compose + smoke | a330e38 |
+| 2026-11-28 | Migración 07: I3, horario, bloqueo, EXECUTE | I1, I3, RF7 | integración postgres | 2238211 |
+| 2026-11-28 | Imports 0 excepciones; BindJSON; partición | conv. 7 | `arquitectura_test.go` | 2c84f07 |
+| 2026-11-28 | `gofmt` en `api/cmd` e `internal` | R9 | `gofmt -l` vacío | 2c84f07 |

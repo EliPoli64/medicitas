@@ -30,8 +30,10 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   esperados viven en `etapa2/control/esperado.json`.
 - Una prueba nueva se nombra con su requisito: `TestE2_8_...`, `test_E2_9_b_...`, `TestIntegrationRF9...`.
 - Identificadores únicos en integración: `testsupport/fixtures.Sufijo()` (no el reloj).
-- Imports entre dominios: `api/internal/httpapi/arquitectura_test.go` exige la convención 7 con lista de excepciones.
-- Invariantes del motor: integración en `api/internal/platform/postgres` (p. ej. `TestRF10_ReprogramadaSinCitaHijaSeRechaza`).
+- Imports entre dominios: `api/internal/httpapi/arquitectura_test.go` exige la convención 7 con
+  **cero** excepciones (solo `platform`, `identidad` y `permisos` entre paquetes de dominio).
+- Invariantes del motor: integración en `api/internal/platform/postgres` (`reprogramacion_integration_test.go`,
+  `concurrencia_bd_integration_test.go`, p. ej. I3 y `TestRF10_ReprogramadaSinCitaHijaSeRechaza`).
 
 ## Comprobar que una prueba sirve
 

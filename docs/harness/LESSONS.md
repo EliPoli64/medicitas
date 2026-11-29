@@ -18,11 +18,11 @@ Causa: `DB_PORT` por defecto es 5432; si `POSTGRES_PORT` en `.env` difiere y no 
 Arreglo: `DB_PORT` debe igualar `POSTGRES_PORT`; `scripts/gate.sh` y `scripts/e2e-smoke.sh` lo leen de `.env`. SETUP.md §7 y TESTING.md lo documentan.
 Guard: `./scripts/gate.sh`; a mano, exporta `DB_PORT` alineado con `.env`.
 
-## 2026-11-28 — El smoke e2e falla solo en Windows
-Síntoma: `e2e-smoke.sh` en Git Bash (Windows): 124 de 125; falla la nota con tilde (RF15).
-Causa: `jq.exe` estropea UTF-8; las fechas ya se calculan en Postgres (portable en Linux, macOS con bash 3.2 y Git Bash).
-Arreglo: ninguno en código; límite del entorno. SETUP.md §7.
-Guard: smoke completo en Linux, macOS o WSL; en Windows Git Bash queda una comprobación conocida.
+## 2026-11-28 — El smoke e2e falla solo en Windows (UTF-8)
+Síntoma: `e2e-smoke.sh` en Git Bash (Windows): 124 de 125; falla RF15 (nota con `ó`).
+Causa: `curl.exe`/`jq.exe` transcodifican UTF-8 al pasar JSON por `-d "$body"` o al tubear la respuesta a `jq -r` vía consola Win32.
+Arreglo: en `req()`, cuerpo con `--data-binary @$TMP/req.json`; en `want_jq()`, comparar con `jq --rawfile` leyendo `$BODY_FILE` y el esperado desde disco.
+Guard: no volver a `curl -d "$body"` ni a `printf … | jq -r` para aserciones; probar RF15 en Git Bash tras cambios al smoke.
 
 ## 2026-11-28 — TestAgendaVersionIncrementoCreaFilaSiFalta intermitente
 Síntoma: falló una vez en el gate; en 27 corridas no se reprodujo; el código es determinista.
@@ -56,9 +56,21 @@ Guard: tabla de documentación de AGENTS.md distingue ambos enunciados.
 
 ## 2026-11-28 — `gofmt -w` masivo tocó 41 archivos
 Síntoma: formatear "un directorio" modificó 41 archivos, varios de otra persona.
-Causa: `gofmt -w internal` cubre todo el árbol; `gofmt -l` previo solo miraba un paquete.
-Arreglo: revertido con `git checkout -- api`; el gate no revisa `gofmt` (en Windows marca todo por el CRLF de las copias de trabajo).
-Guard: nunca `gofmt -w` sobre `internal`; formatear en bloque solo cuando nadie tenga cambios abiertos, y con `gofmt -l <paquete>` primero.
+Causa: `gofmt -w internal` cubre todo el árbol; en Windows el CRLF de la copia de trabajo hace que `gofmt -l` marque de más.
+Arreglo: revertido con `git checkout -- api`; luego `gofmt -w` en bloque con LF en índice y sin cambios paralelos (`gofmt -l` vacío).
+Guard: antes de `gofmt -w` sobre `api/cmd` o `api/internal`, `gofmt -l` debe estar vacío y el equipo sin edits abiertos.
+
+## 2026-11-28 — Keycloak 26: permisos mínimos de `api-admin`
+Síntoma: el seed o la integración fallan al provisionar usuarios con 403 en Admin REST.
+Causa: el service account necesita roles de cliente en `realm-management`, no el admin de `master`.
+Arreglo: `api-admin` con `client_credentials` y solo `manage-users` + `view-realm` en `realm-management`.
+Guard: RF1/RF2 en smoke; no ampliar roles del service account sin justificar.
+
+## 2026-11-28 — `seed` en volumen ya existente no reimporta el realm
+Síntoma: cambios en `id-provider/` no aparecen tras `docker compose run --rm seed` sin borrar volumen.
+Causa: Keycloak `--import-realm` omite realms que ya existen en Postgres.
+Arreglo: el job `seed` sincroniza clientes y realm de forma idempotente además del import inicial.
+Guard: tras editar el realm, correr `seed` (rebuild de imagen si cambió el Dockerfile); reset con `down -v` solo si hace falta import limpio.
 
 ## 2026-11-28 — Archivos con CRLF o BOM no corren
 Síntoma: `scripts/gate.sh` creado con CRLF; AGENTS.md salió con BOM tras `Set-Content`.
