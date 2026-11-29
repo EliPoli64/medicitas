@@ -29,9 +29,16 @@ import (
 // KC_ISSUER_URL = host externo (localhost): es el `iss` de los tokens.
 // KC_JWKS_URL = nombre DNS interno (keycloak): de ahí se leen las llaves.
 var (
-	kcIssuer  = os.Getenv("KC_ISSUER_URL")
-	kcJWKSURL = os.Getenv("KC_JWKS_URL")
+	kcIssuer   = os.Getenv("KC_ISSUER_URL")
+	kcJWKSURL  = os.Getenv("KC_JWKS_URL")
+	kcClientID = os.Getenv("KC_CLIENT_ID")
 )
+
+func init() {
+	if kcClientID == "" {
+		kcClientID = "api"
+	}
+}
 
 var jwksCache = struct {
 	sync.RWMutex
@@ -126,10 +133,7 @@ func jwksKey(kid string) (*rsa.PublicKey, error) {
 		return key, nil
 	}
 	if err := fetchJWKS(); err != nil {
-		if ok {
-			log.Printf("auth: no se pudo refrescar JWKS (%v), usando caché", err)
-			return key, nil
-		}
+		log.Printf("auth: no se pudo refrescar JWKS (%v)", err)
 		return nil, err
 	}
 	jwksCache.RLock()
@@ -139,6 +143,43 @@ func jwksKey(kid string) (*rsa.PublicKey, error) {
 		return nil, fmt.Errorf("kid desconocido: %s", kid)
 	}
 	return key, nil
+}
+
+func audContains(claims jwt.MapClaims, expected string) bool {
+	v, ok := claims["aud"]
+	if !ok {
+		return false
+	}
+	switch a := v.(type) {
+	case string:
+		return a == expected
+	case []string:
+		for _, s := range a {
+			if s == expected {
+				return true
+			}
+		}
+	case jwt.ClaimStrings:
+		for _, s := range a {
+			if s == expected {
+				return true
+			}
+		}
+	case []any:
+		for _, x := range a {
+			if s, ok := x.(string); ok && s == expected {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func claimsAuthorizedForClient(claims jwt.MapClaims, expectedClient string) bool {
+	if azp, _ := claims["azp"].(string); azp == expectedClient {
+		return true
+	}
+	return audContains(claims, expectedClient)
 }
 
 func verifyToken(tokenString string) (jwt.MapClaims, error) {
@@ -160,6 +201,9 @@ func verifyToken(tokenString string) (jwt.MapClaims, error) {
 	)
 	if err != nil {
 		return nil, err
+	}
+	if !claimsAuthorizedForClient(claims, kcClientID) {
+		return nil, fmt.Errorf("token no emitido para el cliente de la API")
 	}
 	return claims, nil
 }

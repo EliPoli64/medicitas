@@ -65,7 +65,7 @@ func (k *Keys) Mint(issuer string, exp time.Time, withExp bool, roles []string, 
 
 // MintWithSub emite un token RS256 con un "sub" concreto.
 func (k *Keys) MintWithSub(issuer string, exp time.Time, withExp bool, roles []string, kid, clinicaID, sub string) string {
-	claims := jwt.MapClaims{"iss": issuer, "sub": sub, "preferred_username": "tester"}
+	claims := jwt.MapClaims{"iss": issuer, "sub": sub, "preferred_username": "tester", "azp": "api"}
 	if withExp {
 		claims["exp"] = exp.Unix()
 	}

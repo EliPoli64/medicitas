@@ -75,7 +75,7 @@ func (tk *testKeys) mint(issuer string, exp time.Time, withExp bool, roles []str
 }
 
 func (tk *testKeys) mintWithSub(issuer string, exp time.Time, withExp bool, roles []string, kid, clinicaID, sub string) string {
-	claims := jwt.MapClaims{"iss": issuer, "sub": sub, "preferred_username": "tester"}
+	claims := jwt.MapClaims{"iss": issuer, "sub": sub, "preferred_username": "tester", "azp": "api"}
 	if withExp {
 		claims["exp"] = exp.Unix()
 	}
@@ -89,6 +89,16 @@ func (tk *testKeys) mintWithSub(issuer string, exp time.Time, withExp bool, role
 	if clinicaID != "" {
 		claims["clinica_id"] = clinicaID
 	}
+	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+	tok.Header["kid"] = kid
+	s, err := tok.SignedString(tk.priv)
+	if err != nil {
+		panic(err)
+	}
+	return s
+}
+
+func (tk *testKeys) mintClaims(claims jwt.MapClaims, kid string) string {
 	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 	tok.Header["kid"] = kid
 	s, err := tok.SignedString(tk.priv)
@@ -300,3 +310,61 @@ func TestRequirePermUnauthorized(t *testing.T) {
 	}
 }
 
+func TestAuth_JWT_RechazaOtroClienteAzp(t *testing.T) {
+	tk := newTestKeys(t)
+	srv := tk.jwksServer()
+	defer srv.Close()
+	withTestIssuer(t, srv.URL)
+	tok := tk.mintClaims(jwt.MapClaims{
+		"iss": testIssuer, "sub": "x", "exp": time.Now().Add(time.Hour).Unix(),
+		"azp": "otro-cliente", "realm_access": map[string]any{"roles": []any{testRole}},
+	}, testKid)
+	if got, _ := doGet(t, probeRequireRole(testRole), "/x", tok); got != http.StatusUnauthorized {
+		t.Fatalf("azp ajeno: got %d, want 401", got)
+	}
+}
+
+func TestAuth_JWT_RechazaSinAzpNiAud(t *testing.T) {
+	tk := newTestKeys(t)
+	srv := tk.jwksServer()
+	defer srv.Close()
+	withTestIssuer(t, srv.URL)
+	tok := tk.mintClaims(jwt.MapClaims{
+		"iss": testIssuer, "sub": "x", "exp": time.Now().Add(time.Hour).Unix(),
+		"realm_access": map[string]any{"roles": []any{testRole}},
+	}, testKid)
+	if got, _ := doGet(t, probeRequireRole(testRole), "/x", tok); got != http.StatusUnauthorized {
+		t.Fatalf("sin azp ni aud: got %d, want 401", got)
+	}
+}
+
+func TestAuth_JWT_AceptaAudExplicito(t *testing.T) {
+	tk := newTestKeys(t)
+	srv := tk.jwksServer()
+	defer srv.Close()
+	withTestIssuer(t, srv.URL)
+	tok := tk.mintClaims(jwt.MapClaims{
+		"iss": testIssuer, "sub": "x", "exp": time.Now().Add(time.Hour).Unix(),
+		"aud": []string{"api"}, "realm_access": map[string]any{"roles": []any{testRole}},
+	}, testKid)
+	if got, _ := doGet(t, probeRequireRole(testRole), "/x", tok); got != http.StatusOK {
+		t.Fatalf("aud=api: got %d, want 200", got)
+	}
+}
+
+func TestAuth_JWKS_CacheExpiradaFallaCerradoSiRefreshFalla(t *testing.T) {
+	tk := newTestKeys(t)
+	srv := tk.jwksServer()
+	withTestIssuer(t, srv.URL)
+	tok := tk.mint(testIssuer, time.Now().Add(time.Hour), true, []string{testRole}, testKid, "")
+	if got, _ := doGet(t, probeRequireRole(testRole), "/x", tok); got != http.StatusOK {
+		t.Fatalf("prime cache: got %d, want 200", got)
+	}
+	jwksCache.Lock()
+	jwksCache.lastFetch = time.Now().Add(-jwksRefreshInterval - time.Minute)
+	jwksCache.Unlock()
+	srv.Close()
+	if got, _ := doGet(t, probeRequireRole(testRole), "/x", tok); got != http.StatusUnauthorized {
+		t.Fatalf("caché vencida sin JWKS: got %d, want 401", got)
+	}
+}
