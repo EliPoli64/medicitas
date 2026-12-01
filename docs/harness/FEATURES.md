@@ -24,6 +24,20 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   `platform/audit` y `platform/availabilitycache`; `httpx.BindJSON` compartido;
   `disponibilidad` y `pacientes` particionados; `gofmt` limpio en `api/cmd` y `api/internal`.
 
+## Etapa 2 (OLAP, en curso)
+
+- **Versión por cita** (migración 08): `"Cita"."version"` nace en 1 y sube en cada
+  `UPDATE` dentro de `app."prepararCita"`; la cita hija de una reprogramación empieza en 1.
+  Índice `(actualizadoEn, id)` para el corte. Pruebas `TestE2_1_*`.
+- **Cuenta de extracción** (migración 09): `medicitas_etl` NOLOGIN (la clave la pone el
+  arranque), `SELECT` solo en citas y dimensiones, `BYPASSRLS` justificado; sin acceso a
+  pacientes, notas ni usuarios. Prueba `TestE2_10_RolEtlLeeSoloLoAnalitico`.
+- **Extractor por lotes** (`etapa2/jobs/`): esquema explícito sin PII, candado `SHARE` +
+  `clock_timestamp`, ventana por keyset `(actualizadoEn, id)`, lote con manifiesto atómico,
+  punto de control que solo avanza tras verificar. Pruebas `test_extraccion.py`.
+- Contratos E0 en [`docs/etapa2/contratos.md`](../etapa2/contratos.md); reparto por frentes
+  en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md).
+
 ## Harness y ecosistema de trabajo
 
 - `AGENTS.md`, subagentes `.cursor/agents/`, skills en `skills/` (Windows: `link-skills.ps1`).

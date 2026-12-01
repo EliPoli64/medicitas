@@ -160,11 +160,13 @@ etapa2/
 │   │   ├── esquema.py        # StructType por fuente + columnas prohibidas
 │   │   ├── manifiesto.py     # crear/leer/validar lote
 │   │   ├── volumenes.py      # rutas raw/, warehouse/, _estado/
-│   │   ├── spark.py          # SparkSession con Hive, TZ America/Costa_Rica
+│   │   ├── spark.py          # JDBC al OLTP + SparkSession (UTC)
 │   │   └── salida.py         # línea JSON de contadores + códigos de salida
 │   ├── extraccion/           # EL
 │   │   ├── extraer.py        # main()
-│   │   ├── corte.py          # ventana, cursor (actualizadoEn, id), candado
+│   │   ├── corte.py          # ventana, cursor (actualizadoEn, id)
+│   │   ├── candado.py        # LOCK SHARE sobre "Cita" + corte superior
+│   │   ├── punto.py          # punto_control.json (no retrocede)
 │   │   └── lote.py           # escritura del lote + manifiesto
 │   ├── transformacion/       # CR
 │   │   ├── procesar.py       # orquesta: leer → validar → dedup → dims → hechos

@@ -92,15 +92,15 @@ Para repetirlo: clonar, `cp .env.example .env` (puertos alternos si hay otra pil
 | Reparto del trabajo entre los tres | propuesto en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) |
 | Tag o commit de la Etapa 1 | pendiente (candidato: el último commit de `olap-dev` verde) |
 
-### Decisiones de diseño sin cerrar
+### Decisiones de diseño (cerradas)
 
-Bloquean el código. Las cierra Matías con Elías y Cristian.
+Detalle y ejemplos en [`docs/etapa2/contratos.md`](../etapa2/contratos.md).
 
-| Decisión | Propuesta |
-|----------|-----------|
-| Versión por cita en el OLTP | `version bigint` en `Cita`, +1 en el trigger de `actualizadoEn`, misma transacción |
-| Corte incremental | Candado `SHARE`, cursor `(actualizadoEn, id)`; punto de control de extracción y estado de aplicación separados |
-| Publicación de particiones | Hecho por mes de `inicio`; reescritura en staging y archivo puntero de generación |
+| Decisión | Cerrada como |
+|----------|--------------|
+| Versión por cita en el OLTP | `version bigint` en `"Cita"`, +1 dentro de `app."prepararCita"` en la misma transacción (mig. 08) |
+| Corte incremental | Candado `SHARE` sobre `"Cita"`, `clock_timestamp()` como tope, cursor `(actualizadoEn, id)` por keyset; punto de control aparte del estado de aplicación |
+| Publicación de particiones | Hecho por mes de `inicio`; reescritura en staging y registro de publicación (pendiente de B) |
 
 Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo`.
 
@@ -108,9 +108,9 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 
 | Req. | Qué | Prueba que lo demuestra | Estado |
 |------|-----|-------------------------|--------|
-| E2-1 | Esquema de extracción y versión por cita | `TestE2_1_*` (fuente hecha); versión pendiente | parcial |
-| E2-2 | Incremental con punto de control | Corte con empates y confirmación tardía | pendiente |
-| E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | pendiente |
+| E2-1 | Esquema de extracción y versión por cita | `TestE2_1_*` (fuente y versión hechas) | parcial: versión (mig. 08) y esquema E0-1 listos |
+| E2-2 | Incremental con punto de control | Corte con empates y confirmación tardía | parcial: corte y punto de control probados sin Spark |
+| E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | parcial: manifiesto y lote probados sin Spark |
 | E2-4 | Carga histórica e incremental sin huecos | Fila en ambas cargas = un hecho | pendiente |
 | E2-5 | PySpark, validación, dedup, cuarentena | Contra `etapa2/control/esperado.json` | pendiente |
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | pendiente |

@@ -1,68 +1,111 @@
-"""SparkSession local para pruebas y verificación de indicadores."""
+"""Acceso al OLTP por JDBC y sesión de Spark (E0-5, E2-1, E2-9).
+
+La URL y las credenciales del driver se calculan aquí una sola vez: el
+extractor, el candado de lectura y cualquier lectura compartida usan la misma
+regla. La extracción guarda timestamps en UTC; el «mes de atención programada»
+de los indicadores se calcula en ``America/Costa_Rica``. Las particiones de
+shuffle se limitan porque la pila corre en una máquina, no en un clúster.
+
+El runtime canónico es Docker (Linux). En el host, las pruebas PySpark pueden
+omitirse si no hay Java/PySpark; no se pide winutils.
+"""
+
 from __future__ import annotations
 
 import os
-import platform
-import tempfile
+import shutil
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-from pyspark.sql import SparkSession
-
-_ZONA = "America/Costa_Rica"
-_ETAPA2 = Path(__file__).resolve().parents[2]
-
-
-def _preparar_hadoop_windows() -> bool:
-    """winutils evita fallos de spark.sql en Windows (HADOOP_HOME)."""
-    if platform.system() != "Windows":
-        return True
-    if os.environ.get("HADOOP_HOME"):
-        return True
-    home = _ETAPA2 / "tools" / "hadoop"
-    if (home / "bin" / "winutils.exe").is_file():
-        os.environ["HADOOP_HOME"] = str(home)
-        os.environ["hadoop.home.dir"] = str(home)
-        return True
-    return False
+DRIVER_JDBC = "org.postgresql.Driver"
+_ZONA_NEGOCIO = "America/Costa_Rica"
 
 
-def hadoop_listo() -> bool:
-    """Req: E2-9 — Java + (en Windows) HADOOP_HOME con winutils."""
-    import shutil
+def jdbc_url(dsn: str) -> str:
+    """Traduce ``postgres://u:p@host:5432/db`` a la URL del driver JDBC."""
+    partes = urlsplit(dsn)
+    if partes.scheme not in ("postgres", "postgresql"):
+        raise ValueError(f"DSN no soportado: {partes.scheme!r}")
+    if not partes.hostname:
+        raise ValueError("DSN sin host")
+    puerto = f":{partes.port}" if partes.port else ":5432"
+    base = (partes.path or "/").lstrip("/") or "postgres"
+    return f"jdbc:postgresql://{partes.hostname}{puerto}/{base}"
 
+
+def credenciales(dsn: str) -> tuple[str, str]:
+    partes = urlsplit(dsn)
+    if partes.username is None:
+        raise ValueError("DSN sin usuario")
+    return unquote(partes.username), unquote(partes.password or "")
+
+
+def propiedades(dsn: str) -> dict[str, str]:
+    usuario, clave = credenciales(dsn)
+    return {"user": usuario, "password": clave, "driver": DRIVER_JDBC}
+
+
+def runtime_listo() -> bool:
+    """True si el proceso actual puede crear una SparkSession (p. ej. en Docker)."""
     if not shutil.which("java"):
         return False
-    if platform.system() == "Windows" and not _preparar_hadoop_windows():
+    try:
+        import pyspark  # noqa: F401
+    except ImportError:
         return False
-    _preparar_hadoop_windows()
     return True
 
 
-def sesion_prueba(app: str = "medicitas-indicadores") -> SparkSession:
-    """Req: E2-9 — sesión local con zona horaria de negocio (Costa Rica).
+# Nombre anterior usado por indicadores; alias estable.
+hadoop_listo = runtime_listo
 
-    Las tablas E0-3 de prueba se publican como vistas en `fixture.publicar_control`.
-    """
-    _preparar_hadoop_windows()
+
+def sesion(app: str = "medicitas-etl"):
+    """SparkSession local UTC (extracción). Import perezoso: el gate no exige Spark."""
+    from pyspark.sql import SparkSession  # noqa: PLC0415
+
     return (
-        SparkSession.builder.master("local[1]")
-        .appName(app)
-        .config("spark.sql.session.timeZone", _ZONA)
-        .config("spark.ui.enabled", "false")
-        .config("spark.driver.host", "127.0.0.1")
+        SparkSession.builder.appName(app)
+        .master(os.environ.get("SPARK_MASTER", "local[2]"))
+        .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.sql.shuffle.partitions", os.environ.get("SPARK_SHUFFLE_PARTITIONS", "8"))
+        .config("spark.ui.enabled", os.environ.get("SPARK_UI_ENABLED", "false"))
         .getOrCreate()
     )
 
 
-def sesion_desde_warehouse(warehouse_dir: Path, app: str = "medicitas-indicadores") -> SparkSession:
-    """Req: E2-9 — sesión apuntando al warehouse publicado."""
+def sesion_prueba(app: str = "medicitas-indicadores"):
+    """Req: E2-9 — sesión local con zona de negocio (Costa Rica) para indicadores."""
+    from pyspark.sql import SparkSession  # noqa: PLC0415
+
     return (
-        SparkSession.builder.master("local[1]")
-        .appName(app)
-        .config("spark.sql.session.timeZone", _ZONA)
+        SparkSession.builder.appName(app)
+        .master(os.environ.get("SPARK_MASTER", "local[1]"))
+        .config("spark.sql.session.timeZone", _ZONA_NEGOCIO)
+        .config("spark.ui.enabled", "false")
+        .config("spark.driver.host", os.environ.get("SPARK_DRIVER_HOST", "127.0.0.1"))
+        .getOrCreate()
+    )
+
+
+def sesion_desde_warehouse(warehouse_dir: Path, app: str = "medicitas-indicadores"):
+    """Req: E2-9 — sesión apuntando al warehouse publicado."""
+    from pyspark.sql import SparkSession  # noqa: PLC0415
+
+    return (
+        SparkSession.builder.appName(app)
+        .master(os.environ.get("SPARK_MASTER", "local[1]"))
+        .config("spark.sql.session.timeZone", _ZONA_NEGOCIO)
         .config("spark.ui.enabled", "false")
         .config("spark.sql.warehouse.dir", str(warehouse_dir))
-        .config("spark.driver.host", "127.0.0.1")
+        .config("spark.driver.host", os.environ.get("SPARK_DRIVER_HOST", "127.0.0.1"))
         .enableHiveSupport()
         .getOrCreate()
+    )
+
+
+def leer_jdbc(spark, dsn: str, consulta: str, alias: str):
+    """Lee una consulta del OLTP por JDBC; el esquema lo fija quien la escribe."""
+    return spark.read.jdbc(
+        url=jdbc_url(dsn), table=f"({consulta}) AS {alias}", properties=propiedades(dsn)
     )

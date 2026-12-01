@@ -18,10 +18,11 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
 - **Integración** (`//go:build integration`): contra Postgres, Redis y Keycloak reales. Datos con
   `testsupport/fixtures`; cada prueba crea su propia clínica.
 - **Fuente de la extracción** (`platform/postgres/origen_etl_integration_test.go`): garantías del
-  OLTP que el pipeline necesita (marca de tiempo, reprogramación, empates, sin borrado). Cuando
-  se agregue `version` a `Cita`, se prueba aquí primero.
+  OLTP que el pipeline necesita (marca de tiempo, reprogramación, empates, sin borrado) y la
+  versión por cita de la migración 08 (`TestE2_1_*`) y el rol de extracción (`TestE2_10_*`).
 - **Control de Etapa 2** (`etapa2/tests/`, `unittest` de la biblioteca estándar): datos fijos,
-  esperados hechos a mano y un oráculo en Python puro. Sin dependencias.
+  esperados hechos a mano y un oráculo en Python puro. Sin dependencias. `test_extraccion.py`
+  cubre corte, manifiesto y punto de control sin Spark.
 - **Pipeline PySpark** (cuando exista): lógica en funciones puras sobre DataFrames; Spark local y
   Parquet en una carpeta temporal. Casos de bajo costo y alto riesgo: ventana y empates del corte,
   orden por versión, deduplicación entre corridas, reescritura de una partición, las cuatro

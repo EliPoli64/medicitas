@@ -59,6 +59,97 @@ func TestE2_1_ActualizadoEnAvanzaConCadaCambio(t *testing.T) {
 	}
 }
 
+func versionDe(t *testing.T, db *sql.DB, citaID string) int64 {
+	t.Helper()
+	var v int64
+	if err := db.QueryRow(`SELECT "version" FROM "Cita" WHERE "id" = $1::uuid`, citaID).Scan(&v); err != nil {
+		t.Fatalf("leer versión de %s: %v", citaID, err)
+	}
+	return v
+}
+
+// E2-1: la versión la mantiene el motor en la misma transacción. Nace en 1,
+// sube en cada cambio del estado y la cita hija de una reprogramación empieza
+// su propio ciclo en 1: la versión es de la cita, no de la familia.
+func TestE2_1_VersionAvanzaConCadaCambio(t *testing.T) {
+	db := env.OpenPostgres(t)
+	ctx := context.Background()
+	citaID, clinicaID, usuarioID, citaBase := citaNueva(t, db)
+
+	if v := versionDe(t, db, citaID); v != 1 {
+		t.Fatalf("versión inicial = %d, want 1", v)
+	}
+
+	var nuevaID string
+	if err := db.QueryRow(`SELECT app."reprogramarCita"($1::uuid, $2::uuid, $3::timestamptz)::text`,
+		citaID, clinicaID, citaBase.Add(60*time.Minute).UTC()).Scan(&nuevaID); err != nil {
+		t.Fatalf("reprogramar: %v", err)
+	}
+	if v := versionDe(t, db, citaID); v != 2 {
+		t.Fatalf("versión de la original tras reprogramar = %d, want 2", v)
+	}
+	if v := versionDe(t, db, nuevaID); v != 1 {
+		t.Fatalf("versión de la cita hija = %d, want 1", v)
+	}
+
+	fixtures.MustExec(ctx, t, db, cancelarSQL, nuevaID, usuarioID)
+	if v := versionDe(t, db, nuevaID); v != 2 {
+		t.Fatalf("versión de la cita hija tras cancelar = %d, want 2", v)
+	}
+}
+
+// E2-1: la columna no acepta valores arbitrarios; el motor la fija.
+func TestE2_1_VersionNoSeInventaAlInsertar(t *testing.T) {
+	db := env.OpenPostgres(t)
+	ctx := context.Background()
+	clinicaID, profesionalID, servicioID, _ := fixtures.AgendaVersion(t, db)
+	citaBase, pacienteID := fixtures.HorarioYPaciente(t, db, clinicaID, profesionalID)
+	citaID := fixtures.NewUUID()
+
+	fixtures.MustExec(ctx, t, db,
+		`INSERT INTO "Cita" ("id", "clinicaId", "pacienteId", "profesionalId", "servicioId",
+		                     "inicio", "duracionMinutos", "fin", "estado", "version")
+		 VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid,
+		         $6::timestamptz, 30, $6::timestamptz + interval '30 minutes', 'reservada', 99)`,
+		citaID, clinicaID, pacienteID, profesionalID, servicioID, citaBase.UTC())
+	if v := versionDe(t, db, citaID); v != 1 {
+		t.Fatalf("versión insertada = %d, want 1 (la fija el trigger)", v)
+	}
+}
+
+// E2-1 / E2-10: la cuenta de extracción lee solo lo analítico. Ni pacientes,
+// ni contactos, ni notas, ni usuarios; y no es superusuario.
+func TestE2_10_RolEtlLeeSoloLoAnalitico(t *testing.T) {
+	db := env.OpenPostgres(t)
+	var super, crearRol bool
+	if err := db.QueryRow(`SELECT rolsuper, rolcreaterole FROM pg_roles WHERE rolname = 'medicitas_etl'`).
+		Scan(&super, &crearRol); err != nil {
+		t.Fatalf("rol medicitas_etl: %v", err)
+	}
+	if super || crearRol {
+		t.Fatalf("medicitas_etl es superusuario=%v o createrole=%v", super, crearRol)
+	}
+
+	permite := func(tabla string) bool {
+		t.Helper()
+		var puede bool
+		if err := db.QueryRow(`SELECT has_table_privilege('medicitas_etl', $1, 'SELECT')`, tabla).Scan(&puede); err != nil {
+			t.Fatalf("%s: %v", tabla, err)
+		}
+		return puede
+	}
+	for _, t2 := range []string{`"Cita"`, `"Clinica"`, `"Profesional"`, `"Servicio"`, `"Especialidad"`} {
+		if !permite(t2) {
+			t.Errorf("medicitas_etl no puede leer %s", t2)
+		}
+	}
+	for _, t2 := range []string{`"Paciente"`, `"ContactoPaciente"`, `"NotaClinica"`, `"Usuario"`, `"Auditoria"`} {
+		if permite(t2) {
+			t.Errorf("medicitas_etl puede leer %s", t2)
+		}
+	}
+}
+
 // E2-1 / E2-8: reprogramar deja la original en 'reprogramada' y crea otra cita
 // enlazada, con su propio creadoEn, todo en la misma transacción. Ambas filas
 // comparten marca de tiempo: por eso el corte necesita desempatar por id.

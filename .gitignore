@@ -33,6 +33,8 @@ Thumbs.db
 
 # PDF del curso (no versionar)
 docs/PY-Etapa2-OLAP.pdf
+
+# Artefactos de Python / Spark local
 __pycache__/
 *.pyc
 derby.log

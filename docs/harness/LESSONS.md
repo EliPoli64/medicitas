@@ -18,6 +18,12 @@ Causa: `DB_PORT` por defecto es 5432; si `POSTGRES_PORT` en `.env` difiere y no 
 Arreglo: `DB_PORT` debe igualar `POSTGRES_PORT`; `scripts/gate.sh` y `scripts/e2e-smoke.sh` lo leen de `.env`. SETUP.md §7 y TESTING.md lo documentan.
 Guard: `./scripts/gate.sh`; a mano, exporta `DB_PORT` alineado con `.env`.
 
+## 2026-12-01 — Integración en contenedor sin el repo montado
+Síntoma: `TestMigraciones_05a07SeReaplicanSinError` fallaba con `no such file or directory: ../../../../db/migrations/05_...` aunque la migración existía.
+Causa: al no haber Go en el host se corre `golang:1.25-alpine` montando solo `api/`; la prueba lee `db/migrations` por ruta relativa al repositorio.
+Arreglo: montar la raíz del repo en `/src` y trabajar en `/src/api` (`-v "$PWD:/src:z" -w /src/api`).
+Guard: si el gate se corre con la imagen de Go, montar el repositorio completo; `TestIntegrationRLS` además necesita la API arriba (se omite con `--sin-integracion`).
+
 ## 2026-11-28 — El smoke e2e falla solo en Windows (UTF-8)
 Síntoma: `e2e-smoke.sh` en Git Bash (Windows): 124 de 125; falla RF15 (nota con `ó`).
 Causa: `curl.exe`/`jq.exe` transcodifican UTF-8 al pasar JSON por `-d "$body"` o al tubear la respuesta a `jq -r` vía consola Win32.

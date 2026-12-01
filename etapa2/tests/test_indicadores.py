@@ -24,20 +24,25 @@ try:
 except ImportError:
     pass
 
+import platform
+
 _JAVA = shutil.which("java")
 _SPARK_RUNTIME = False
 if _PYSPARK and _JAVA:
-    from jobs.comun.spark import hadoop_listo
+    from jobs.comun.spark import runtime_listo
 
-    _SPARK_RUNTIME = hadoop_listo()
+    # En Windows el host no es el runtime: Spark va en Docker (MA-1).
+    _SPARK_RUNTIME = runtime_listo() and platform.system() != "Windows"
 
 _MOTIVO_SKIP = []
-if _PYSPARK is None:
+if platform.system() == "Windows":
+    _MOTIVO_SKIP.append("Spark de Etapa 2 corre en Docker, no en el host Windows")
+elif _PYSPARK is None:
     _MOTIVO_SKIP.append("pyspark no instalado")
 elif not _JAVA:
     _MOTIVO_SKIP.append("Java no disponible")
 elif not _SPARK_RUNTIME:
-    _MOTIVO_SKIP.append("HADOOP_HOME/winutils no configurado (ver etapa2/tools/hadoop/README.md)")
+    _MOTIVO_SKIP.append("runtime Spark no listo (usar scripts/etapa2-test.sh)")
 
 ESPERADO = o.esperado()
 
