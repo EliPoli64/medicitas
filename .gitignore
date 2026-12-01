@@ -35,3 +35,6 @@ Thumbs.db
 docs/PY-Etapa2-OLAP.pdf
 __pycache__/
 *.pyc
+derby.log
+metastore_db/
+spark-warehouse/
