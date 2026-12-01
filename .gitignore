@@ -33,3 +33,7 @@ Thumbs.db
 
 # PDF del curso (no versionar)
 docs/PY-Etapa2-OLAP.pdf
+
+# Artefactos de Python (las .pyc viejas de control quedaron versionadas por error)
+__pycache__/
+*.pyc
