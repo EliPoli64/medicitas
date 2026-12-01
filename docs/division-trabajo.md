@@ -1,6 +1,8 @@
 # División del trabajo — grupo de 3
 
-Reparto acordado en la práctica (Keycloak / Redis / semilla).
+Reparto acordado en la práctica (Keycloak / Redis / semilla). Para la Etapa 2
+(OLAP) el reparto por frentes paralelos está en
+[`etapa2/plan-trabajo.md`](etapa2/plan-trabajo.md).
 
 | Quién | Encargo |
 |-------|---------|

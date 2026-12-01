@@ -89,7 +89,7 @@ Para repetirlo: clonar, `cp .env.example .env` (puertos alternos si hay otra pil
 |-------|--------|
 | Compose base del docente (Spark, Metastore, Thrift, Superset): pedirlo en Discord | pendiente |
 | Fechas de entrega y defensa (Discord) | pendiente |
-| Reparto del trabajo entre los tres | lo propone Matías |
+| Reparto del trabajo entre los tres | propuesto en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) |
 | Tag o commit de la Etapa 1 | pendiente (candidato: el último commit de `olap-dev` verde) |
 
 ### Decisiones de diseño sin cerrar
