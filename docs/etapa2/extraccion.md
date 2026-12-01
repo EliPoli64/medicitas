@@ -1,0 +1,97 @@
+# Extracción del OLTP (E2-1, E2-2, E2-3)
+
+Dueño: Elías. Contrato del lote: [`contratos.md`](contratos.md) (E0-1, E0-2).
+Código: `etapa2/jobs/{comun,extraccion}/`. Pruebas: `etapa2/tests/test_extraccion.py`
+y `api/internal/platform/postgres/origen_etl_integration_test.go`.
+
+## 1. Qué garantiza
+
+| Req | Garantía | Prueba |
+|-----|----------|--------|
+| E2-1 | Cada cambio de negocio sube `"Cita"."version"` en la misma transacción; ninguna columna clínica sale del OLTP | `TestE2_1_VersionAvanzaConCadaCambio`, `TestE2_1_VersionNoSeInventaAlInsertar`, `test_E2_10_ninguna_columna_es_de_paciente_ni_de_nota` |
+| E2-2 | La ventana se pide por `(actualizadoEn, id)` con el corte tomado bajo candado; no pierde cambios ni repite filas | `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo`, `test_E2_2_empate_de_marca_no_pierde_la_segunda_fila` |
+| E2-3 | Un lote a medias no se lee; el punto de control avanza solo tras verificar el lote | `test_E2_3_*` |
+
+## 2. Por qué este corte
+
+Avanzar al máximo `actualizadoEn` pierde datos: la marca es la del **inicio** de
+la transacción, así que una transacción lenta confirma después de otra más nueva
+y queda por debajo del máximo (`TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo`).
+La extracción pausa brevemente las escrituras y toma el corte dentro de la pausa:
+
+```
+BEGIN (autocommit=false)
+LOCK TABLE "Cita" IN SHARE MODE      -- bloquea INSERT/UPDATE/DELETE; deja leer
+SELECT clock_timestamp()             -- corte superior ya definitivo
+...lecturas de Spark (otras conexiones, sin bloqueo)...
+ROLLBACK                             -- suelta el candado
+```
+
+- Es una pausa corta y explícita, permitida por la spec; el OLTP sigue leyendo.
+- `clock_timestamp()` (no `now()`) porque `now()` es la hora de inicio de la
+  transacción, anterior a la concesión del candado.
+- El extremo superior es el uuid de tope `ffffffff-…`: equivale a «todo lo que
+  haya hasta esta marca» sin leer el id de la última fila.
+- La ventana es `> desde AND <= hasta`, ordenada por `(actualizadoEn, id)`.
+  Reprogramar deja original e hija con la misma marca; sin el desempate por id
+  una de las dos se perdería.
+- Si el proceso muere, la conexión muere y el candado se libera con ella.
+
+## 3. Punto de control
+
+`$ETL_ESTADO_DIR/punto_control.json` (por defecto `<warehouse>/_estado/`):
+
+```json
+{"cursor": {"actualizadoEn": "2026-11-30T10:00:03.123456+00:00", "citaId": "…"},
+ "loteId": "20261130T100003123456Z", "actualizadoEn": "2026-11-30T10:00:04+00:00"}
+```
+
+- Avanza **solo** después de `manifiesto.verificar`, con el máximo real leído.
+- Nunca retrocede (`punto.avanzar` devuelve `False` y no escribe).
+- Es independiente del estado de aplicación del warehouse (lo lleva B): aquí se
+  registra qué se extrajo, no qué se aplicó.
+
+## 4. Recuperación
+
+| Falla | Estado en disco | Siguiente ejecución |
+|-------|-----------------|---------------------|
+| Mientras escribe Parquet | directorio sin manifiesto (o parcial) | reescribe el lote; el incompleto queda para auditoría |
+| Antes del manifiesto | archivos sin `_MANIFEST.json` | ídem; nadie leyó el lote |
+| Después del manifiesto, antes del checkpoint | lote completo, checkpoint viejo | relee la misma ventana; B deduplica por versión |
+| Después del checkpoint | nada pendiente | avanza con la ventana siguiente |
+| Proceso muerto con el candado tomado | candado liberado por la conexión | reintento limpio |
+
+Releer es seguro: no hay pérdida silenciosa y el duplicado lo absorbe la carga
+idempotente (E2-8). Lo que nunca ocurre es avanzar el cursor sobre un lote que no
+está completo en disco.
+
+## 5. Permisos y datos
+
+El extractor conecta como `medicitas_etl` (migración 09): solo `SELECT` sobre
+citas y dimensiones, `BYPASSRLS` justificado porque el warehouse agrega todas las
+clínicas. El aislamiento por clínica se impone en Superset (E2-10). `Paciente`,
+`ContactoPaciente`, `NotaClinica`, `Usuario` y `Auditoria` no son legibles por esa
+cuenta (`TestE2_10_RolEtlLeeSoloLoAnalitico`).
+
+## 6. Cómo se corre
+
+```bash
+# desde etapa2/ (o PYTHONPATH=etapa2)
+ETL_DB_DSN=postgres://medicitas_etl:<clave>@localhost:5432/medicitas \
+ETL_RAW_DIR=/tmp/raw ETL_WAREHOUSE_DIR=/tmp/wh \
+python -m jobs.extraccion.extraer
+
+# reprocesar una ventana concreta
+python -m jobs.extraccion.extraer --desde 2026-11-01T00:00:00Z
+```
+
+## 7. Límites y lo no verificado
+
+- **No verificado sin la pila de Etapa 2 (E0-5):** escribir los Parquet con
+  Spark, el candado JDBC real y la lectura con el driver. La lógica que decide
+  qué leer, qué escribir y cuándo avanzar está probada sin Spark (32 pruebas).
+- La pausa de escritura dura lo que tarde la lectura de las cuatro fuentes; con
+  volúmenes grandes conviene acotar la ventana (`--desde`) o extraer por tramos.
+- No hay CDC en caliente ni outbox: es extracción por lotes, como pide la spec.
+- La carga histórica usa el mismo camino con `corteDesde = null`; el corte
+  inicial/incremental lo documenta B en `warehouse.md` (E2-4).
