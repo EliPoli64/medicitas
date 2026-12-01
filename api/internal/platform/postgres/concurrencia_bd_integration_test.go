@@ -161,6 +161,24 @@ func TestMigraciones_05a07SeReaplicanSinError(t *testing.T) {
 	}
 }
 
+// Etapa 2: las migraciones 08 (versión por cita) y 09 (rol de extracción) son
+// idempotentes como 05-07, porque el seed las reaplica sobre una base viva.
+func TestMigraciones_08a09SeReaplicanSinError(t *testing.T) {
+	db := env.OpenPostgres(t)
+	for _, f := range []string{
+		"08_version_cita.sql",
+		"09_rol_etl.sql",
+	} {
+		sqlTxt, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", f))
+		if err != nil {
+			t.Fatalf("leer %s: %v", f, err)
+		}
+		if _, err := db.Exec(string(sqlTxt)); err != nil {
+			t.Fatalf("reaplicar %s: %v", f, err)
+		}
+	}
+}
+
 func TestPermisosApp_MenorPrivilegioFunciones(t *testing.T) {
 	db := env.OpenPostgres(t)
 	assertExec(t, db, "medicitas_app", `app."incrementarAgendaVersion"(uuid,uuid)`, false)
