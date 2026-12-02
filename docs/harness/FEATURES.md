@@ -72,15 +72,20 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
   `test_indicadores.py`. Verificación Spark: `./scripts/etapa2-test.sh` (en el host
   Windows los tests siguen en skip a propósito).
-- CR-1/CR-2: validación E0-1, referencias y cuarentena; dedup exacto y por
-  `(clinica_id, cita_id)`, última versión del lote y descarte de versiones `<=`
-  las publicadas. E2-5/CA3/CA5 parciales hasta orquestar y publicar.
+- CR-1/CR-2: validación E0-1 de nombres y tipos, referencias y cuarentena;
+  motivos `cita_invalida`/`version_invalida`; dedup exacto y por
+  `(clinica_id, cita_id)`, última versión y descarte idempotente de las ya
+  publicadas. Contenidos contradictorios para una misma versión lanzan
+  `ConflictoVersion`. E2-5/CA3/CA5 parciales hasta orquestar y publicar.
 - CR-3: claves tenant estables, clínica/servicio desde snapshots y calendario
   2024–2027 en `dimensiones.py`.
 - CR-4: historia SCD2 de especialidad, SK por versión, vigencias sin solape y
-  asociación de citas por `creado_en` en `scd2.py`. `test_transformacion.py`
-  (9 tests en Docker); E2-7/R7 parciales hasta Parquet/Metastore/DDL e
-  integración con hechos. No hay persistencia dimensional ni pipeline completo.
+  asociación de citas por `creado_en` en `scd2.py`; snapshots nulos o
+  contradictorios se rechazan. E2-7/R7 parciales hasta publicación y catálogo.
+- CR-5: `particiones.py` integra el hecho E0-3 con clínica, servicio y profesional
+  SCD2, fechas/anticipación en America/Costa_Rica y particiones origen+destino;
+  `test_transformacion.py` (13 tests en Docker). E2-7/E2-8 parciales hasta
+  publicación y catálogo. No hay estrella publicada ni pipeline completo.
 
 ## Bitácora
 
@@ -117,3 +122,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-02 | CR-2: dedup y versiones entre ejecuciones | E2-3, E2-5, CA3, CA5 | suite Spark 68 OK (contenedor, 0 skips) | (este commit) |
 | 2026-12-02 | CR-3: dimensiones conformadas y calendario | E2-7 (parcial) | suite Spark 69 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
 | 2026-12-02 | CR-4: profesional SCD2 y asociación histórica | E2-7, R7 (parciales) | suite Spark 73 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
+| 2026-12-02 | CR-5: hecho integrado y guardas de calidad | E2-7, E2-8 (parciales) | suite Spark 77 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |

@@ -1,4 +1,4 @@
-"""E2-5/E2-3/E2-7: validación, deduplicación, dimensiones y SCD2 (CR-1 a CR-4)."""
+"""E2-5/E2-3/E2-7/E2-8: validación, dedup, dimensiones, SCD2 y hechos."""
 from __future__ import annotations
 
 import hashlib
@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 TESTS = Path(__file__).resolve().parent
 ETAPA2 = TESTS.parent
@@ -107,6 +108,72 @@ def _micros(texto: str) -> int:
     return int(datetime.fromisoformat(texto).timestamp() * 1_000_000)
 
 
+def _sk_esperada(clinica_id: str, entidad_id: str) -> str:
+    return hashlib.sha256(f"{clinica_id}|{entidad_id}".encode()).hexdigest()[:16]
+
+
+def _clinicas_control() -> list[dict]:
+    return [
+        {
+            "clinica_id": clinica_id,
+            "identificador": identificador,
+            "nombre": nombre,
+            "zona_horaria": "America/Costa_Rica",
+        }
+        for clinica_id, identificador, nombre in (
+            ("clinica-norte", "CN", "Clínica Norte"),
+            ("clinica-sur", "CS", "Clínica Sur"),
+            ("clinica-este", "CE", "Clínica Este"),
+        )
+    ]
+
+
+def _servicios_control() -> list[dict]:
+    return [
+        {
+            "servicio_id": servicio_id,
+            "clinica_id": clinica_id,
+            "nombre": f"Servicio {servicio_id}",
+            "duracion_minutos": duracion,
+            "especialidad": "medicina-general",
+        }
+        for clinica_id, servicio_id, duracion in (
+            ("clinica-norte", "s1", 30),
+            ("clinica-norte", "s2", 45),
+            ("clinica-sur", "s1", 30),
+            ("clinica-sur", "s3", 20),
+            ("clinica-este", "s1", 30),
+        )
+    ]
+
+
+def _dimensiones_control(spark):
+    from jobs.transformacion import dimensiones, scd2
+
+    clinicas = dimensiones.dim_clinica(
+        _dataFrame(spark, "clinicas", _clinicas_control())
+    )
+    servicios = dimensiones.dim_servicio(
+        _dataFrame(spark, "servicios", _servicios_control())
+    )
+    profesionales = scd2.construir_versiones(
+        _dataFrame(spark, "profesionales", _profesionales_snapshots())
+    )
+    return clinicas, servicios, profesionales
+
+
+def _hechos_control(spark):
+    from jobs.transformacion import particiones, validacion
+
+    citas = _dataFrame(spark, "citas", _citas_control())
+    profesionales = _dataFrame(spark, "profesionales", _profesionales_snapshots())
+    servicios = _dataFrame(spark, "servicios", _servicios_control())
+    validas, _ = validacion.validar_citas(citas, profesionales, servicios)
+    clinicas, dim_servicios, versiones = _dimensiones_control(spark)
+    hechos = particiones.construir_hechos(validas, clinicas, dim_servicios, versiones)
+    return hechos, clinicas, dim_servicios, versiones
+
+
 @unittest.skipUnless(not _MOTIVO_SKIP, f"omitido: {', '.join(_MOTIVO_SKIP)}")
 class ValidacionSpark(unittest.TestCase):
     """Req: E2-5 — esquema E0-1, precedencia y rechazo sin pérdida."""
@@ -184,6 +251,90 @@ class ValidacionSpark(unittest.TestCase):
                 "sint_servicio": "servicio_inexistente",
             },
         )
+
+    def test_E2_5_esquema_identidad_version_y_conflictos(self):
+        from pyspark.sql import functions as F
+
+        from jobs.transformacion import dedup, validacion
+
+        base = _citas_lote("citas_lote1.csv")[0]
+        profesionales = _dataFrame(
+            self.spark, "profesionales", _profesionales_control()
+        )
+        with self.subTest("motivos y precedencia"):
+            filas = [
+                dict(base, cita_id=None),
+                dict(base, cita_id="   ", version=0),
+                dict(base, cita_id="version_cero", version=0),
+                dict(base, cita_id="version_nula", version=None),
+                dict(base, cita_id="clinica_blanca", clinica_id="   "),
+                dict(base, cita_id="sint_valida"),
+            ]
+            validas, rechazadas = validacion.validar_citas(
+                _dataFrame(self.spark, "citas", filas), profesionales
+            )
+            self.assertEqual([f.cita_id for f in validas.collect()], ["sint_valida"])
+            self.assertEqual(
+                {f.cita_id: f.motivo for f in rechazadas.collect()},
+                {
+                    None: "cita_invalida",
+                    "   ": "cita_invalida",
+                    "version_cero": "version_invalida",
+                    "version_nula": "version_invalida",
+                    "clinica_blanca": "clinica_vacia",
+                },
+            )
+
+        with self.subTest("tipo incorrecto en citas"):
+            incorrectas = _dataFrame(self.spark, "citas", [base]).withColumn(
+                "version", F.col("version").cast("string")
+            )
+            with self.assertRaises(esquema.EsquemaInvalido):
+                validacion.validar_citas(incorrectas, profesionales)
+
+        with self.subTest("tipo incorrecto en snapshot"):
+            incorrectos = profesionales.withColumn(
+                "activo", F.col("activo").cast("string")
+            )
+            with self.assertRaises(esquema.EsquemaInvalido):
+                validacion.validar_citas(
+                    _dataFrame(self.spark, "citas", [base]), incorrectos
+                )
+
+        with self.subTest("misma version con contenido distinto en el lote"):
+            conflicto = _dataFrame(
+                self.spark,
+                "citas",
+                [base, dict(base, estado="atendida")],
+            )
+            with self.assertRaises(ValueError):
+                dedup.deduplicar(conflicto)
+
+        entrante = _dataFrame(self.spark, "citas", [base])
+        publicado = entrante.select(
+            "clinica_id",
+            "cita_id",
+            F.col("version").alias("version_aplicada"),
+            "estado",
+            "cita_origen_id",
+            "creado_en",
+            "inicio",
+            "fin",
+            "profesional_id",
+            "servicio_id",
+            "actualizado_en",
+        )
+        with self.subTest("misma version y contenido publicado es idempotente"):
+            repetido = dedup.deduplicar(entrante, publicado)
+            self.assertEqual(repetido.vigentes.count(), 0)
+            self.assertEqual(repetido.obsoletas.count(), 1)
+
+        with self.subTest("misma version publicada con contenido distinto"):
+            contradictorio = publicado.withColumn(
+                "cita_origen_id", F.lit("cita-anterior")
+            )
+            with self.assertRaises(ValueError):
+                dedup.deduplicar(entrante, contradictorio)
 
     def test_E2_5_version_atrasada_no_revierte_el_estado(self):
         from jobs.transformacion import dedup
@@ -404,6 +555,233 @@ class ValidacionSpark(unittest.TestCase):
 
 
 @unittest.skipUnless(not _MOTIVO_SKIP, f"omitido: {', '.join(_MOTIVO_SKIP)}")
+class HechosSpark(unittest.TestCase):
+    """Req: E2-8 — hecho final por cita y particiones de reproceso (CR-5)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from jobs.comun.spark import sesion_prueba
+
+        cls.spark = sesion_prueba("medicitas-hechos")
+        cls.hechos, cls.clinicas, cls.servicios, cls.versiones = _hechos_control(
+            cls.spark
+        )
+        for datos in (cls.hechos, cls.clinicas, cls.servicios, cls.versiones):
+            datos.cache()
+        cls.hechos.count()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.spark.stop()
+
+    def test_E2_8_un_hecho_por_cita_con_su_ultimo_estado(self):
+        from pyspark.sql.types import DoubleType, IntegerType, LongType
+
+        from jobs.transformacion import particiones
+
+        esperado = o.esperado()["hechos"]
+        self.assertEqual(
+            self.spark.conf.get("spark.sql.session.timeZone"),
+            "America/Costa_Rica",
+        )
+        self.assertEqual(
+            self.hechos.columns,
+            [
+                "cita_sk",
+                "cita_id",
+                "clinica_id",
+                "clinica_sk",
+                "profesional_sk",
+                "servicio_sk",
+                "fecha_creacion_sk",
+                "fecha_atencion_sk",
+                "cita_origen_id",
+                "estado",
+                "version_aplicada",
+                "creado_en",
+                "inicio",
+                "fin",
+                "duracion_minutos",
+                "horas_anticipacion",
+                "anio",
+                "mes",
+            ],
+        )
+        self.assertEqual(self.hechos.schema["version_aplicada"].dataType, LongType())
+        self.assertEqual(self.hechos.schema["horas_anticipacion"].dataType, DoubleType())
+        self.assertEqual(self.hechos.schema["anio"].dataType, IntegerType())
+        self.assertEqual(self.hechos.schema["mes"].dataType, IntegerType())
+
+        filas = {f.cita_id: f for f in self.hechos.collect()}
+        self.assertEqual(set(filas), set(esperado))
+        self.assertEqual(len({(f.clinica_id, f.cita_id) for f in filas.values()}), 13)
+        self.assertEqual(len({f.cita_sk for f in filas.values()}), 13)
+        self.assertEqual(
+            {
+                cita_id: {
+                    "clinica": f.clinica_id,
+                    "mes": f"{f.anio:04d}-{f.mes:02d}",
+                    "estado": f.estado,
+                    "version": f.version_aplicada,
+                }
+                for cita_id, f in filas.items()
+            },
+            {
+                cita_id: {
+                    "clinica": h["clinica"],
+                    "mes": h["mes"],
+                    "estado": h["estado"],
+                    "version": h["version"],
+                }
+                for cita_id, h in esperado.items()
+            },
+        )
+
+        crudas = {
+            f["cita_id"]: f
+            for f in _citas_control()
+            if f["cita_id"] in esperado
+            and int(f["version"]) == esperado[f["cita_id"]]["version"]
+        }
+        duraciones = {
+            (f["clinica_id"], f["servicio_id"]): f["duracion_minutos"]
+            for f in _servicios_control()
+        }
+        zona = ZoneInfo("America/Costa_Rica")
+        for cita_id, hecho in filas.items():
+            cruda = crudas[cita_id]
+            self.assertEqual(
+                hecho.cita_sk, _sk_esperada(hecho.clinica_id, cita_id)
+            )
+            self.assertEqual(
+                hecho.clinica_sk,
+                _sk_esperada(hecho.clinica_id, hecho.clinica_id),
+            )
+            self.assertEqual(
+                hecho.servicio_sk,
+                _sk_esperada(hecho.clinica_id, cruda["servicio_id"]),
+            )
+            self.assertEqual(
+                hecho.duracion_minutos,
+                duraciones[(hecho.clinica_id, cruda["servicio_id"])],
+            )
+            self.assertEqual(
+                hecho.fecha_creacion_sk,
+                int(
+                    datetime.fromisoformat(cruda["creado_en"])
+                    .astimezone(zona)
+                    .strftime("%Y%m%d")
+                ),
+            )
+            self.assertEqual(
+                hecho.fecha_atencion_sk,
+                int(
+                    datetime.fromisoformat(cruda["inicio"])
+                    .astimezone(zona)
+                    .strftime("%Y%m%d")
+                ),
+            )
+        self.assertEqual(filas["c01"].horas_anticipacion, 96.0)
+        self.assertEqual(filas["c05"].horas_anticipacion, 336.0)
+
+        base = _citas_lote("citas_lote1.csv")[0]
+        borde_utc = dict(
+            base,
+            cita_id="borde_utc",
+            creado_en="2026-10-30T08:00:00-06:00",
+            inicio="2026-11-01T05:30:00+00:00",
+            actualizado_en="2026-11-01T05:30:00+00:00",
+            version=1,
+        )
+        borde = particiones.construir_hechos(
+            _dataFrame(self.spark, "citas", [borde_utc]),
+            self.clinicas,
+            self.servicios,
+            self.versiones,
+        ).first()
+        self.assertEqual(
+            (
+                borde.fecha_creacion_sk,
+                borde.fecha_atencion_sk,
+                borde.anio,
+                borde.mes,
+                borde.horas_anticipacion,
+            ),
+            (20261030, 20261031, 2026, 10, 39.5),
+        )
+
+    def test_E2_8_reprogramar_conserva_la_original(self):
+        from pyspark.sql import functions as F
+
+        from jobs.transformacion import particiones
+
+        filas = {
+            f.cita_id: f
+            for f in self.hechos.filter(
+                self.hechos.cita_id.isin("c04", "c05", "c12", "c13")
+            ).collect()
+        }
+        for original, hija in (("c04", "c05"), ("c12", "c13")):
+            self.assertEqual(filas[original].estado, "reprogramada")
+            self.assertEqual(filas[original].version_aplicada, 2)
+            self.assertIsNone(filas[original].cita_origen_id)
+            self.assertEqual(filas[hija].cita_origen_id, original)
+            self.assertEqual(filas[hija].estado, "reservada")
+            self.assertEqual(filas[hija].version_aplicada, 1)
+
+        creados = {
+            f.cita_id: f.creado
+            for f in self.hechos.select(
+                "cita_id", F.unix_micros("creado_en").alias("creado")
+            ).collect()
+        }
+        for cita_id, instante in (
+            ("c04", "2026-10-04T08:00:00-06:00"),
+            ("c05", "2026-10-06T08:00:00-06:00"),
+            ("c12", "2026-10-10T08:00:00-06:00"),
+            ("c13", "2026-10-12T08:00:00-06:00"),
+        ):
+            self.assertEqual(creados[cita_id], _micros(instante))
+        self.assertNotEqual(creados["c04"], creados["c05"])
+        self.assertNotEqual(creados["c12"], creados["c13"])
+
+        p2 = (
+            self.versiones.filter(self.versiones.profesional_id == "p2")
+            .orderBy("vigente_desde")
+            .collect()
+        )
+        detalle = {
+            f.cita_id: f
+            for f in self.hechos.filter(self.hechos.cita_id.isin("c04", "c05"))
+            .join(
+                self.versiones.select("profesional_sk", "especialidad"),
+                "profesional_sk",
+            )
+            .collect()
+        }
+        self.assertEqual(detalle["c04"].profesional_sk, p2[0].profesional_sk)
+        self.assertEqual(detalle["c04"].especialidad, "medicina-general")
+        self.assertEqual(detalle["c05"].profesional_sk, p2[1].profesional_sk)
+        self.assertEqual(detalle["c05"].especialidad, "cardiologia")
+
+        publicados = self.hechos.filter(self.hechos.cita_id == "c01")
+        nuevos = publicados.withColumn("mes", F.lit(11))
+        afectadas = particiones.particiones_afectadas(nuevos, publicados)
+        self.assertEqual(afectadas.columns, ["anio", "mes"])
+        self.assertEqual(
+            [tuple(f) for f in afectadas.orderBy("anio", "mes").collect()],
+            [(2026, 10), (2026, 11)],
+        )
+        sin_publicados = particiones.particiones_afectadas(
+            nuevos, publicados.limit(0)
+        )
+        self.assertEqual(sin_publicados.columns, ["anio", "mes"])
+        self.assertEqual(
+            [tuple(f) for f in sin_publicados.collect()], [(2026, 11)]
+        )
+
+
+@unittest.skipUnless(not _MOTIVO_SKIP, f"omitido: {', '.join(_MOTIVO_SKIP)}")
 class Scd2Spark(unittest.TestCase):
     """Req: SCD2 — historia de especialidad y asociación por creación de cita."""
 
@@ -555,6 +933,69 @@ class Scd2Spark(unittest.TestCase):
         )
         self.assertEqual(filas["c03"].profesional_sk, filas["c04"].profesional_sk)
         self.assertNotEqual(filas["c04"].profesional_sk, filas["c05"].profesional_sk)
+
+    def test_SCD2_rechaza_historia_invalida_y_asociaciones_ambiguas(self):
+        from jobs.transformacion import scd2
+
+        foto = _profesionales_control()[0]
+        for columna in (
+            "clinica_id",
+            "profesional_id",
+            "especialidad",
+            "actualizado_en",
+        ):
+            with self.subTest(nulo=columna):
+                snapshots = _dataFrame(
+                    self.spark, "profesionales", [dict(foto, **{columna: None})]
+                )
+                with self.assertRaises(ValueError):
+                    scd2.construir_versiones(snapshots)
+
+        with self.subTest("especialidades contradictorias en el mismo instante"):
+            snapshots = _dataFrame(
+                self.spark,
+                "profesionales",
+                [foto, dict(foto, especialidad="cardiologia")],
+            )
+            with self.assertRaises(ValueError):
+                scd2.construir_versiones(snapshots)
+
+        from jobs.transformacion import particiones
+
+        clinicas, servicios, versiones = _dimensiones_control(self.spark)
+        base = _citas_lote("citas_lote1.csv")[0]
+        with self.subTest("cita anterior a toda vigencia"):
+            anterior = dict(
+                base,
+                cita_id="anterior_a_historia",
+                creado_en="2026-08-01T08:00:00-06:00",
+                inicio="2026-08-02T08:00:00-06:00",
+                actualizado_en="2026-08-01T08:00:00-06:00",
+            )
+            with self.assertRaises(ValueError):
+                particiones.construir_hechos(
+                    _dataFrame(self.spark, "citas", [anterior]),
+                    clinicas,
+                    servicios,
+                    versiones,
+                )
+
+        citas = _dataFrame(self.spark, "citas", [base])
+        with self.subTest("clinica ausente"):
+            with self.assertRaises(ValueError):
+                particiones.construir_hechos(
+                    citas, clinicas.limit(0), servicios, versiones
+                )
+        with self.subTest("servicio ausente"):
+            with self.assertRaises(ValueError):
+                particiones.construir_hechos(
+                    citas, clinicas, servicios.limit(0), versiones
+                )
+        with self.subTest("asociacion duplicada"):
+            with self.assertRaises(ValueError):
+                particiones.construir_hechos(
+                    citas, clinicas.unionByName(clinicas), servicios, versiones
+                )
 
     def test_SCD2_cambiar_el_estado_no_mueve_la_cita_a_la_version_actual(self):
         from pyspark.sql import functions as F

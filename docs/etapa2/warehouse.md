@@ -3,26 +3,34 @@
 ## CR-1 · Validación y cuarentena
 
 `jobs/transformacion/validacion.py` valida DataFrames de citas contra el esquema
-E0-1 y las referencias dimensionales. `validar_citas` devuelve dos DataFrames:
-las válidas conservan exactamente sus columnas de entrada; las rechazadas
-conservan todas esas columnas y añaden `motivo`. No hay descarte silencioso.
+E0-1 y las referencias dimensionales. `validar_esquema` es la comprobación
+reutilizable de nombres y tipos físicos contra `jobs.comun.esquema.schema_spark`;
+la usan validación, deduplicación y los constructores de snapshots. Un nombre o
+tipo incorrecto lanza `EsquemaInvalido`: no se castea ni se coercionan datos para
+hacerlos caber.
 
-Los motivos se evalúan en este orden y solo se asigna el primero que aplique:
+`validar_citas` devuelve dos DataFrames: las válidas conservan exactamente sus
+columnas de entrada; las rechazadas conservan todas esas columnas y añaden
+`motivo`. No hay descarte silencioso. Los motivos se evalúan en este orden y solo
+se asigna el primero que aplique:
 
-1. `clinica_vacia`: `clinica_id` nulo o vacío.
-2. `estado_invalido`: estado nulo o fuera de `reservada`, `atendida`, `ausente`,
+1. `clinica_vacia`: `clinica_id` nulo, vacío o compuesto solo por espacios.
+2. `cita_invalida`: `cita_id` nulo, vacío o compuesto solo por espacios.
+3. `version_invalida`: `version` nula o menor o igual que cero.
+4. `estado_invalido`: estado nulo o fuera de `reservada`, `atendida`, `ausente`,
    `cancelada`, `reprogramada`.
-3. `inicio_nulo`: `inicio` nulo.
-4. `fecha_invalida`: `creado_en` nulo o `fin` anterior a `inicio`.
-5. `profesional_inexistente`: no existe la referencia compuesta
+5. `inicio_nulo`: `inicio` nulo.
+6. `fecha_invalida`: `creado_en` nulo o `fin` anterior a `inicio`.
+7. `profesional_inexistente`: no existe la referencia compuesta
    `(clinica_id, profesional_id)` en el snapshot de profesionales.
-6. `servicio_inexistente`: no existe `(clinica_id, servicio_id)` en el snapshot
+8. `servicio_inexistente`: no existe `(clinica_id, servicio_id)` en el snapshot
    de servicios, cuando ese DataFrame se suministra.
 
 `fin` y `actualizado_en` pueden ser nulos. El snapshot de servicios es opcional
 para reproducir el conjunto de control, que no incluye ese CSV; si se entrega,
 la referencia sí se valida. Los snapshots con referencias repetidas no
-multiplican las citas porque la validación usa sus claves distintas.
+multiplican las citas porque la validación usa sus claves distintas. Los nuevos
+motivos no alteran los cuatro rechazos esperados del control.
 
 `escribir_cuarentena` escribe los rechazos en
 `<Rutas.estado>/cuarentena/<loteId>.parquet` con PySpark en modo `overwrite` y
@@ -40,15 +48,20 @@ auxiliares.
 Un duplicado exacto repite todas las columnas; se conserva una ocurrencia y las
 copias restantes van a `duplicados`. Después se elige una sola fila por la clave
 compuesta `(clinica_id, cita_id)`, priorizando `max(version)` dentro del lote.
-Las versiones menores van a `obsoletas`; los empates usan un orden determinista
-sin fusionar ni corregir conflictos.
+Las versiones menores van a `obsoletas`. Si, tras retirar duplicados exactos,
+quedan contenidos distintos para la misma `(clinica_id, cita_id, version)`, se
+lanza `ConflictoVersion` (`ValueError`); ya no hay desempate ni orden físico que
+seleccione arbitrariamente una de ellas.
 
 Para comparar ejecuciones, `publicados` es el DataFrame del hecho ya publicado y
-debe ser único por `(clinica_id, cita_id)`; puede contener columnas adicionales.
-Una versión menor o igual que `version_aplicada` es obsoleta y solo una mayor
-puede quedar vigente. Así, releer un lote después de persistir y recuperar esas
-versiones no hace crecer el estado ni permite que una versión atrasada lo
-retroceda.
+debe ser único por `(clinica_id, cita_id)`. Una versión menor es obsoleta y solo
+una mayor puede quedar vigente. Una versión igual con el mismo contenido también
+es obsoleta, lo que hace idempotente la repetición. Si difiere del hecho
+publicado, lanza `ConflictoVersion`. La comparación es null-safe sobre `estado`,
+`cita_origen_id`, `creado_en`, `inicio` y `fin`, además de `profesional_id`,
+`servicio_id` y `actualizado_en` cuando están presentes en ambos lados. Las
+proyecciones antiguas que solo tienen clave y `version_aplicada` siguen siendo
+válidas: no se exigen columnas comparables ausentes.
 
 Los conteos de `duplicados` y `obsoletas` corresponden a registros válidos y se
 mantienen separados de `rechazadas` y de la cuarentena. La prueba de repetición
@@ -62,8 +75,8 @@ servicio usan `substr(sha2(concat(clinica_id,'|',entidad_id),256),1,16)`; en
 clínica, `entidad_id = clinica_id`. Así se conservan al reconstruir desde el
 mismo snapshot, sin `hashlib` ni identificadores aleatorios en producción.
 
-`dim_clinica` y `dim_servicio` validan exactamente las columnas E0-1 y devuelven
-solo las columnas E0-3, una por `clinica_id` y por `(clinica_id, servicio_id)`,
+`dim_clinica` y `dim_servicio` validan nombres y tipos E0-1 y devuelven solo las
+columnas E0-3, una por `clinica_id` y por `(clinica_id, servicio_id)`,
 respectivamente. Repetir filas idénticas del snapshot no duplica la dimensión.
 `zona_horaria` se valida como parte de la entrada de clínicas, pero no forma
 parte de la salida E0-3.
@@ -71,9 +84,7 @@ parte de la salida E0-3.
 `dim_fecha` genera con Spark los 1461 días de 2024-01-01 a 2027-12-31, sin bucles
 Python por día ni depender de fechas presentes en hechos. `fecha_sk` es entero
 `YYYYMMDD`, `fecha` es `DateType`, el trimestre es 1–4, el día ISO es lunes=1 a
-domingo=7 y el fin de semana corresponde a sábado/domingo. La conversión de
-`creado_en` e `inicio` a sus roles de fecha y a las particiones `anio/mes` usa
-`America/Costa_Rica`, según E0-3.
+domingo=7 y el fin de semana corresponde a sábado/domingo.
 
 ## CR-4 · Profesional SCD2
 
@@ -82,14 +93,57 @@ para cada `(clinica_id, profesional_id)`. Usa vigencias `[desde, hasta)`, una
 sola versión actual y una SK por versión derivada de clínica, profesional e
 inicio. Las repeticiones no agregan historia y la reconstrucción conserva las
 claves. `asociar_profesional` enlaza cada cita por `creado_en`, sin trasladarla
-a la versión actual cuando solo cambia su estado. Algoritmo, pruebas y límites:
-[`scd2.md`](scd2.md).
+a la versión actual cuando solo cambia su estado. Algoritmo, validaciones,
+pruebas y límites: [`scd2.md`](scd2.md).
 
-### Límites de CR-1 a CR-4
+## CR-5 · Hechos y particiones afectadas
 
-CR-1 a CR-4 están verificados como funciones Spark. Las dimensiones todavía no
-escriben Parquet, no registran Metastore y no agregan DDL. Aún faltan los hechos
-(CR-5), la orquestación de `procesar`, la publicación, el CLI y la integración
-del DAG. E2-5, E2-7 y R7 permanecen parciales, igual que CA3 y CA5; no se afirma
-persistencia dimensional, integración con hechos, una estrella publicada ni un
-comportamiento de punta a punta.
+`jobs/transformacion/particiones.py` integra citas válidas con las dimensiones
+E0-3 ya construidas. `construir_hechos(citas, clinicas, servicios,
+profesionales)` reutiliza `deduplicar` para conservar la última versión, asocia
+clínica y servicio por sus claves compuestas y profesional mediante
+`scd2.asociar_profesional` por `creado_en`. Devuelve exactamente:
+
+```text
+cita_sk, cita_id, clinica_id, clinica_sk, profesional_sk, servicio_sk,
+fecha_creacion_sk, fecha_atencion_sk, cita_origen_id, estado,
+version_aplicada, creado_en, inicio, fin, duracion_minutos,
+horas_anticipacion, anio, mes
+```
+
+Hay una fila por `(clinica_id, cita_id)`; `version_aplicada` es `bigint` y
+`anio/mes` son enteros. `cita_sk`, `clinica_sk` y `servicio_sk` usan
+`dimensiones.clave_tenant`; `profesional_sk` identifica la versión SCD2 vigente
+al crear la cita. Una cita anterior a toda vigencia lanza
+`SinVigenciaProfesional` (`ValueError`). Falta de clínica o servicio y cualquier
+asociación que multiplique filas lanzan `ValueError`; no se publica una SK nula.
+
+Las fechas `YYYYMMDD`, los roles `fecha_creacion_sk`/`fecha_atencion_sk` y las
+particiones `anio/mes` se calculan desde los timestamps en la zona de sesión
+`America/Costa_Rica`. Las sesiones del transformador y sus pruebas usan
+`jobs.comun.spark.sesion_prueba`, que fija explícitamente
+`spark.sql.session.timeZone=America/Costa_Rica`; esto cubre también un instante
+UTC que cae en el día o mes anterior en Costa Rica.
+
+La anticipación conserva fracciones y no lee una duración del cuerpo ni redondea:
+
+```text
+horas_anticipacion =
+  (unix_micros(inicio) - unix_micros(creado_en)) / 3_600_000_000.0
+```
+
+`duracion_minutos` proviene de la dimensión de servicio.
+`particiones_afectadas(nuevos, publicados)` devuelve `anio, mes` distintos de las
+filas nuevas y de las versiones publicadas con las mismas claves. Así, un cambio
+de mes incluye origen y destino; un `publicados` vacío conserva el esquema y
+devuelve solo las particiones nuevas. Ninguna de estas funciones escribe ni
+publica datos.
+
+### Límites de CR-1 a CR-5
+
+CR-1 a CR-5 están verificados como funciones Spark. Las dimensiones y los hechos
+todavía no se publican como una estrella en Parquet ni se registran en
+Metastore; tampoco se agregó DDL. Aún faltan `procesar`, la publicación, el CLI y
+la integración del DAG. E2-7 y E2-8 permanecen parciales hasta publicación y
+catálogo; E2-5 y R7 también conservan sus límites de persistencia/orquestación.
+No se afirma un pipeline completo ni un comportamiento de punta a punta.

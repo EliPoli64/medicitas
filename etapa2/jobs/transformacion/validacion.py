@@ -10,16 +10,31 @@ from jobs.comun.volumenes import Rutas
 ESTADOS = ("reservada", "atendida", "ausente", "cancelada", "reprogramada")
 
 
+def validar_esquema(nombre: str, datos: DataFrame) -> None:
+    """Req: E2-5 — exige nombres y tipos físicos E0-1, sin coercionar."""
+    esquema.validar_columnas(nombre, datos.columns)
+    if len(datos.columns) != len(set(datos.columns)):
+        raise esquema.EsquemaInvalido(f"{nombre}: columnas repetidas")
+    actuales = {campo.name: campo.dataType for campo in datos.schema.fields}
+    incorrectos = [
+        f"{campo.name}: {actuales[campo.name].simpleString()} != {campo.dataType.simpleString()}"
+        for campo in esquema.schema_spark(nombre).fields
+        if actuales[campo.name] != campo.dataType
+    ]
+    if incorrectos:
+        raise esquema.EsquemaInvalido(f"{nombre}: tipos incorrectos {incorrectos}")
+
+
 def validar_citas(
     citas: DataFrame,
     profesionales: DataFrame,
     servicios: DataFrame | None = None,
 ) -> tuple[DataFrame, DataFrame]:
     """Req: E2-5 — separa citas válidas y rechazadas con el primer motivo."""
-    esquema.validar_columnas("citas", citas.columns)
-    esquema.validar_columnas("profesionales", profesionales.columns)
+    validar_esquema("citas", citas)
+    validar_esquema("profesionales", profesionales)
     if servicios is not None:
-        esquema.validar_columnas("servicios", servicios.columns)
+        validar_esquema("servicios", servicios)
 
     refs_profesional = profesionales.select(
         F.col("clinica_id").alias("_clinica_profesional"),
@@ -33,7 +48,18 @@ def validar_citas(
     )
 
     motivo = (
-        F.when(F.col("clinica_id").isNull() | (F.col("clinica_id") == ""), "clinica_vacia")
+        F.when(
+            F.col("clinica_id").isNull() | (F.trim(F.col("clinica_id")) == ""),
+            "clinica_vacia",
+        )
+        .when(
+            F.col("cita_id").isNull() | (F.trim(F.col("cita_id")) == ""),
+            "cita_invalida",
+        )
+        .when(
+            F.col("version").isNull() | (F.col("version") <= 0),
+            "version_invalida",
+        )
         .when(~F.coalesce(F.col("estado").isin(*ESTADOS), F.lit(False)), "estado_invalido")
         .when(F.col("inicio").isNull(), "inicio_nulo")
         .when(

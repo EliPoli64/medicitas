@@ -99,7 +99,7 @@ Medido sobre los IDs de [`plan-trabajo.md`](../etapa2/plan-trabajo.md) (cerrada 
 | Persona | Cerradas | Parcial | Sin empezar | Aprox. |
 |---------|----------|---------|-------------|--------|
 | Elías (EL) | 4 | 1 | 2 | ≈64 % |
-| Cristian (CR) | 4 | 0 | 4 | ≈50 % (CR-1…CR-4; faltan hechos, publicación y DDL) |
+| Cristian (CR) | 5 | 0 | 3 | ≈63 % (CR-1…CR-5 cerrados; faltan CR-6…CR-8) |
 | Matías (MA) | 6 | 2 | 0 | ≈75 % |
 
 **Avance (Matías):** MA-1 (Compose mínimo + Thrift + Airflow), MA-2 (Superset 4.1.4),
@@ -127,7 +127,7 @@ Detalle y ejemplos en [`docs/etapa2/contratos.md`](../etapa2/contratos.md).
 | Versión por cita en el OLTP | `version bigint` en `"Cita"`, +1 dentro de `app."prepararCita"` en la misma transacción (mig. 08) |
 | Corte incremental | Candado `SHARE` sobre `"Cita"`, `clock_timestamp()` como tope, cursor `(actualizadoEn, id)` por keyset; punto de control aparte del estado de aplicación |
 | Publicación de particiones | Hecho por mes de `inicio`; reescritura en staging y registro de publicación (pendiente de B) |
-| Estrella E0-3 | Diseño cerrado en `contratos.md`; CR-3 y CR-4 conforman dimensiones e historia en DataFrames, sin publicación ni DDL |
+| Estrella E0-3 | Diseño cerrado en `contratos.md`; CR-3…CR-5 conforman dimensiones, historia y hechos en DataFrames, sin publicación ni DDL |
 
 Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo`.
 
@@ -141,13 +141,13 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-4 | Carga histórica e incremental sin huecos | Fila en ambas cargas = un hecho | pendiente |
 | E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | parcial: CR-1+CR-2 verificados en funciones Spark (4 tests Docker); falta `procesar`/publicación |
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | parcial: DAG + test estructural; falta worker en Compose y corrida real |
-| E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva; `test_E2_7_claves_estables_entre_reconstrucciones` y `test_SCD2_*` | parcial: fixture `analitica.*` en Metastore (MA) y CR-3+CR-4 verificados como DataFrames; faltan hechos CR-5, DDL CR-8 y su integración |
-| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente (`TestE2_8_*` cubre la reprogramación en el origen) |
+| E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva; `test_E2_7_claves_estables_entre_reconstrucciones`, `test_SCD2_*` y `test_E2_8_un_hecho_por_cita_con_su_ultimo_estado` | parcial: fixture `analitica.*` en Metastore (MA) y CR-3…CR-5 verificados como DataFrames; faltan publicación, DDL CR-8 e integración |
+| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` | parcial: CR-5 verifica hecho, reprogramación y particiones origen/destino; faltan `procesar`, publicación y corte a mitad |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (fixture + `test_E2_9_*`; visual no verificada) |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
 | E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `etapa2/README.md`; job `spark` en perfil `etl`) |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente |
-| SCD2 (R7) | Profesional con historia | Cuatro `test_SCD2_*` contra el esperado `scd2` del control | parcial: lógica Spark CR-4 verificada; faltan Parquet/Metastore e integración de hechos |
+| SCD2 (R7) | Profesional con historia | Cinco `test_SCD2_*` y asociación del hecho CR-5 contra el esperado del control | parcial: historia e integración de hechos verificadas como DataFrames; faltan publicación y Parquet/Metastore |
 
 **E2-6 — pendientes de prueba** (detalle en [`docs/etapa2/airflow.md`](../etapa2/airflow.md#pendientes-de-prueba)): **hecho** gate completo (2026-12-01) y DAG en Airflow real con `extraer` OK (1597 leídas); **sigue parcial**: falta corrida completa del DAG (transformar/publicar, Cristian); confirmar `validar` = `publicar --dry-run`; `params.hasta` sin CLI.
 

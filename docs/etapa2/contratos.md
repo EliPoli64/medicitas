@@ -67,8 +67,9 @@ auditoría. `corteDesde` es `null` en la carga histórica.
 
 El diseño queda cerrado con los mismos objetos, grano, columnas y particiones de
 `plan-trabajo.md` §2.3. CR-3 construye fecha, clínica y servicio como DataFrames;
-CR-4 añade la historia de profesional. La escritura Parquet, el DDL y el registro
-en Hive Metastore siguen siendo CR-8.
+CR-4 añade la historia de profesional y CR-5 integra el hecho con esas
+dimensiones, sin cambiar las columnas ni las interfaces de este contrato. La
+publicación Parquet, el DDL y el registro en Hive Metastore siguen pendientes.
 
 | Objeto Hive | Grano | Columnas | Partición |
 |---|---|---|---|
@@ -112,15 +113,17 @@ substr(sha2(concat(clinica_id,'|',profesional_id,'|',unix_micros(vigente_desde))
 Spark calcula `unix_micros(vigente_desde)` sobre el timestamp UTC; el número no
 depende de la zona horaria de la sesión. Las vigencias son intervalos
 `[vigente_desde, vigente_hasta)`, sin solape; la versión actual tiene
-`vigente_hasta = NULL` y `es_actual = true`. El hecho que construirá CR-5 apuntará
-a la versión cuyo intervalo contiene `creado_en`, no necesariamente a la actual.
+`vigente_hasta = NULL` y `es_actual = true`. El hecho de CR-5 apunta a la versión
+cuyo intervalo contiene `creado_en`, no necesariamente a la actual.
 
 La historia real está implementada en `jobs/transformacion/scd2.py` (CR-4):
-detecta cambios con `lag`, cierra vigencias con `lead` y asocia citas por
-`creado_en`; su contrato y límites se detallan en [`scd2.md`](scd2.md). El fixture
-actual de `jobs/indicadores/fixture.py` sigue siendo deliberadamente una foto
-tipo 1 para conciliar indicadores: no evidencia SCD2 ni implementa la clave por
-versión, y no se modificó en CR-3 ni CR-4. El hecho CR-5 continúa pendiente.
+reconoce la primera foto con `row_number`, detecta cambios con `lag`, cierra
+vigencias con `lead` y asocia citas por `creado_en`; su contrato y límites se
+detallan en [`scd2.md`](scd2.md). `jobs/transformacion/particiones.py` (CR-5) ya
+integra esa asociación en el hecho DataFrame. El fixture actual de
+`jobs/indicadores/fixture.py` sigue siendo deliberadamente una foto tipo 1 para
+conciliar indicadores: no evidencia SCD2 ni implementa la clave por versión, y no
+se modificó en CR-3, CR-4 ni CR-5.
 
 Estado operativo (no expuesto a Superset), en `$ETL_WAREHOUSE_DIR/_estado/`:
 `punto_control.json`, `lotes_aplicados.jsonl`, `publicacion.jsonl`,

@@ -4,24 +4,41 @@ from __future__ import annotations
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
-from jobs.comun import esquema
 from jobs.transformacion.dimensiones import clave_tenant
+from jobs.transformacion.validacion import validar_esquema
 
 _CLAVE = ["clinica_id", "profesional_id"]
 
 
+class HistoriaProfesionalInvalida(ValueError):
+    """El snapshot no permite construir una historia SCD2 determinista."""
+
+
 def construir_versiones(snapshots: DataFrame) -> DataFrame:
     """Req: SCD2 — una versión estable por cambio de especialidad y tenant."""
-    esquema.validar_columnas("profesionales", snapshots.columns)
-    fotos = snapshots.select(
-        "clinica_id", "profesional_id", "especialidad", "actualizado_en"
-    ).dropDuplicates()
-    orden = Window.partitionBy(*_CLAVE).orderBy("actualizado_en", "especialidad")
+    validar_esquema("profesionales", snapshots)
+    obligatorias = [*_CLAVE, "especialidad", "actualizado_en"]
+    nulo = F.lit(False)
+    for nombre in obligatorias:
+        nulo = nulo | F.col(nombre).isNull()
+    if snapshots.filter(nulo).limit(1).count():
+        raise HistoriaProfesionalInvalida(
+            "clinica_id, profesional_id, especialidad y actualizado_en son obligatorios"
+        )
+
+    fotos = snapshots.select(*obligatorias).dropDuplicates()
+    por_instante = fotos.groupBy(*_CLAVE, "actualizado_en").count()
+    if por_instante.filter(F.col("count") > 1).limit(1).count():
+        raise HistoriaProfesionalInvalida(
+            "dos especialidades para la misma clínica, profesional y actualizado_en"
+        )
+
+    orden = Window.partitionBy(*_CLAVE).orderBy("actualizado_en")
     comparadas = fotos.withColumn(
-        "_especialidad_anterior", F.lag("especialidad").over(orden)
-    ).withColumn("_instante_anterior", F.lag("actualizado_en").over(orden))
+        "_foto", F.row_number().over(orden)
+    ).withColumn("_especialidad_anterior", F.lag("especialidad").over(orden))
     cambios = comparadas.filter(
-        F.col("_instante_anterior").isNull()
+        (F.col("_foto") == 1)
         | ~F.col("especialidad").eqNullSafe(F.col("_especialidad_anterior"))
     ).select(
         "clinica_id",
@@ -54,7 +71,7 @@ def construir_versiones(snapshots: DataFrame) -> DataFrame:
 
 def asociar_profesional(citas: DataFrame, versiones: DataFrame) -> DataFrame:
     """Req: SCD2 — LEFT JOIN por tenant/profesional y vigencia de creado_en."""
-    esquema.validar_columnas("citas", citas.columns)
+    validar_esquema("citas", citas)
     pertenece = (
         (citas["clinica_id"] == versiones["clinica_id"])
         & (citas["profesional_id"] == versiones["profesional_id"])

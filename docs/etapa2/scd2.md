@@ -9,17 +9,24 @@ genera versiones.
 
 `construir_versiones(snapshots)` aplica este algoritmo:
 
-1. Valida exactamente el esquema E0-1 de `profesionales` y proyecta clínica,
-   profesional, especialidad y `actualizado_en`. Elimina fotos idénticas.
-2. Trabaja por `(clinica_id, profesional_id)`, ordena por `actualizado_en` y usa
-   `lag` para conservar la primera foto y los cambios de especialidad. La
-   especialidad desempata fotos del mismo instante sin usar el orden físico.
-   Repetir un cambio o un snapshot completo no crea otra versión.
-3. Calcula `vigente_hasta` con `lead` **sobre los cambios**, no sobre las fotos
+1. Valida nombres y tipos del esquema E0-1 de `profesionales`. Antes de construir,
+   exige no nulos `clinica_id`, `profesional_id`, `especialidad` y
+   `actualizado_en`; cualquier ausencia lanza `HistoriaProfesionalInvalida`
+   (`ValueError`) con un diagnóstico claro.
+2. Proyecta esos cuatro atributos y elimina fotos idénticas. Si quedan dos
+   especialidades distintas para la misma `(clinica_id, profesional_id,
+   actualizado_en)`, lanza `HistoriaProfesionalInvalida`: no crea claves ni
+   vigencias duplicadas ni desempata por orden físico.
+3. Trabaja por `(clinica_id, profesional_id)`, ordena por `actualizado_en` y usa
+   `row_number` para reconocer la primera foto. `lag(especialidad)` detecta los
+   cambios posteriores; ya no se usa `lag(actualizado_en) IS NULL`, que confundía
+   la primera foto con un timestamp nulo. Repetir un cambio o un snapshot
+   completo no crea otra versión.
+4. Calcula `vigente_hasta` con `lead` **sobre los cambios**, no sobre las fotos
    repetidas. Las vigencias son `[vigente_desde, vigente_hasta)`: el fin de una
    versión es el inicio de la siguiente, sin solape. Solo la última tiene
    `vigente_hasta = NULL` y `es_actual = true`.
-4. Devuelve exactamente `profesional_sk`, `profesional_id`, `clinica_id`,
+5. Devuelve exactamente `profesional_sk`, `profesional_id`, `clinica_id`,
    `especialidad`, `vigente_desde`, `vigente_hasta` y `es_actual`.
 
 La clave identifica una versión, no solamente al profesional:
@@ -34,8 +41,8 @@ claves e historia, incluso si los snapshots están duplicados.
 
 ## Asociación histórica de citas
 
-`asociar_profesional(citas, versiones)` valida las citas E0-1 y hace `LEFT JOIN`
-por la clave compuesta y el instante de negocio `creado_en`:
+`asociar_profesional(citas, versiones)` conserva su API: valida las citas E0-1 y
+hace `LEFT JOIN` por la clave compuesta y el instante de negocio `creado_en`:
 
 ```text
 citas.clinica_id = versiones.clinica_id
@@ -45,18 +52,22 @@ AND (versiones.vigente_hasta IS NULL OR citas.creado_en < versiones.vigente_hast
 ```
 
 El `LEFT JOIN` conserva una cita sin versión aplicable con `profesional_sk`
-nulo. Con vigencias válidas, el predicado pertenece a lo sumo a un intervalo y
-no multiplica la cita. La salida conserva todas las columnas originales, en su
-orden, y añade solo `profesional_sk`; no repite columnas de join ni agrega
-`especialidad`.
+nulo. La salida mantiene todas las columnas originales, en su orden, y añade solo
+`profesional_sk`; no repite columnas de join ni agrega `especialidad`.
+
+La construcción del hecho en CR-5 es la frontera que rechaza esa ausencia:
+`particiones.construir_hechos` lanza `SinVigenciaProfesional` si no hay una
+vigencia que contenga `creado_en`, y `ValueError` si una asociación multiplica
+filas. Por tanto, un hecho no se entrega con SK profesional nula.
 
 Se usa `creado_en`, no `actualizado_en` ni el estado más reciente: cambiar una
 cita de `reservada` a `reprogramada` no la traslada a la especialidad actual.
-El hecho completo y su integración con esta asociación corresponden a CR-5.
+La cita original conserva su versión histórica y su hija se asocia según su propio
+`creado_en`.
 
 ## Pruebas
 
-Las cuatro `test_SCD2_*` de `etapa2/tests/test_transformacion.py` usan los dos
+Las cinco `test_SCD2_*` de `etapa2/tests/test_transformacion.py` usan los dos
 snapshots de control y el estado de citas derivado con validación y dedup:
 
 - cambio repetido: p2 conserva dos versiones, p1/p3/p4 una, con SK recalculadas
@@ -65,13 +76,17 @@ snapshots de control y el estado de citas derivado con validación y dedup:
 - asociación: 13 citas sin multiplicación; c03/c04 conservan medicina general y
   c05 usa cardiología;
 - estabilidad histórica: c04 reservada y reprogramada comparte la SK histórica,
-  aun después del cambio a cardiología.
+  aun después del cambio a cardiología;
+- entradas inválidas: nulos obligatorios, especialidades contradictorias en el
+  mismo instante, cita anterior a toda vigencia y asociaciones dimensionales
+  ausentes o duplicadas se rechazan.
 
 ## Límites
 
 **No se soportan correcciones retroactivas del historial ya publicado ni la
 reasociación de hechos ya publicados.** La primera foto observada no prueba el
 inicio real de una vigencia anterior: `vigente_desde` es su `actualizado_en`, no
-una inferencia sobre el pasado. CR-4 verifica lógica en DataFrames; todavía no
-escribe la dimensión en Parquet ni la registra en Hive Metastore, y no afirma la
-integración con hechos ni el pipeline completo.
+una inferencia sobre el pasado. CR-4 y su integración con hechos CR-5 verifican
+lógica en DataFrames; todavía no escriben la dimensión o el hecho como estrella
+publicada en Parquet ni los registran en Hive Metastore, y no afirman el pipeline
+completo.

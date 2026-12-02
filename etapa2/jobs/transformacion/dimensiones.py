@@ -4,7 +4,7 @@ from __future__ import annotations
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from jobs.comun import esquema
+from jobs.transformacion.validacion import validar_esquema
 
 
 def clave_tenant(clinica_id: Column, entidad_id: Column) -> Column:
@@ -16,7 +16,7 @@ def clave_tenant(clinica_id: Column, entidad_id: Column) -> Column:
 
 def dim_clinica(snapshot: DataFrame) -> DataFrame:
     """Req: E2-7 — una clínica por clave de negocio desde su snapshot E0-1."""
-    esquema.validar_columnas("clinicas", snapshot.columns)
+    validar_esquema("clinicas", snapshot)
     return snapshot.select(
         clave_tenant(F.col("clinica_id"), F.col("clinica_id")).alias("clinica_sk"),
         "clinica_id",
@@ -27,7 +27,7 @@ def dim_clinica(snapshot: DataFrame) -> DataFrame:
 
 def dim_servicio(snapshot: DataFrame) -> DataFrame:
     """Req: E2-7 — un servicio por clínica/servicio desde su snapshot E0-1."""
-    esquema.validar_columnas("servicios", snapshot.columns)
+    validar_esquema("servicios", snapshot)
     return snapshot.select(
         clave_tenant(F.col("clinica_id"), F.col("servicio_id")).alias("servicio_sk"),
         "servicio_id",
