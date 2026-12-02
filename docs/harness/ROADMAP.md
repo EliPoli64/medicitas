@@ -87,7 +87,7 @@ Para repetirlo: clonar, `cp .env.example .env` (puertos alternos si hay otra pil
 
 | Tarea | Estado |
 |-------|--------|
-| Compose base del docente (Spark, Metastore, Thrift, Superset): pedirlo en Discord | pendiente |
+| Compose base del docente (Spark, Metastore, Thrift, Superset): pedirlo en Discord | pendiente; mientras tanto Compose mínimo propio (MA-1) |
 | Fechas de entrega y defensa (Discord) | pendiente |
 | Reparto del trabajo entre los tres | propuesto en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) |
 | Tag o commit de la Etapa 1 | pendiente (candidato: el último commit de `olap-dev` verde) |
@@ -116,7 +116,7 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | pendiente |
 | E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva | pendiente |
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente (`TestE2_8_*` cubre la reprogramación en el origen) |
-| E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | pendiente |
+| E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (SQL+CLI en repo; tests Spark solo vía Docker, aún sin Compose) |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | pendiente |
 | E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | pendiente |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente |

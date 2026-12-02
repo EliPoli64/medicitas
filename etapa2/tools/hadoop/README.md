@@ -1,12 +1,10 @@
-# Hadoop local (solo Windows + PySpark)
+# Hadoop local — no usar en MediCitas
 
-Spark SQL en Windows requiere `HADOOP_HOME` con `bin/winutils.exe`
-(ver [WindowsProblems](https://wiki.apache.org/hadoop/WindowsProblems)).
+Las pruebas y jobs PySpark de Etapa 2 corren **dentro de Docker** (Linux), no
+en el host. No hace falta `HADOOP_HOME` ni `winutils.exe` en Windows.
 
-Opciones:
+Ver `docs/harness/LESSONS.md` (2026-12-01) y `scripts/etapa2-test.sh` cuando
+exista el servicio Compose de MA-1.
 
-1. Descargar winutils para Hadoop 3.3.x y colocarlo en `bin/winutils.exe` de esta carpeta.
-2. Apuntar `HADOOP_HOME` a una instalación Hadoop ya configurada en el host.
-
-Sin esto, `test_indicadores.py` hace **skip** explícito (el gate sigue en verde).
-En Linux/WSL/Docker no hace falta.
+Si un agente te pide instalar JDK/Hadoop/winutils en el host: recházalo y usa
+el contenedor.

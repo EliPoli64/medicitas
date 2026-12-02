@@ -22,11 +22,14 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   versión por cita de la migración 08 (`TestE2_1_*`) y el rol de extracción (`TestE2_10_*`).
 - **Control de Etapa 2** (`etapa2/tests/`, `unittest` de la biblioteca estándar): datos fijos,
   esperados hechos a mano y un oráculo en Python puro. Sin dependencias. `test_extraccion.py`
-  cubre corte, manifiesto y punto de control sin Spark.
-- **Pipeline PySpark** (cuando exista): lógica en funciones puras sobre DataFrames; Spark local y
-  Parquet en una carpeta temporal. Casos de bajo costo y alto riesgo: ventana y empates del corte,
-  orden por versión, deduplicación entre corridas, reescritura de una partición, las cuatro
-  fórmulas con denominador nulo, SCD2 sin solapes.
+  cubre corte, manifiesto y punto de control sin Spark. El gate del host solo exige este bloque;
+  no demuestra el pipeline Spark.
+- **Pipeline PySpark** (en Docker, no en el host): lógica en funciones puras sobre DataFrames;
+  sesión Spark del servicio Compose (Linux). Casos de bajo costo y alto riesgo: ventana y empates
+  del corte, orden por versión, deduplicación entre corridas, reescritura de una partición, las
+  cuatro fórmulas con denominador nulo, SCD2 sin solapes. Correr con
+  `./scripts/etapa2-test.sh` (o el equivalente Compose). Un `skip` en Windows **no** cierra
+  E2-5/E2-9.
 - **Regla del esperado:** el resultado esperado nunca sale del mismo cálculo que se evalúa. Los
   esperados viven en `etapa2/control/esperado.json`.
 - Una prueba nueva se nombra con su requisito: `TestE2_8_...`, `test_E2_9_b_...`, `TestIntegrationRF9...`.
@@ -59,3 +62,5 @@ Se reportan como "no verificado" salvo que se haya visto.
 - Smoke en Git Bash: una comprobación RF15 (tilde) falla por `jq.exe` (ver LESSONS 2026-11-28).
 - Escribir archivos con `Set-Content`/`Out-File` mete BOM o CRLF; normaliza a UTF-8 sin BOM y LF.
 - Si otro Postgres ocupa 5432 en el host, cambia `POSTGRES_PORT` en `.env` y alinea `DB_PORT`.
+- No instalar JDK/Hadoop/winutils/PySpark en el host para Etapa 2: el runtime es Docker
+  (LESSONS 2026-12-01). `derby.log` / `metastore_db/` en la raíz son residuos de una sesión local.

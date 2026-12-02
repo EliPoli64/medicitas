@@ -47,8 +47,12 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 
 ## Etapa 2 (OLAP): lo hecho
 
-- Control `etapa2/control/` y 20 pruebas en `etapa2/tests/` (E2-5, E2-8, E2-9, SCD2).
+- Control `etapa2/control/` y oráculo en `etapa2/tests/` (E2-5, E2-8, E2-9, SCD2).
 - OLTP como fuente: 4 integraciones E2-1/E2-2/E2-8 (`origen_etl_integration_test.go`).
+- Plan de reparto: [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) (frente C = Matías).
+- Borrador MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
+  `test_indicadores.py`. **No verificado en Spark**: en Windows los tests hacen skip; falta
+  correrlos en el servicio Compose (MA-1).
 
 ## Bitácora
 

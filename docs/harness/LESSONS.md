@@ -89,3 +89,21 @@ Síntoma: `scripts/gate.sh` creado con CRLF; AGENTS.md salió con BOM tras `Set-
 Causa: en Windows las herramientas de edición y `Set-Content` escriben CRLF, UTF-16 o BOM.
 Arreglo: se normalizan a UTF-8 sin BOM y LF tras escribir; `.gitattributes` fija LF en `*.sh`, `*.md`, `*.mdc`.
 Guard: `bash -n scripts/*.sh`; nunca `Set-Content`/`Out-File` para texto del repo.
+
+## 2026-12-01 — Spark/PySpark no se instala en el host
+Síntoma: en Windows `test_indicadores.py` hacía skip por falta de `HADOOP_HOME`/winutils; se planteó instalar JDK 17 + winutils + pyspark local.
+Causa: la Etapa 2 (como la 1) debe correr con `docker compose up`; el host Windows no es el runtime del pipeline (spec E2-11, MA-1).
+Arreglo: Compose con Spark/Metastore/Thrift/Superset; las pruebas PySpark se ejecutan **dentro** del contenedor (Linux). Sin winutils en el host.
+Guard: no documentar ni pedir Java/Hadoop/PySpark en el host; `scripts/etapa2-*.sh` y el gate usan el servicio Compose.
+
+## 2026-12-01 — Gate verde con skip no demuestra el requisito
+Síntoma: `unittest` pasó y el gate quedó OK, pero los 4 `test_E2_9_*` estaban omitidos.
+Causa: `skipUnless` por runtime ausente cuenta como éxito del discover; el agente reportó “verde” como si E2-9 estuviera verificado.
+Arreglo: distinguir “control (oráculo, sin Spark)” de “pipeline Spark en contenedor”. Un skip de Spark no cierra MA-3/MA-4.
+Guard: reportar skips explícitos; no marcar E2-9 hecho hasta correr los tests en el servicio Docker.
+
+## 2026-12-01 — No versionar `__pycache__` ni Derby local
+Síntoma: el primer commit de indicadores metió `.pyc` y aparecieron `derby.log`/`metastore_db/` en la raíz.
+Causa: correr PySpark en el host genera metastore embebido; `git add` sin filtro metió bytecode.
+Arreglo: `.gitignore` con `__pycache__/`, `*.pyc`, `derby.log`, `metastore_db/`, `spark-warehouse/`.
+Guard: commits con paths explícitos (skill `commit-work`); nunca `git add` de cachés de Spark.
