@@ -72,6 +72,15 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
   `test_indicadores.py`. Verificación Spark: `./scripts/etapa2-test.sh` (en el host
   Windows los tests siguen en skip a propósito).
+- CR-1/CR-2: validación E0-1, referencias y cuarentena; dedup exacto y por
+  `(clinica_id, cita_id)`, última versión del lote y descarte de versiones `<=`
+  las publicadas. E2-5/CA3/CA5 parciales hasta orquestar y publicar.
+- CR-3: claves tenant estables, clínica/servicio desde snapshots y calendario
+  2024–2027 en `dimensiones.py`.
+- CR-4: historia SCD2 de especialidad, SK por versión, vigencias sin solape y
+  asociación de citas por `creado_en` en `scd2.py`. `test_transformacion.py`
+  (9 tests en Docker); E2-7/R7 parciales hasta Parquet/Metastore/DDL e
+  integración con hechos. No hay persistencia dimensional ni pipeline completo.
 
 ## Bitácora
 
@@ -104,3 +113,7 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-02 | Dashboard E2-9 sobre fixture `analitica` | E2-9, MA-5, CA6 | `test_E2_9_dashboard_*` | (ver `git log`) |
 | 2026-12-02 | RLS por clínica en Superset | E2-10, MA-7, CA7 | `test_E2_10_*` | (ver `git log`) |
 | 2026-12-02 | Cierre MA-1: scripts + CA1 `mc_ca1` | E2-11, CA1, MA-8 | `etapa2-test` 76 OK + checklist README | (U7) |
+| 2026-12-02 | CR-1: validación y cuarentena PySpark | E2-5, CA5 | `etapa2-test` 66 OK; gate en contenedor Go | (este commit) |
+| 2026-12-02 | CR-2: dedup y versiones entre ejecuciones | E2-3, E2-5, CA3, CA5 | suite Spark 68 OK (contenedor, 0 skips) | (este commit) |
+| 2026-12-02 | CR-3: dimensiones conformadas y calendario | E2-7 (parcial) | suite Spark 69 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
+| 2026-12-02 | CR-4: profesional SCD2 y asociación histórica | E2-7, R7 (parciales) | suite Spark 73 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
