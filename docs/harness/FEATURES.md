@@ -37,6 +37,11 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   punto de control que solo avanza tras verificar. Pruebas `test_extraccion.py`.
 - Contratos E0 en [`docs/etapa2/contratos.md`](../etapa2/contratos.md); reparto por frentes
   en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md).
+- DAG esqueleto `etl_medicitas` (MA-6): cadena CLI E0-4 en
+  `etapa2/airflow/dags/`; prueba estructural `etapa2/tests/test_dag.py` (stubs, sin worker).
+  Narrativa en [`docs/etapa2/airflow.md`](../etapa2/airflow.md).
+- Esqueleto E0-5 completo (nombres de servicio, puertos y volúmenes para Metastore,
+  Thrift, Superset y Airflow) documentado en `contratos.md`; **aún no** declarado en Compose.
 
 ## Harness y ecosistema de trabajo
 

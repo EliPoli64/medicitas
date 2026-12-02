@@ -110,8 +110,32 @@ reemplazan con el stack oficial.
 | DSN | `ETL_DB_DSN=postgres://medicitas_etl:<clave>@db:5432/<POSTGRES_DB>` |
 | Scripts | `etapa2-up` / `etapa2-test` (`.sh` en Bash; `.ps1` en PowerShell) |
 
-Huecos documentados en `.env.example` (sin servicio aún): `THRIFT_PORT`,
-`SUPERSET_PORT`, `SUPERSET_SECRET_KEY`.
+Variables del esqueleto en `.env.example` (sin servicio en Compose aún):
+`THRIFT_PORT`, `SUPERSET_PORT`, `SUPERSET_SECRET_KEY`, `METASTORE_DB_PASSWORD`,
+`AIRFLOW_PORT`.
+
+### Esqueleto completo (pendiente del Compose del docente)
+
+Los **nombres de servicio**, **puertos de host** (variables en `.env.example`) y
+**volúmenes** siguientes son el contrato E0-5 para MA-1 y el stack completo de
+Etapa 2. **No están declarados en Compose todavía**; la tabla solo congela la
+interfaz. Cuando llegue el Compose del docente se pueden ajustar versiones,
+imágenes y healthchecks, **no** los nombres de servicio, ni los valores
+contractuales de `${THRIFT_PORT}`, `${SUPERSET_PORT}` y `${AIRFLOW_PORT}`, ni las
+rutas de montaje `/data/raw` y `/data/warehouse` (alineadas con
+`jobs/comun/volumenes.py`).
+
+| Servicio (nombre fijo) | Rol | Puerto host | Volúmenes / montajes |
+|------------------------|-----|-------------|----------------------|
+| `metastore-db` | Postgres solo metadatos Hive | — (red interna) | `mc_metastore` |
+| `hive-metastore` | Thrift API del metastore Hive | — (red interna) | usa `metastore-db`; credencial `METASTORE_DB_PASSWORD` |
+| `spark-thrift` | HiveServer2 sobre Spark (SQL analítico) | `${THRIFT_PORT}` (def. 10000) | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse` (igual que jobs) |
+| `superset` | Tableros Superset | `${SUPERSET_PORT}` (def. 8088) | `mc_superset`; `SUPERSET_SECRET_KEY` |
+| `airflow` | Orquestación de DAGs | `${AIRFLOW_PORT}` (def. **8081**; ≠ `API_PORT` 8080) | bind `etapa2/airflow/dags`; comparte `mc_raw` y `mc_warehouse` |
+
+El servicio de trabajo `spark` (mínimo actual) y los jobs PySpark no cambian de
+ruta: leen `ETL_RAW_DIR` / `ETL_WAREHOUSE_DIR`. `spark-thrift` y `airflow` montan
+los mismos volúmenes nombrados en esas rutas cuando existan en Compose.
 
 ## Pendientes que bloquean
 

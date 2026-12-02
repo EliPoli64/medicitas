@@ -113,12 +113,12 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | parcial: manifiesto y lote probados sin Spark |
 | E2-4 | Carga histórica e incremental sin huecos | Fila en ambas cargas = un hecho | pendiente |
 | E2-5 | PySpark, validación, dedup, cuarentena | Contra `etapa2/control/esperado.json` | pendiente |
-| E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | pendiente |
+| E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | parcial: DAG + test estructural; falta worker en Compose y corrida real |
 | E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva | pendiente |
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente (`TestE2_8_*` cubre la reprogramación en el origen) |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (SQL+CLI; tests vía `etapa2-test.sh`; dashboard pendiente) |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | pendiente |
-| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (MA-1 lite: OLTP + etl-init + spark; faltan Metastore/Thrift/Superset) |
+| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (MA-1 lite: OLTP + etl-init + spark; faltan Metastore/Thrift/Superset/Airflow; esqueleto E0-5 completo definido en `contratos.md`, sin servicios aún) |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente |
 | SCD2 | Profesional con historia | Esperado `scd2` del control | pendiente |
 
