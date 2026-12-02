@@ -179,6 +179,7 @@ En `skills/` (formato `SKILL.md`, enlazados desde `.claude/skills/` y
 | `multi-tenancy` | Reglas de aislamiento entre clínicas (I5) |
 | `cache-disponibilidad` | Invalidación y validación de la caché (I7/I8) |
 | `contrato-api` | Contratos, colecciones `.http` y OpenAPI |
+| PStack (subconjunto) | `poteto-mode`, `tdd`, `unslop`, `technical-writing`, `principle-*` — ver `skills/pstack-NOTICE.md` |
 
 ## Índice de documentación
 
