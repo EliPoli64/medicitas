@@ -97,11 +97,15 @@ def sesion_prueba(app: str = "medicitas-indicadores"):
 
 
 def sesion_desde_warehouse(warehouse_dir: Path, app: str = "medicitas-indicadores"):
-    """Req: E2-9 — sesión apuntando al warehouse publicado."""
+    """Req: E2-9 / E2-7 — warehouse publicado + Metastore (Thrift)."""
+    metastore = os.environ.get("E2_METASTORE_HOST", "hive-metastore")
+    uri = f"thrift://{metastore}:9083"
     return (
         _builder(app, _ZONA_NEGOCIO, os.environ.get("SPARK_MASTER", "local[1]"))
         .config("spark.sql.warehouse.dir", str(warehouse_dir))
         .config("spark.driver.host", os.environ.get("SPARK_DRIVER_HOST", "127.0.0.1"))
+        .config("spark.hadoop.hive.metastore.uris", uri)
+        .config("hive.metastore.uris", uri)
         .enableHiveSupport()
         .getOrCreate()
     )

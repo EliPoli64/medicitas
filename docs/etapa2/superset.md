@@ -79,12 +79,11 @@ la imagen. Reiniciar el contenedor vuelve a correr el bootstrap.
    `SUPERSET_ADMIN_PASSWORD`; defectos `admin`/`admin` solo en local). Si el
    usuario ya existe, el script **sigue** (idempotente).
 3. `superset init` — roles y permisos por defecto de FAB.
-4. [`crear_conexion.py`](../../etapa2/superset/crear_conexion.py) — base Hive
-   vacía `analitica` (`LOCATION '/tmp/analitica'` en el metastore, para que el
-   driver pueda hacer `USE`) y conexión Superset `analitica` con URI
-   `hive://hive@spark-thrift:10000/analitica`. Si la conexión ya existe, no se
-   duplica. La estrella en el warehouse llega en un slice posterior; esa base
-   se puede tirar y recrear ahí.
+4. [`crear_conexion.py`](../../etapa2/superset/crear_conexion.py) — stub de base
+   Hive `analitica` en `/tmp/analitica` solo para que PyHive pueda hacer `USE`
+   en el primer arranque. Tras `etapa2-up`, `publicar_fixture` **recrea**
+   `analitica` con `LOCATION` en `/data/warehouse/analitica` y las tablas E0-3.
+   Conexión Superset `analitica`: `hive://hive@spark-thrift:10000/analitica`.
 5. Por cada `*.zip` en [`etapa2/superset/assets/`](../../etapa2/superset/assets/):
    `superset import-dashboards -p <zip>`, o `superset import-directory` tras
    descomprimir si el export no admite import directo. Sin `.zip`, avisa y termina
@@ -110,3 +109,21 @@ y `init` son idempotentes; `create-admin` tolera admin existente; la conexión
 
 Roles y RLS por clínica (MA-7): [`etapa2/superset/rls/`](../../etapa2/superset/rls/).
 Datasets y gráficos (MA-5) siguen pendientes.
+
+## Reemplazo por la publicación real (Cristian)
+
+Cuando exista `jobs.publicacion.publicar` en el DAG:
+
+1. Parar consultas: `docker compose stop superset spark-thrift` (o `pause` del DAG).
+2. En Metastore / Thrift: `DROP DATABASE IF EXISTS analitica CASCADE` (solo el
+   fixture; no tocar `probe_e2_7` ni otras bases de prueba).
+3. En el volumen `mc_warehouse`, borrar **solo** `/data/warehouse/analitica`
+   generado por `publicar_fixture` (no `_estado/` ni lotes en `/data/raw`).
+4. Ejecutar el DAG (tarea `publicar`) o el CLI real con el lote correspondiente;
+   debe recrear las mismas tablas `analitica.*` sobre el warehouse.
+5. Reimportar assets MA-5 (mismos `.zip` en `etapa2/superset/assets/`).
+6. `./scripts/etapa2-test.sh` (o `.ps1`): pruebas U5/U6 y conciliación E2-9 en verde.
+7. `docker compose up -d superset spark-thrift`.
+
+Hasta entonces, `python -m jobs.indicadores.publicar_fixture` es el sustituto
+acordado (lote `fixture-control`, contadores alineados con `control/esperado.json`).

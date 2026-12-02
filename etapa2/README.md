@@ -44,7 +44,13 @@ docker compose --profile etl run --rm spark \
   python -m jobs.extraccion.extraer --lote auto
 docker compose --profile etl run --rm spark \
   python -m jobs.indicadores.verificar --esperado control/esperado.json
+docker compose --profile etl run --rm spark \
+  python -m jobs.indicadores.publicar_fixture
 ```
+
+`etapa2-up` ejecuta `publicar_fixture` al final (idempotente; dos corridas = mismo
+catálogo). Materializa `analitica.*` en Metastore desde el oráculo del control
+(lote `fixture-control`), con Parquet bajo `/data/warehouse/analitica/`.
 
 Prueba de la tarea `extraer` del DAG (Airflow real, no solo unittest):
 
@@ -62,8 +68,9 @@ docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore 
 
 ## Criterio rápido
 
-`etapa2-test` debe reportar `Ran 66 tests` y `OK` **sin** `skipped` en los
-`test_E2_9_*`. Si en el host Windows ves skips, estás fuera del contenedor.
+`etapa2-test` debe reportar `Ran 68 tests` y `OK` **sin** `skipped` en los
+`test_E2_9_*` ni en `test_E2_7_fixture_en_metastore_en_sesion_nueva`. Si en el
+host Windows ves skips, estás fuera del contenedor.
 
 ## Versiones fijadas (mínimo propio)
 

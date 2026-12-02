@@ -1,6 +1,7 @@
 """E2-9: cuatro indicadores Spark SQL contra esperado.json."""
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 import unittest
@@ -107,6 +108,59 @@ class IndicadoresSpark(unittest.TestCase):
         vacio = agregar.agregar_conteo(self._filas("a", "clinica-sur", "2026-11"))
         self.assertEqual(sum(vacio.values()), 0)
         self.assertIsNone(agregar.agregar_ausentismo(self._filas("b", "clinica-sur", "2026-11")))
+
+
+@unittest.skipUnless(os.environ.get("E2_INFRA") == "1", "omitido: E2_INFRA (scripts/etapa2-test)")
+class FixtureMetastoreE27(unittest.TestCase):
+    """Req: E2-7 — fixture materializado en Metastore y conciliación por catálogo."""
+
+    def test_E2_7_fixture_en_metastore_en_sesion_nueva(self):
+        from jobs.comun.spark import sesion_desde_warehouse
+        from jobs.comun.volumenes import Rutas
+        from jobs.indicadores import publicar_fixture
+        from jobs.indicadores import agregar, consultas
+
+        rutas = Rutas.desde_entorno()
+        hechos_oraculo = len(o.procesar()["hechos"])
+
+        spark_pub = sesion_desde_warehouse(rutas.warehouse, app="publicar-fixture")
+        try:
+            publicar_fixture.publicar(spark_pub, rutas)
+        finally:
+            spark_pub.stop()
+
+        spark = sesion_desde_warehouse(rutas.warehouse, app="e2-7-sesion-1")
+        try:
+            fila = spark.sql("SELECT COUNT(*) AS n FROM analitica.hecho_cita").collect()[0]
+            self.assertEqual(int(fila.n), hechos_oraculo)
+        finally:
+            spark.stop()
+
+        spark2 = sesion_desde_warehouse(rutas.warehouse, app="e2-7-sesion-2")
+        try:
+            spark2.sql("USE analitica")
+
+            def filas(letra: str, clinica: str, mes: str):
+                return agregar.filas_a_dicts(consultas.ejecutar(spark2, letra, clinica, mes))
+
+            for bloque in ESPERADO["indicadores"]:
+                clinica = bloque["clinica"]
+                mes = bloque["mes"]
+                self.assertEqual(agregar.agregar_conteo(filas("a", clinica, mes)), bloque["conteo"], (clinica, mes))
+                self.assertTrue(
+                    _casi_igual(bloque["ausentismo"], agregar.agregar_ausentismo(filas("b", clinica, mes))),
+                    (clinica, mes, "ausentismo"),
+                )
+                self.assertTrue(
+                    _casi_igual(bloque["cancelacion"], agregar.agregar_cancelacion(filas("c", clinica, mes))),
+                    (clinica, mes, "cancelacion"),
+                )
+                self.assertTrue(
+                    _casi_igual(bloque["anticipacion_horas"], agregar.agregar_anticipacion(filas("d", clinica, mes))),
+                    (clinica, mes, "anticipacion"),
+                )
+        finally:
+            spark2.stop()
 
 
 class VerificadorCli(unittest.TestCase):
