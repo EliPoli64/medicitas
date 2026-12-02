@@ -8,7 +8,7 @@ mismo movimiento. Plan y dueños: [`plan-trabajo.md`](plan-trabajo.md).
 |----|----------|-------|--------|
 | E0-1 | Esquema de extracción | Elías | **cerrado** |
 | E0-2 | Lote crudo y manifiesto | Elías | **cerrado** |
-| E0-3 | Estrella, catálogo y particiones | Cristian | propuesto (borrador en `plan-trabajo.md` §2.3) |
+| E0-3 | Estrella, catálogo y particiones | Cristian | **cerrado (diseño)**; DDL pendiente en CR-8 |
 | E0-4 | CLI y línea de contadores | Cristian | **cerrado para extracción** (transformación/publicación pendientes) |
 | E0-5 | Servicios, volúmenes y variables `ETL_*` | Matías | **cerrado (mínimo propio)**; se sustituye al llegar el Compose del docente |
 | E0-6 | Rol SQL `medicitas_etl` | Elías | **cerrado** |
@@ -62,6 +62,66 @@ $ETL_RAW_DIR/lotes/<loteId>/            # loteId = 20261130T100003123456Z (corte
 todos los campos, `estado == "completo"`, cada archivo del `sha256` existe y su
 hash coincide. Cualquier otra cosa no existe para el pipeline y se conserva para
 auditoría. `corteDesde` es `null` en la carga histórica.
+
+## E0-3 · Estrella, catálogo y particiones
+
+El diseño queda cerrado con los mismos objetos, grano, columnas y particiones de
+`plan-trabajo.md` §2.3. CR-3 construye las primeras dimensiones como DataFrames;
+la escritura Parquet, el DDL y el registro en Hive Metastore siguen siendo CR-8.
+
+| Objeto Hive | Grano | Columnas | Partición |
+|---|---|---|---|
+| `analitica.hecho_cita` | una fila por cita | `cita_sk`, `cita_id`, `clinica_id`, `clinica_sk`, `profesional_sk`, `servicio_sk`, `fecha_creacion_sk`, `fecha_atencion_sk`, `cita_origen_id`, `estado`, `version_aplicada`, `creado_en`, `inicio`, `fin`, `duracion_minutos`, `horas_anticipacion` | `anio/mes` enteros de `inicio` en `America/Costa_Rica` |
+| `analitica.dim_fecha` | un día | `fecha_sk`, `fecha`, `anio`, `mes`, `trimestre`, `dia_semana`, `es_fin_semana` | — |
+| `analitica.dim_clinica` | una clínica | `clinica_sk`, `clinica_id`, `identificador`, `nombre` | — |
+| `analitica.dim_servicio` | un servicio | `servicio_sk`, `servicio_id`, `clinica_id`, `nombre`, `duracion_minutos`, `especialidad` | — |
+| `analitica.dim_profesional` | una versión de profesional | `profesional_sk`, `profesional_id`, `clinica_id`, `especialidad`, `vigente_desde`, `vigente_hasta`, `es_actual` | — |
+| `analitica.ultima_carga` | última publicación | `lote_id`, `completado_en`, `leidas`, `validas`, `rechazadas`, `aplicadas` | — |
+
+### Claves sustitutas y roles de fecha
+
+Las claves de cita, clínica y servicio son cadenas de 16 hex calculadas con Spark,
+sin depender del orden del lote ni de una secuencia física:
+
+```sql
+substr(sha2(concat(clinica_id,'|',entidad_id),256),1,16)
+```
+
+`entidad_id` es `cita_id`, `servicio_id` o `clinica_id`, respectivamente; en
+`dim_clinica`, por tanto, la fórmula concatena dos veces `clinica_id`. Esta es la
+misma fórmula que usa el fixture actual de indicadores para esas entidades.
+
+`fecha_sk` es un entero `YYYYMMDD` del día en `America/Costa_Rica`; `fecha` es
+`date`, y `anio`, `mes`, `trimestre` y `dia_semana` son enteros. El día de semana
+es ISO (lunes=1, domingo=7) y `es_fin_semana` es booleano. `dim_fecha` cubre todos
+los días desde 2024-01-01 hasta 2027-12-31, ambos inclusive (1461 filas), aunque
+no haya hechos en esas fechas. `fecha_creacion_sk` y `fecha_atencion_sk` son dos
+roles de esta misma dimensión, calculados respectivamente desde `creado_en` e
+`inicio` convertidos a `America/Costa_Rica`.
+
+### Profesional SCD2
+
+`profesional_sk` identifica **una versión**, no solo al profesional, para que los
+joins existentes del hecho por `profesional_sk` no multipliquen filas:
+
+```sql
+substr(sha2(concat(clinica_id,'|',profesional_id,'|',unix_micros(vigente_desde)),256),1,16)
+```
+
+Spark calcula `unix_micros(vigente_desde)` sobre el timestamp UTC; el número no
+depende de la zona horaria de la sesión. Las vigencias son intervalos
+`[vigente_desde, vigente_hasta)`, sin solape; la versión actual tiene
+`vigente_hasta = NULL` y `es_actual = true`. El hecho que construirá CR-5 apuntará
+a la versión cuyo intervalo contiene `creado_en`, no necesariamente a la actual.
+
+El fixture actual de `jobs/indicadores/fixture.py` es deliberadamente una foto
+tipo 1: sirve para conciliar indicadores, pero no evidencia SCD2 ni implementa la
+clave por versión. No se modifica en CR-3; la historia real se implementará en
+CR-4.
+
+Estado operativo (no expuesto a Superset), en `$ETL_WAREHOUSE_DIR/_estado/`:
+`punto_control.json`, `lotes_aplicados.jsonl`, `publicacion.jsonl`,
+`cuarentena/<loteId>.parquet` y `generacion.json`.
 
 ## E0-4 · CLI y línea de resultado
 
@@ -149,6 +209,5 @@ los mismos volúmenes nombrados en esas rutas cuando existan en Compose.
 
 | Contrato | Qué falta | Dueño |
 |----------|-----------|-------|
-| E0-3 | Cerrar nombres, columnas y partición de la estrella | Cristian |
 | E0-4 | CLI de transformación y publicación | Cristian |
 | E0-5 (completo) | Metastore + Thrift + Superset (Compose docente o slice siguiente) | Matías |

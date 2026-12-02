@@ -54,10 +54,32 @@ Los conteos de `duplicados` y `obsoletas` corresponden a registros válidos y se
 mantienen separados de `rechazadas` y de la cuarentena. La prueba de repetición
 entre ejecuciones escribe y vuelve a leer las versiones publicadas en Parquet.
 
-### Límites de estos bloques
+## CR-3 · Dimensiones y calendario
 
-CR-1 y CR-2 están verificados como funciones Spark. Esta unidad no escribe
-hechos ni actualiza `version_aplicada`: todavía faltan la orquestación de
-`procesar`, la construcción de la estrella, la publicación, el CLI y la
-integración del DAG. E2-5, CA3 y CA5 permanecen parciales; no se afirma su
-comportamiento de punta a punta.
+`jobs/transformacion/dimensiones.py` ofrece `dim_clinica`, `dim_servicio` y
+`dim_fecha`, además del helper Spark `clave_tenant`. Las claves de clínica y
+servicio usan `substr(sha2(concat(clinica_id,'|',entidad_id),256),1,16)`; en
+clínica, `entidad_id = clinica_id`. Así se conservan al reconstruir desde el
+mismo snapshot, sin `hashlib` ni identificadores aleatorios en producción.
+
+`dim_clinica` y `dim_servicio` validan exactamente las columnas E0-1 y devuelven
+solo las columnas E0-3, una por `clinica_id` y por `(clinica_id, servicio_id)`,
+respectivamente. Repetir filas idénticas del snapshot no duplica la dimensión.
+`zona_horaria` se valida como parte de la entrada de clínicas, pero no forma
+parte de la salida E0-3.
+
+`dim_fecha` genera con Spark los 1461 días de 2024-01-01 a 2027-12-31, sin bucles
+Python por día ni depender de fechas presentes en hechos. `fecha_sk` es entero
+`YYYYMMDD`, `fecha` es `DateType`, el trimestre es 1–4, el día ISO es lunes=1 a
+domingo=7 y el fin de semana corresponde a sábado/domingo. La conversión de
+`creado_en` e `inicio` a sus roles de fecha y a las particiones `anio/mes` usa
+`America/Costa_Rica`, según E0-3.
+
+### Límites de CR-1 a CR-3
+
+CR-1, CR-2 y CR-3 están verificados como funciones Spark. CR-3 todavía no escribe
+Parquet, no registra Metastore y no agrega DDL; tampoco implementa profesional
+SCD2 (CR-4). Aún faltan los hechos, la orquestación de `procesar`, la publicación,
+el CLI y la integración del DAG. E2-5 y E2-7 permanecen parciales, igual que CA3
+y CA5; no se afirma que la estrella esté publicada ni un comportamiento de punta
+a punta.

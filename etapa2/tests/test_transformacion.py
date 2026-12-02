@@ -1,12 +1,13 @@
-"""E2-5/E2-3: validación, deduplicación y versiones con PySpark (CR-1/CR-2)."""
+"""E2-5/E2-3/E2-7: validación, deduplicación y dimensiones (CR-1/CR-2/CR-3)."""
 from __future__ import annotations
 
+import hashlib
 import platform
 import shutil
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
@@ -278,6 +279,117 @@ class ValidacionSpark(unittest.TestCase):
                 ],
                 [(c07["clinica"], c07["estado"], c07["version"])],
             )
+
+    def test_E2_7_claves_estables_entre_reconstrucciones(self):
+        from pyspark.sql.types import DateType, IntegerType
+
+        from jobs.transformacion import dimensiones
+
+        def sk_esperada(clinica_id, entidad_id):
+            return hashlib.sha256(f"{clinica_id}|{entidad_id}".encode()).hexdigest()[:16]
+
+        calendario = dimensiones.dim_fecha(self.spark)
+        self.assertEqual(
+            calendario.columns,
+            ["fecha_sk", "fecha", "anio", "mes", "trimestre", "dia_semana", "es_fin_semana"],
+        )
+        self.assertEqual(calendario.schema["fecha_sk"].dataType, IntegerType())
+        self.assertEqual(calendario.schema["fecha"].dataType, DateType())
+        self.assertEqual(calendario.count(), 1461)
+        self.assertEqual(calendario.orderBy("fecha_sk").first().fecha_sk, 20240101)
+        self.assertEqual(calendario.orderBy(calendario.fecha_sk.desc()).first().fecha_sk, 20271231)
+        claves_muestra = [20240101, 20240229, 20250705, 20271003, 20271231]
+        muestras = calendario.filter(calendario.fecha_sk.isin(*claves_muestra)).orderBy("fecha_sk")
+        self.assertEqual(
+            [tuple(fila) for fila in muestras.collect()],
+            [
+                (20240101, date(2024, 1, 1), 2024, 1, 1, 1, False),
+                (20240229, date(2024, 2, 29), 2024, 2, 1, 4, False),
+                (20250705, date(2025, 7, 5), 2025, 7, 3, 6, True),
+                (20271003, date(2027, 10, 3), 2027, 10, 4, 7, True),
+                (20271231, date(2027, 12, 31), 2027, 12, 4, 5, False),
+            ],
+        )
+
+        clinicas = _dataFrame(
+            self.spark,
+            "clinicas",
+            [
+                {
+                    "clinica_id": "clinica-norte",
+                    "identificador": "CN",
+                    "nombre": "Clínica Norte",
+                    "zona_horaria": "America/Costa_Rica",
+                },
+                {
+                    "clinica_id": "clinica-sur",
+                    "identificador": "CS",
+                    "nombre": "Clínica Sur",
+                    "zona_horaria": "America/Costa_Rica",
+                },
+            ],
+        )
+        servicios = _dataFrame(
+            self.spark,
+            "servicios",
+            [
+                {
+                    "servicio_id": "s1",
+                    "clinica_id": "clinica-norte",
+                    "nombre": "Consulta general",
+                    "duracion_minutos": 30,
+                    "especialidad": "medicina-general",
+                },
+                {
+                    "servicio_id": "s2",
+                    "clinica_id": "clinica-norte",
+                    "nombre": "Consulta especializada",
+                    "duracion_minutos": 45,
+                    "especialidad": "medicina-general",
+                },
+                {
+                    "servicio_id": "s3",
+                    "clinica_id": "clinica-sur",
+                    "nombre": "Pediatría",
+                    "duracion_minutos": 20,
+                    "especialidad": "pediatria",
+                },
+            ],
+        )
+
+        dim_clinicas = dimensiones.dim_clinica(clinicas)
+        clinicas_reconstruidas = dimensiones.dim_clinica(clinicas.unionByName(clinicas))
+        self.assertEqual(dim_clinicas.columns, ["clinica_sk", "clinica_id", "identificador", "nombre"])
+        self.assertEqual(dim_clinicas.count(), 2)
+        self.assertEqual(dim_clinicas.select("clinica_id").distinct().count(), 2)
+        self.assertEqual(
+            {(f.clinica_id, f.clinica_sk) for f in dim_clinicas.collect()},
+            {(cid, sk_esperada(cid, cid)) for cid in ("clinica-norte", "clinica-sur")},
+        )
+        self.assertEqual(
+            [f.asDict() for f in dim_clinicas.orderBy("clinica_id").collect()],
+            [f.asDict() for f in clinicas_reconstruidas.orderBy("clinica_id").collect()],
+        )
+
+        dim_servicios = dimensiones.dim_servicio(servicios)
+        servicios_reconstruidos = dimensiones.dim_servicio(servicios.unionByName(servicios))
+        self.assertEqual(
+            dim_servicios.columns,
+            ["servicio_sk", "servicio_id", "clinica_id", "nombre", "duracion_minutos", "especialidad"],
+        )
+        self.assertEqual(dim_servicios.count(), 3)
+        self.assertEqual(dim_servicios.select("clinica_id", "servicio_id").distinct().count(), 3)
+        self.assertEqual(
+            {(f.clinica_id, f.servicio_id, f.servicio_sk) for f in dim_servicios.collect()},
+            {
+                (f.clinica_id, f.servicio_id, sk_esperada(f.clinica_id, f.servicio_id))
+                for f in servicios.collect()
+            },
+        )
+        self.assertEqual(
+            [f.asDict() for f in dim_servicios.orderBy("clinica_id", "servicio_id").collect()],
+            [f.asDict() for f in servicios_reconstruidos.orderBy("clinica_id", "servicio_id").collect()],
+        )
 
 
 if __name__ == "__main__":

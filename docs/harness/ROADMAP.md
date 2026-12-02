@@ -115,6 +115,7 @@ Detalle y ejemplos en [`docs/etapa2/contratos.md`](../etapa2/contratos.md).
 | Versión por cita en el OLTP | `version bigint` en `"Cita"`, +1 dentro de `app."prepararCita"` en la misma transacción (mig. 08) |
 | Corte incremental | Candado `SHARE` sobre `"Cita"`, `clock_timestamp()` como tope, cursor `(actualizadoEn, id)` por keyset; punto de control aparte del estado de aplicación |
 | Publicación de particiones | Hecho por mes de `inicio`; reescritura en staging y registro de publicación (pendiente de B) |
+| Estrella E0-3 | Diseño cerrado en `contratos.md`; CR-3 conforma dimensiones en DataFrames, sin publicación ni DDL |
 
 Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo`.
 
@@ -128,7 +129,7 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-4 | Carga histórica e incremental sin huecos | Fila en ambas cargas = un hecho | pendiente |
 | E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | parcial: CR-1+CR-2 verificados en funciones Spark (4 tests Docker); falta `procesar`/publicación |
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | parcial: DAG + test estructural; falta worker en Compose y corrida real |
-| E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva | pendiente |
+| E2-7 | Estrella en Parquet y Metastore | `test_E2_7_claves_estables_entre_reconstrucciones`; falta consulta por nombre en sesión nueva | parcial: CR-3 verificado (calendario, clínica y servicio como DataFrames); faltan SCD2 CR-4 y Parquet/Metastore/DDL CR-8 |
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente (`TestE2_8_*` cubre la reprogramación en el origen) |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (SQL+CLI; tests vía `etapa2-test.sh`; dashboard pendiente) |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | pendiente |

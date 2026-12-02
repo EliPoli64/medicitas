@@ -66,8 +66,10 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   Windows los tests siguen en skip a propósito).
 - CR-1/CR-2: validación E0-1, referencias y cuarentena; dedup exacto y por
   `(clinica_id, cita_id)`, última versión del lote y descarte de versiones `<=`
-  las publicadas. `test_transformacion.py` (4 tests en Docker, sin skips);
-  E2-5/CA3/CA5 parciales hasta orquestar procesamiento y publicación.
+  las publicadas. E2-5/CA3/CA5 parciales hasta orquestar y publicar.
+- CR-3: claves tenant estables, clínica/servicio desde snapshots y calendario
+  2024–2027 en `dimensiones.py`. `test_transformacion.py` (5 tests en Docker);
+  E2-7 parcial hasta profesional SCD2 (CR-4) y Parquet/Metastore/DDL (CR-8).
 
 ## Bitácora
 
@@ -98,3 +100,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-02 | Airflow Compose + `extraer` real (1597) | E2-6, MA-6 | `airflow tasks test` + `etapa2-test` 64 OK | (docs; ver `git log`) |
 | 2026-12-02 | CR-1: validación y cuarentena PySpark | E2-5, CA5 | `etapa2-test` 66 OK; gate en contenedor Go | (este commit) |
 | 2026-12-02 | CR-2: dedup y versiones entre ejecuciones | E2-3, E2-5, CA3, CA5 | suite Spark 68 OK (contenedor, 0 skips) | (este commit) |
+| 2026-12-02 | CR-3: dimensiones conformadas y calendario | E2-7 (parcial) | suite Spark 69 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
