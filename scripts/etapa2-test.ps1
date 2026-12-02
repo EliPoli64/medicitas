@@ -12,6 +12,10 @@ Write-Host '== build spark (perfil etl) =='
 docker compose --profile etl build spark
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+Write-Host '== metastore (E2-11) =='
+docker compose up -d --wait metastore-db hive-metastore
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 Write-Host '== unittest en contenedor =='
-docker compose --profile etl run --rm --no-deps spark python -m unittest discover -s tests -v
+docker compose --profile etl run --rm --no-deps -e E2_INFRA=1 -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest discover -s tests -v
 exit $LASTEXITCODE

@@ -11,7 +11,8 @@ JDK/Hadoop/PySpark: las pruebas Spark corren en el servicio `spark`.
 | `etl-init` + volúmenes `mc_raw` / `mc_warehouse` | MA-1 lite |
 | Servicio `spark` (jobs y tests) | MA-1 lite |
 | Servicio `airflow` (2.10.4, SequentialExecutor + SQLite, puerto 8081) | MA-1 lite: DAG `etl_medicitas` carga sin errores; tarea `extraer` probada en real (1597 leídas) |
-| Hive Metastore, Spark Thrift, Superset | pendiente (siguiente slice MA-1) |
+| `metastore-db` + `hive-metastore` (`apache/hive:3.1.3`, Thrift 9083, sin puerto de host) | MA-1: metadatos en Postgres (`mc_metastore`); la URI del warehouse es `/data/warehouse` y el metastore no monta ese volumen |
+| Spark Thrift, Superset | pendiente (siguiente slice MA-1) |
 
 Contrato de rutas y variables: [`docs/etapa2/contratos.md`](../docs/etapa2/contratos.md) (E0-5).
 Rutas en código: `jobs/comun/volumenes.py` (`/data/raw`, `/data/warehouse`).
@@ -55,7 +56,7 @@ Limpieza de volúmenes ETL (cuidado: borra lotes y warehouse):
 
 ```bash
 docker compose --profile etl down
-docker volume rm medicitas_mc_raw medicitas_mc_warehouse   # nombre según COMPOSE_PROJECT_NAME
+docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore   # nombre según COMPOSE_PROJECT_NAME
 ```
 
 ## Criterio rápido
@@ -65,8 +66,13 @@ docker volume rm medicitas_mc_raw medicitas_mc_warehouse   # nombre según COMPO
 
 ## Versiones fijadas (mínimo propio)
 
-- Python 3.11, OpenJDK 17, PySpark 3.5.10, JDBC PostgreSQL 42.7.4
-- Imagen: `etapa2/Dockerfile`
+- Python 3.11, OpenJDK 17, PySpark 3.5.10, JDBC PostgreSQL 42.7.4 en las
+  imágenes que construimos (`etapa2/Dockerfile`: `spark` y `airflow`).
+- Hive Metastore: imagen oficial `apache/hive:3.1.3`. Trae **JDK 8** propio;
+  el JDK 17 no aplica a esa imagen (excepción aceptada: Hive 4 no sirve de
+  metastore para Spark 3.5).
+- `metastore-db`: Postgres 13. El JDBC que trae la imagen Hive es 9.4 y solo
+  autentica con md5; un Postgres más nuevo (SCRAM) no conecta.
 
-Cuando llegue el Compose del docente, se alinean estas versiones y se añaden
-Metastore/Thrift/Superset sin cambiar las rutas `/data/raw` y `/data/warehouse`.
+Cuando llegue el Compose del docente, se alinean estas versiones sin cambiar
+las rutas `/data/raw` y `/data/warehouse`.

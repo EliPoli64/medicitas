@@ -15,6 +15,12 @@ fi
 echo "== build spark (perfil etl) =="
 docker compose --profile etl build spark
 
+echo "== metastore (E2-11) =="
+docker compose up -d --wait metastore-db hive-metastore
+
 echo "== unittest en contenedor =="
-docker compose --profile etl run --rm --no-deps spark \
+docker compose --profile etl run --rm --no-deps \
+  -e E2_INFRA=1 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  spark \
   python -m unittest discover -s tests -v

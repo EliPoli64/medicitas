@@ -102,32 +102,37 @@ Nunca `0` con el trabajo a medias. Implementación: `jobs/comun/salida.py`.
 ## E0-5 · Infraestructura (mínimo propio)
 
 Hasta que llegue el Compose del docente, MediCitas usa este mínimo en el
-mismo [`docker-compose.yml`](../../docker-compose.yml). Metastore, Thrift y
-Superset **no** están aquí. Airflow está en el mínimo de SequentialExecutor
-y SQLite local (`mc_airflow`). El resto se añade en el siguiente slice o se
-reemplaza con el stack oficial.
+mismo [`docker-compose.yml`](../../docker-compose.yml). `metastore-db` y
+`hive-metastore` están **implementados mínimo propio** (E2-11): Postgres solo
+de metadatos, Thrift 9083 sin puerto de host, `hive.metastore.warehouse.dir=/data/warehouse`
+como URI (el metastore no monta el warehouse). Thrift SQL y Superset **no**
+están aquí. Airflow está en el mínimo de SequentialExecutor y SQLite local
+(`mc_airflow`). El resto se añade en el siguiente slice o se reemplaza con el
+stack oficial.
 
 | Pieza | Valor |
 |-------|--------|
-| Volúmenes | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse`, `mc_airflow` → `/data/airflow` |
+| Volúmenes | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse`, `mc_airflow` → `/data/airflow`, `mc_metastore` (datos de `metastore-db`) |
 | Rutas | `ETL_RAW_DIR`, `ETL_WAREHOUSE_DIR`, `ETL_ESTADO_DIR` (ver `jobs/comun/volumenes.py`) |
 | Rol ETL | `etl-init` hace `ALTER ROLE medicitas_etl WITH LOGIN PASSWORD …` desde `ETL_DB_PASSWORD` |
 | Jobs/pruebas | servicio `spark` (perfil `etl`): JDK 17 + Python 3.11 + PySpark 3.5.10 + JDBC |
 | DSN | `ETL_DB_DSN=postgres://medicitas_etl:<clave>@db:5432/<POSTGRES_DB>` |
 | Scripts | `etapa2-up` / `etapa2-test` (`.sh` en Bash; `.ps1` en PowerShell) |
 
-Variables del esqueleto en `.env.example` (sin servicio en Compose aún, salvo
-Airflow): `THRIFT_PORT`, `SUPERSET_PORT`, `SUPERSET_SECRET_KEY`,
-`METASTORE_DB_PASSWORD`, `AIRFLOW_PORT`, `AIRFLOW_ADMIN_USERNAME`,
-`AIRFLOW_ADMIN_PASSWORD`.
+Variables en `.env.example`. Ya tienen servicio: `METASTORE_DB_USER` (def.
+`hive`), `METASTORE_DB_NAME` (def. `metastore`), `METASTORE_DB_PASSWORD` y las
+de Airflow. Siguen sin servicio: `THRIFT_PORT`, `SUPERSET_PORT`,
+`SUPERSET_SECRET_KEY`.
 
 ### Esqueleto completo (pendiente del Compose del docente)
 
 Los **nombres de servicio**, **puertos de host** (variables en `.env.example`) y
 **volúmenes** siguientes son el contrato E0-5 para MA-1 y el stack completo de
-Etapa 2. Metastore, Thrift y Superset **siguen en esqueleto** (no están en
-Compose). `airflow` está **implementado mínimo (SequentialExecutor + SQLite
-local)**. Cuando llegue el Compose del docente se pueden ajustar versiones,
+Etapa 2. `metastore-db` y `hive-metastore` están **implementados mínimo propio**
+(`apache/hive:3.1.3`, esquema idempotente con `schematool -info` o
+`-initSchema`). `spark-thrift` y `superset` **siguen en esqueleto**. `airflow`
+está **implementado mínimo (SequentialExecutor + SQLite local)**. Cuando
+llegue el Compose del docente se pueden ajustar versiones,
 imágenes y healthchecks, **no** los nombres de servicio, ni los valores
 contractuales de `${THRIFT_PORT}`, `${SUPERSET_PORT}` y `${AIRFLOW_PORT}`, ni las
 rutas de montaje `/data/raw` y `/data/warehouse` (alineadas con
@@ -135,8 +140,8 @@ rutas de montaje `/data/raw` y `/data/warehouse` (alineadas con
 
 | Servicio (nombre fijo) | Rol | Puerto host | Volúmenes / montajes |
 |------------------------|-----|-------------|----------------------|
-| `metastore-db` | Postgres solo metadatos Hive | — (red interna) | `mc_metastore` |
-| `hive-metastore` | Thrift API del metastore Hive | — (red interna) | usa `metastore-db`; credencial `METASTORE_DB_PASSWORD` |
+| `metastore-db` | Postgres solo metadatos Hive. **Implementado mínimo propio** | — (red interna) | `mc_metastore` |
+| `hive-metastore` | Thrift API del metastore Hive (9083). **Implementado mínimo propio** | — (red interna) | usa `metastore-db`; credencial `METASTORE_DB_PASSWORD`; URI `hive.metastore.warehouse.dir=/data/warehouse` (sin montar el volumen) |
 | `spark-thrift` | HiveServer2 sobre Spark (SQL analítico) | `${THRIFT_PORT}` (def. 10000) | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse` (igual que jobs) |
 | `superset` | Tableros Superset | `${SUPERSET_PORT}` (def. 8088) | `mc_superset`; `SUPERSET_SECRET_KEY` |
 | `airflow` | Orquestación de DAGs. **Implementado mínimo (SequentialExecutor + SQLite local)** | `${AIRFLOW_PORT}` (def. **8081**; ≠ `API_PORT` 8080) | `mc_airflow` → `/data/airflow`; DAGs en `/opt/etapa2/airflow/dags`; comparte `mc_raw` y `mc_warehouse` |
@@ -151,4 +156,4 @@ los mismos volúmenes nombrados en esas rutas cuando existan en Compose.
 |----------|-----------|-------|
 | E0-3 | Cerrar nombres, columnas y partición de la estrella | Cristian |
 | E0-4 | CLI de transformación y publicación | Cristian |
-| E0-5 (completo) | Metastore + Thrift + Superset (Compose docente o slice siguiente) | Matías |
+| E0-5 (completo) | Thrift + Superset (el metastore ya está en el mínimo propio) | Matías |
