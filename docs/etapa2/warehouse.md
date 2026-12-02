@@ -75,11 +75,21 @@ domingo=7 y el fin de semana corresponde a sábado/domingo. La conversión de
 `creado_en` e `inicio` a sus roles de fecha y a las particiones `anio/mes` usa
 `America/Costa_Rica`, según E0-3.
 
-### Límites de CR-1 a CR-3
+## CR-4 · Profesional SCD2
 
-CR-1, CR-2 y CR-3 están verificados como funciones Spark. CR-3 todavía no escribe
-Parquet, no registra Metastore y no agrega DDL; tampoco implementa profesional
-SCD2 (CR-4). Aún faltan los hechos, la orquestación de `procesar`, la publicación,
-el CLI y la integración del DAG. E2-5 y E2-7 permanecen parciales, igual que CA3
-y CA5; no se afirma que la estrella esté publicada ni un comportamiento de punta
-a punta.
+`jobs/transformacion/scd2.py` construye una versión por cambio de especialidad
+para cada `(clinica_id, profesional_id)`. Usa vigencias `[desde, hasta)`, una
+sola versión actual y una SK por versión derivada de clínica, profesional e
+inicio. Las repeticiones no agregan historia y la reconstrucción conserva las
+claves. `asociar_profesional` enlaza cada cita por `creado_en`, sin trasladarla
+a la versión actual cuando solo cambia su estado. Algoritmo, pruebas y límites:
+[`scd2.md`](scd2.md).
+
+### Límites de CR-1 a CR-4
+
+CR-1 a CR-4 están verificados como funciones Spark. Las dimensiones todavía no
+escriben Parquet, no registran Metastore y no agregan DDL. Aún faltan los hechos
+(CR-5), la orquestación de `procesar`, la publicación, el CLI y la integración
+del DAG. E2-5, E2-7 y R7 permanecen parciales, igual que CA3 y CA5; no se afirma
+persistencia dimensional, integración con hechos, una estrella publicada ni un
+comportamiento de punta a punta.

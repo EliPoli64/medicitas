@@ -68,8 +68,11 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   `(clinica_id, cita_id)`, última versión del lote y descarte de versiones `<=`
   las publicadas. E2-5/CA3/CA5 parciales hasta orquestar y publicar.
 - CR-3: claves tenant estables, clínica/servicio desde snapshots y calendario
-  2024–2027 en `dimensiones.py`. `test_transformacion.py` (5 tests en Docker);
-  E2-7 parcial hasta profesional SCD2 (CR-4) y Parquet/Metastore/DDL (CR-8).
+  2024–2027 en `dimensiones.py`.
+- CR-4: historia SCD2 de especialidad, SK por versión, vigencias sin solape y
+  asociación de citas por `creado_en` en `scd2.py`. `test_transformacion.py`
+  (9 tests en Docker); E2-7/R7 parciales hasta Parquet/Metastore/DDL e
+  integración con hechos. No hay persistencia dimensional ni pipeline completo.
 
 ## Bitácora
 
@@ -101,3 +104,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-02 | CR-1: validación y cuarentena PySpark | E2-5, CA5 | `etapa2-test` 66 OK; gate en contenedor Go | (este commit) |
 | 2026-12-02 | CR-2: dedup y versiones entre ejecuciones | E2-3, E2-5, CA3, CA5 | suite Spark 68 OK (contenedor, 0 skips) | (este commit) |
 | 2026-12-02 | CR-3: dimensiones conformadas y calendario | E2-7 (parcial) | suite Spark 69 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
+| 2026-12-02 | CR-4: profesional SCD2 y asociación histórica | E2-7, R7 (parciales) | suite Spark 73 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |

@@ -1,4 +1,4 @@
-"""E2-5/E2-3/E2-7: validación, deduplicación y dimensiones (CR-1/CR-2/CR-3)."""
+"""E2-5/E2-3/E2-7: validación, deduplicación, dimensiones y SCD2 (CR-1 a CR-4)."""
 from __future__ import annotations
 
 import hashlib
@@ -94,6 +94,17 @@ def _profesionales_control() -> list[dict]:
     for fila in filas:
         fila["activo"] = True
     return filas
+
+
+def _profesionales_snapshots() -> list[dict]:
+    filas = o.leer("profesionales_lote1.csv") + o.leer("profesionales_lote2.csv")
+    for fila in filas:
+        fila["activo"] = True
+    return filas
+
+
+def _micros(texto: str) -> int:
+    return int(datetime.fromisoformat(texto).timestamp() * 1_000_000)
 
 
 @unittest.skipUnless(not _MOTIVO_SKIP, f"omitido: {', '.join(_MOTIVO_SKIP)}")
@@ -390,6 +401,190 @@ class ValidacionSpark(unittest.TestCase):
             [f.asDict() for f in dim_servicios.orderBy("clinica_id", "servicio_id").collect()],
             [f.asDict() for f in servicios_reconstruidos.orderBy("clinica_id", "servicio_id").collect()],
         )
+
+
+@unittest.skipUnless(not _MOTIVO_SKIP, f"omitido: {', '.join(_MOTIVO_SKIP)}")
+class Scd2Spark(unittest.TestCase):
+    """Req: SCD2 — historia de especialidad y asociación por creación de cita."""
+
+    @classmethod
+    def setUpClass(cls):
+        from jobs.transformacion import dedup, scd2
+        from jobs.comun.spark import sesion_prueba
+
+        cls.spark = sesion_prueba("medicitas-scd2")
+        cls.snapshots = _dataFrame(cls.spark, "profesionales", _profesionales_snapshots())
+        primero = dedup.deduplicar(_validar_lote(cls.spark, "citas_lote1.csv"))
+        publicados = primero.vigentes.select(
+            "clinica_id",
+            "cita_id",
+            primero.vigentes["version"].alias("version_aplicada"),
+        )
+        segundo = dedup.deduplicar(
+            _validar_lote(cls.spark, "citas_lote2.csv"), publicados
+        )
+        cls.citas = dedup.deduplicar(
+            primero.vigentes.unionByName(segundo.vigentes)
+        ).vigentes
+        cls.versiones = scd2.construir_versiones(cls.snapshots)
+        cls.snapshots.cache()
+        cls.citas.cache()
+        cls.versiones.cache()
+        cls.citas.count()
+        cls.versiones.count()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.spark.stop()
+
+    def test_SCD2_el_cambio_repetido_no_crea_otra_version(self):
+        from pyspark.sql import functions as F
+
+        from jobs.transformacion import scd2
+
+        self.assertEqual(
+            self.versiones.columns,
+            [
+                "profesional_sk",
+                "profesional_id",
+                "clinica_id",
+                "especialidad",
+                "vigente_desde",
+                "vigente_hasta",
+                "es_actual",
+            ],
+        )
+        conteos = {
+            f.profesional_id: f.total
+            for f in self.versiones.groupBy("profesional_id").count().withColumnRenamed("count", "total").collect()
+        }
+        self.assertEqual(conteos, {"p1": 1, "p2": 2, "p3": 1, "p4": 1})
+
+        repetidas = scd2.construir_versiones(
+            self.snapshots.unionByName(self.snapshots)
+        )
+        orden = ["clinica_id", "profesional_id", "vigente_desde"]
+        self.assertEqual(
+            [f.asDict() for f in repetidas.orderBy(*orden).collect()],
+            [f.asDict() for f in self.versiones.orderBy(*orden).collect()],
+        )
+
+        esperado = o.esperado()["scd2"]["p2"]
+        filas = (
+            self.versiones.filter(self.versiones.profesional_id == "p2")
+            .orderBy("vigente_desde")
+            .select(
+                "profesional_sk",
+                "especialidad",
+                F.unix_micros("vigente_desde").alias("desde"),
+                F.unix_micros("vigente_hasta").alias("hasta"),
+                "es_actual",
+            )
+            .collect()
+        )
+        self.assertEqual(len(filas), len(esperado))
+        for fila, version in zip(filas, esperado):
+            self.assertEqual(fila.especialidad, version["especialidad"])
+            self.assertEqual(fila.desde, _micros(version["desde"]))
+            self.assertEqual(
+                fila.hasta,
+                None if version["hasta"] is None else _micros(version["hasta"]),
+            )
+            self.assertEqual(fila.es_actual, version["actual"])
+            sk = hashlib.sha256(
+                f"clinica-norte|p2|{_micros(version['desde'])}".encode()
+            ).hexdigest()[:16]
+            self.assertEqual(fila.profesional_sk, sk)
+
+    def test_SCD2_vigencias_sin_solape_y_una_sola_actual(self):
+        from pyspark.sql import functions as F
+
+        filas = (
+            self.versiones.orderBy("clinica_id", "profesional_id", "vigente_desde")
+            .select(
+                "clinica_id",
+                "profesional_id",
+                F.unix_micros("vigente_desde").alias("desde"),
+                F.unix_micros("vigente_hasta").alias("hasta"),
+                "es_actual",
+            )
+            .collect()
+        )
+        por_clave = {}
+        for fila in filas:
+            por_clave.setdefault((fila.clinica_id, fila.profesional_id), []).append(fila)
+
+        self.assertEqual(len(por_clave), 4)
+        for versiones in por_clave.values():
+            self.assertEqual(sum(f.es_actual for f in versiones), 1)
+            for anterior, siguiente in zip(versiones, versiones[1:]):
+                self.assertIsNotNone(anterior.hasta)
+                self.assertLess(anterior.desde, anterior.hasta)
+                self.assertEqual(anterior.hasta, siguiente.desde)
+                self.assertFalse(anterior.es_actual)
+            self.assertIsNone(versiones[-1].hasta)
+            self.assertTrue(versiones[-1].es_actual)
+
+    def test_SCD2_cada_cita_conserva_la_especialidad_de_su_creacion(self):
+        from jobs.transformacion import scd2
+
+        asociadas = scd2.asociar_profesional(self.citas, self.versiones)
+        esperado = o.esperado()
+        self.assertEqual(asociadas.count(), esperado["lotes"]["hechos"])
+        self.assertEqual(
+            asociadas.columns,
+            list(esquema.columnas_exigidas("citas")) + ["profesional_sk"],
+        )
+        self.assertEqual(
+            asociadas.filter(asociadas.profesional_sk.isNotNull()).count(),
+            esperado["lotes"]["hechos"],
+        )
+
+        detalle = asociadas.join(
+            self.versiones.select("profesional_sk", "especialidad"),
+            "profesional_sk",
+            "left",
+        )
+        filas = {
+            f.cita_id: f
+            for f in detalle.filter(detalle.cita_id.isin("c03", "c04", "c05")).collect()
+        }
+        self.assertEqual(
+            {cita_id: fila.especialidad for cita_id, fila in filas.items()},
+            esperado["scd2"]["citas"],
+        )
+        self.assertEqual(filas["c03"].profesional_sk, filas["c04"].profesional_sk)
+        self.assertNotEqual(filas["c04"].profesional_sk, filas["c05"].profesional_sk)
+
+    def test_SCD2_cambiar_el_estado_no_mueve_la_cita_a_la_version_actual(self):
+        from pyspark.sql import functions as F
+
+        from jobs.transformacion import scd2
+
+        crudas = [f for f in _citas_control() if f["cita_id"] == "c04"]
+        self.assertEqual([f["estado"] for f in crudas], ["reservada", "reprogramada"])
+        citas = _dataFrame(self.spark, "citas", crudas)
+        creados = [f[0] for f in citas.select(F.unix_micros("creado_en")).distinct().collect()]
+        self.assertEqual(creados, [_micros(crudas[0]["creado_en"])])
+        cambio = o.esperado()["scd2"]["p2"][0]["hasta"]
+        self.assertLess(creados[0], _micros(cambio))
+
+        asociadas = scd2.asociar_profesional(citas, self.versiones)
+        detalle = asociadas.join(
+            self.versiones.select("profesional_sk", "especialidad", "es_actual"),
+            "profesional_sk",
+            "left",
+        )
+        filas = detalle.orderBy("version").collect()
+        self.assertEqual(len(filas), 2)
+        self.assertEqual([f.estado for f in filas], ["reservada", "reprogramada"])
+        self.assertEqual(len({f.profesional_sk for f in filas}), 1)
+        self.assertEqual([f.especialidad for f in filas], ["medicina-general"] * 2)
+        self.assertEqual([f.es_actual for f in filas], [False, False])
+        actual = self.versiones.filter(
+            (self.versiones.profesional_id == "p2") & self.versiones.es_actual
+        ).first()
+        self.assertNotEqual(filas[0].profesional_sk, actual.profesional_sk)
 
 
 if __name__ == "__main__":
