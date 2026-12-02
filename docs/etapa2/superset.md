@@ -52,3 +52,47 @@ El job `python -m jobs.indicadores.verificar` (desde `etapa2/`) compara estos
 resultados con `control/esperado.json`, incluyendo periodos vacíos
 (`clinica-sur` 2026-11) y periodos solo con reprogramada (`clinica-este`
 2026-10), donde las tasas deben ser `NULL` y nunca `0` engañoso.
+
+## Arranque (MA-2)
+
+Script: [`etapa2/superset/bootstrap.sh`](../../etapa2/superset/bootstrap.sh).
+Se ejecuta **dentro del contenedor** del servicio `superset` cuando E0-5 esté
+cableado en Compose (hoy el servicio aún no está implementado).
+
+### Pasos
+
+1. `superset db upgrade` — esquema de metadatos al día.
+2. `superset fab create-admin` — usuario desde entorno (`SUPERSET_ADMIN_USERNAME`,
+   `SUPERSET_ADMIN_PASSWORD`; defectos `admin`/`admin` solo en local). Si el
+   usuario ya existe, el script **sigue** (idempotente).
+3. `superset init` — roles y permisos por defecto de FAB.
+4. Por cada `*.zip` en [`etapa2/superset/assets/`](../../etapa2/superset/assets/):
+   `superset import-dashboards -p <zip>`, o `superset import-directory` tras
+   descomprimir si el export no admite import directo. Sin `.zip`, avisa y termina
+   con código 0 (assets pendientes de MA-5).
+
+### Idempotencia
+
+Reiniciar el contenedor y volver a ejecutar el bootstrap es seguro: `db upgrade`
+y `init` son idempotentes; `create-admin` tolera admin existente; la importación
+de assets puede repetirse (convención: un zip versionado por entrega de MA-5).
+
+### Variables (defectos locales, sin secretos en repo)
+
+| Variable | Defecto | Uso |
+|----------|---------|-----|
+| `SUPERSET_ADMIN_USERNAME` | `admin` | Cuenta inicial |
+| `SUPERSET_ADMIN_PASSWORD` | `admin` | Solo desarrollo local |
+| `SUPERSET_ADMIN_EMAIL` | `admin@localhost` | Email del admin |
+| `SUPERSET_ASSETS_DIR` | `etapa2/superset/assets` | Carpeta de zips |
+
+Roles y RLS por clínica (MA-7): [`etapa2/superset/rls/`](../../etapa2/superset/rls/).
+
+### Qué falta para ejecutarlo de verdad
+
+- Servicio `superset` en `docker-compose.yml` (contrato E0-5): imagen, volumen
+  `mc_superset`, `SUPERSET_SECRET_KEY`, puerto `${SUPERSET_PORT}`.
+- Conexión Hive/Thrift al warehouse y datasets publicados (frente B + MA-5).
+
+Hasta entonces, el esqueleto documenta el flujo; la verificación local del
+script es solo sintaxis (`bash -n`), no una corrida contra Superset.
