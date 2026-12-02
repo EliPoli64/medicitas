@@ -34,6 +34,8 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   publica dos lotes reales, concilia los cuatro indicadores contra el oráculo y
   prueba idempotencia, filas ajenas, cambio de partición, corte a mitad, bloqueo
   de lectores, reintento y `--dry-run`; no sustituye una corrida real de Airflow.
+  `test_catalogo.py` aplica el DDL, registra particiones y consulta por nombre en
+  una segunda sesión con Derby embebido; no simula el Metastore compartido.
   Correr con
   `./scripts/etapa2-test.sh` (o el equivalente Compose). Un `skip` en Windows **no** cierra
   E2-5/E2-9.

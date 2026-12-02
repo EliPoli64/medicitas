@@ -143,3 +143,9 @@ Síntoma: la conciliación de indicadores devolvía todos los conteos en cero tr
 Causa: `_clinicas_control()` usaba `identificador` "CN"/"CS"/"CE", pero el oráculo y el seed usan el slug (`clinica-norte`).
 Arreglo: el fixture usa el mismo `identificador` que el seed; la consulta filtra por `dim_clinica.identificador`.
 Guard: cualquier fixture que alimente indicadores debe conservar los valores del seed, no inventar códigos.
+
+## 2026-12-02 — Derby no crea una base sobre un directorio existente
+Síntoma: `enableHiveSupport()` fallaba con `XJ041` al abrir el metastore embebido.
+Causa: la sesión creaba con `mkdir` el directorio que Derby usa como base de datos.
+Arreglo: crear solo el padre y dejar que Derby cree el directorio; `ETL_METASTORE_DIR` queda documentado.
+Guard: no hacer `mkdir` del directorio de la base Derby; en producción usar el Metastore compartido.

@@ -71,8 +71,9 @@ CR-4 añade la historia de profesional y CR-5 integra el hecho con esas
 dimensiones, sin cambiar las columnas ni las interfaces de este contrato. CR-6
 ya materializa hechos nuevos y las cuatro dimensiones completas en el directorio
 preparado descrito en [`warehouse.md`](warehouse.md#cr-6--carga-histórica-e-incremental).
-CR-7 publica esa estrella en Parquet por partición; el DDL y el registro en Hive
-Metastore siguen pendientes (CR-8).
+CR-7 publica esa estrella en Parquet por partición y CR-8 agrega el DDL en
+`etapa2/ddl/` con registro idempotente de particiones; el Metastore compartido y
+Superset siguen a cargo de MA-1/MA-2.
 
 | Objeto Hive | Grano | Columnas | Partición |
 |---|---|---|---|
@@ -142,6 +143,7 @@ staging en `<warehouse>/_publicacion/`.
 python -m jobs.extraccion.extraer    --lote <id|auto> --desde <iso>
 python -m jobs.transformacion.procesar --lote <id>
 python -m jobs.publicacion.publicar    --lote <id> [--dry-run]
+python -m jobs.catalogo.registrar      [--particiones 2026-10,2026-11]
 python -m jobs.indicadores.verificar   --esperado control/esperado.json  # C (cwd etapa2/)
 ```
 

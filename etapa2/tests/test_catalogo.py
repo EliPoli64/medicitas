@@ -1,0 +1,132 @@
+"""E2-7/CA1: DDL externo, particiones y consulta por nombre en sesión nueva."""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+TESTS = Path(__file__).resolve().parent
+ETAPA2 = TESTS.parent
+if str(ETAPA2) not in sys.path:
+    sys.path.insert(0, str(ETAPA2))
+if str(TESTS) not in sys.path:
+    sys.path.insert(0, str(TESTS))
+
+import test_procesar as proc
+import test_transformacion as base
+
+from jobs.catalogo import registrar
+from jobs.comun import spark as spark_comun
+from jobs.comun.volumenes import Rutas
+
+_OMITIR = base._MOTIVO_SKIP
+
+
+class DdlDelCatalogo(unittest.TestCase):
+    def setUp(self):
+        self.rutas = Rutas(
+            raw=Path("raw"), warehouse=Path("warehouse"), estado=Path("estado")
+        )
+
+    def test_E2_7_ddl_externo_completo_e_idempotente(self):
+        sql = " ".join(registrar.sentencias("01_metastore.sql", self.rutas))
+        self.assertIn("CREATE DATABASE IF NOT EXISTS analitica", sql)
+        self.assertEqual(
+            sql.count("CREATE EXTERNAL TABLE IF NOT EXISTS"), len(registrar.TABLAS)
+        )
+        for tabla in registrar.TABLAS:
+            self.assertIn(f"analitica.{tabla}", sql)
+        self.assertIn("STORED AS PARQUET", sql)
+        self.assertIn("PARTITIONED BY (anio int, mes int)", sql)
+        self.assertIn(str(self.rutas.warehouse / "hecho_cita"), sql)
+
+        particiones = " ".join(
+            registrar.sentencias("02_particiones.sql", self.rutas)
+        )
+        self.assertIn("MSCK REPAIR TABLE analitica.hecho_cita", particiones)
+
+
+@unittest.skipUnless(not _OMITIR, f"omitido: {', '.join(_OMITIR)}")
+class CatalogoHiveSpark(unittest.TestCase):
+    def test_E2_7_consulta_en_sesion_nueva_tras_reiniciar(self):
+        from jobs.publicacion import publicar
+        from jobs.transformacion import procesar
+
+        with tempfile.TemporaryDirectory(dir=ETAPA2) as temporal:
+            raiz = Path(temporal)
+            rutas = Rutas(
+                raw=raiz / "raw",
+                warehouse=raiz / "warehouse",
+                estado=raiz / "estado",
+            )
+            datos = spark_comun.sesion_prueba("catalogo-datos")
+            try:
+                historico, incremental = proc._escribir_dos_lotes(datos, rutas)
+                procesar.procesar_lote(historico, rutas, datos)
+                publicar.publicar_lote(historico, rutas, datos)
+                procesar.procesar_lote(incremental, rutas, datos)
+                publicar.publicar_lote(incremental, rutas, datos)
+            finally:
+                datos.stop()
+
+            with mock.patch.dict(
+                os.environ, {"ETL_METASTORE_DIR": str(raiz / "metastore")}
+            ):
+                primera = spark_comun.sesion_desde_warehouse(
+                    rutas.warehouse, "catalogo-1"
+                )
+                try:
+                    resultado = registrar.registrar(rutas, primera)
+                    self.assertEqual(resultado.particiones, 2)
+                    self.assertEqual(
+                        primera.sql(
+                            "SELECT count(*) AS n FROM analitica.hecho_cita"
+                        ).first().n,
+                        13,
+                    )
+                    self.assertEqual(
+                        primera.sql(
+                            "SELECT count(*) AS n FROM analitica.dim_fecha"
+                        ).first().n,
+                        1461,
+                    )
+                    self.assertEqual(
+                        primera.sql(
+                            "SELECT count(*) AS n FROM analitica.ultima_carga"
+                        ).first().n,
+                        1,
+                    )
+                finally:
+                    primera.stop()
+
+                segunda = spark_comun.sesion_desde_warehouse(
+                    rutas.warehouse, "catalogo-2"
+                )
+                try:
+                    self.assertEqual(
+                        segunda.sql(
+                            "SELECT count(*) AS n FROM analitica.hecho_cita"
+                        ).first().n,
+                        13,
+                    )
+                    self.assertEqual(
+                        segunda.sql(
+                            "SELECT count(*) AS n FROM analitica.dim_profesional"
+                        ).first().n,
+                        5,
+                    )
+                    self.assertEqual(
+                        segunda.sql(
+                            "SHOW PARTITIONS analitica.hecho_cita"
+                        ).count(),
+                        2,
+                    )
+                finally:
+                    segunda.stop()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -208,11 +208,37 @@ reintento con el mismo lote completa la publicación pendiente.
 contra el oráculo, comprueba idempotencia, cambio de partición con filas ajenas,
 corte a mitad, bloqueo de lectores, reintento y dry-run/CLI.
 
-### Límites de CR-1 a CR-7
+## CR-8 · Catálogo Hive
 
-CR-6 y CR-7 están verificados con dos lotes escritos por
-`jobs.extraccion.lote` y Parquet publicados localmente; no se probó contra el
-OLTP real ni con Airflow ejecutando `transformar`/`publicar`. El DDL y el
-catálogo Hive Metastore siguen pendientes (CR-8) y tampoco hay Superset en
-Compose; por eso E2-7/E2-8 y CA1/CA4 no se declaran completos, y no se afirma un
-pipeline de punta a punta.
+`etapa2/ddl/01_metastore.sql` crea la base `analitica` y seis tablas `EXTERNAL
+... STORED AS PARQUET LOCATION` sobre el volumen de CR-7: `hecho_cita`
+(particionada por `anio/mes`), las cuatro dimensiones y `ultima_carga`. El DDL
+se aplica con `jobs.catalogo.registrar`, que sustituye
+`${ETL_WAREHOUSE_DIR}` por la ruta real; nunca se edita la ruta a mano.
+
+`02_particiones.sql` ejecuta `MSCK REPAIR TABLE analitica.hecho_cita`. La
+alternativa dirigida, `ALTER TABLE ... ADD IF NOT EXISTS PARTITION ... LOCATION`,
+registra solo las particiones de una publicación. Ambas son idempotentes y se
+pueden repetir tras cada lote. `verificar` exige las seis tablas y al menos una
+partición; el CLI es `python -m jobs.catalogo.registrar [--particiones
+2026-10,2026-11]`.
+
+`HIVE_METASTORE_URI` tiene prioridad. Sin esa variable ni `ETL_METASTORE_DIR`, la
+sesión usa `thrift://$E2_METASTORE_HOST:9083` (host `hive-metastore` por defecto),
+el mismo catálogo que Spark Thrift/Superset de MA. Para pruebas sin ese servicio,
+definir `ETL_METASTORE_DIR` activa un Derby embebido en ese directorio. La
+integración de los hechos publicados con el catálogo compartido sigue pendiente.
+
+`test_catalogo.py` publica dos lotes reales, aplica el DDL, consulta las tablas
+por nombre y repite la consulta en una segunda sesión Spark, sin vistas
+temporales ni `spark.read.parquet` en el cliente.
+
+### Límites de CR-1 a CR-8
+
+CR-6, CR-7 y CR-8 están verificados con dos lotes escritos por
+`jobs.extraccion.lote`, Parquet publicados localmente y un Metastore Derby
+embebido; no se probó contra el OLTP real ni con Airflow ejecutando
+`transformar`/`publicar`. El Metastore compartido, Spark Thrift y Superset
+siguen pendientes de MA-1/MA-2, igual que una corrida real del DAG. Por eso
+E2-7/E2-8 y CA1/CA4 no se declaran completos, y no se afirma un pipeline de
+punta a punta.

@@ -96,6 +96,29 @@ def sesion_prueba(app: str = "medicitas-indicadores"):
     )
 
 
+def _catalogo(builder, warehouse_dir: Path):
+    """Req: E2-7 — Thrift compartido; Derby solo si se pide explícitamente."""
+    uri = os.environ.get("HIVE_METASTORE_URI", "").strip()
+    if not uri and not os.environ.get("ETL_METASTORE_DIR"):
+        metastore = os.environ.get("E2_METASTORE_HOST", "hive-metastore")
+        uri = f"thrift://{metastore}:9083"
+    if uri:
+        return builder.config("spark.hadoop.hive.metastore.uris", uri).config(
+            "hive.metastore.uris", uri
+        ).config("spark.sql.warehouse.dir", str(warehouse_dir))
+    derby = Path(
+        os.environ.get(
+            "ETL_METASTORE_DIR", str(warehouse_dir / "_metastore_db")
+        )
+    )
+    # Derby crea el directorio de la base; solo aseguramos su padre.
+    derby.parent.mkdir(parents=True, exist_ok=True)
+    return builder.config("spark.sql.warehouse.dir", str(warehouse_dir)).config(
+        "javax.jdo.option.ConnectionURL",
+        f"jdbc:derby:;databaseName={derby};create=true",
+    )
+
+
 def publicacion_pendiente(warehouse_dir: Path) -> bool:
     """Req: E2-8 — el warehouse no se lee mientras haya una publicación abierta."""
     estado = Path(
@@ -110,17 +133,10 @@ def sesion_desde_warehouse(warehouse_dir: Path, app: str = "medicitas-indicadore
         raise RuntimeError(
             "warehouse bloqueado: hay una publicación pendiente o en recuperación"
         )
-    metastore = os.environ.get("E2_METASTORE_HOST", "hive-metastore")
-    uri = f"thrift://{metastore}:9083"
-    return (
-        _builder(app, _ZONA_NEGOCIO, os.environ.get("SPARK_MASTER", "local[1]"))
-        .config("spark.sql.warehouse.dir", str(warehouse_dir))
-        .config("spark.driver.host", os.environ.get("SPARK_DRIVER_HOST", "127.0.0.1"))
-        .config("spark.hadoop.hive.metastore.uris", uri)
-        .config("hive.metastore.uris", uri)
-        .enableHiveSupport()
-        .getOrCreate()
-    )
+    builder = _builder(
+        app, _ZONA_NEGOCIO, os.environ.get("SPARK_MASTER", "local[1]")
+    ).config("spark.driver.host", os.environ.get("SPARK_DRIVER_HOST", "127.0.0.1"))
+    return _catalogo(builder, warehouse_dir).enableHiveSupport().getOrCreate()
 
 
 def leer_jdbc(spark, dsn: str, consulta: str, alias: str):
