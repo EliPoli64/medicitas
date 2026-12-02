@@ -18,6 +18,12 @@ Get-Content .env | ForEach-Object {
 if (-not $env:SUPERSET_ADMIN_USERNAME) { $env:SUPERSET_ADMIN_USERNAME = 'admin' }
 if (-not $env:SUPERSET_ADMIN_PASSWORD) { $env:SUPERSET_ADMIN_PASSWORD = 'admin' }
 if (-not $env:SUPERSET_ADMIN_EMAIL) { $env:SUPERSET_ADMIN_EMAIL = 'admin@localhost' }
+if (-not $env:SUPERSET_CLINICA_NORTE_USERNAME) { $env:SUPERSET_CLINICA_NORTE_USERNAME = 'clinica_norte' }
+if (-not $env:SUPERSET_CLINICA_NORTE_PASSWORD) { $env:SUPERSET_CLINICA_NORTE_PASSWORD = 'clinica_norte' }
+if (-not $env:SUPERSET_CLINICA_SUR_USERNAME) { $env:SUPERSET_CLINICA_SUR_USERNAME = 'clinica_sur' }
+if (-not $env:SUPERSET_CLINICA_SUR_PASSWORD) { $env:SUPERSET_CLINICA_SUR_PASSWORD = 'clinica_sur' }
+if (-not $env:SUPERSET_CLINICA_ESTE_USERNAME) { $env:SUPERSET_CLINICA_ESTE_USERNAME = 'clinica_este' }
+if (-not $env:SUPERSET_CLINICA_ESTE_PASSWORD) { $env:SUPERSET_CLINICA_ESTE_PASSWORD = 'clinica_este' }
 
 Write-Host '== build spark (perfil etl) =='
 docker compose --profile etl build spark
@@ -32,5 +38,5 @@ docker compose up -d --wait metastore-db hive-metastore spark-thrift superset
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '== unittest en contenedor =='
-docker compose --profile etl run --rm --no-deps -e E2_INFRA=1 -e SUPERSET_ADMIN_USERNAME -e SUPERSET_ADMIN_PASSWORD -e SUPERSET_ADMIN_EMAIL -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest discover -s tests -v
+docker compose --profile etl run --rm --no-deps -e E2_INFRA=1 -e SUPERSET_ADMIN_USERNAME -e SUPERSET_ADMIN_PASSWORD -e SUPERSET_ADMIN_EMAIL -e SUPERSET_CLINICA_NORTE_USERNAME -e SUPERSET_CLINICA_NORTE_PASSWORD -e SUPERSET_CLINICA_SUR_USERNAME -e SUPERSET_CLINICA_SUR_PASSWORD -e SUPERSET_CLINICA_ESTE_USERNAME -e SUPERSET_CLINICA_ESTE_PASSWORD -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest discover -s tests -v
 exit $LASTEXITCODE

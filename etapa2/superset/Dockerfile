@@ -17,7 +17,8 @@ RUN python -c "import pathlib, shutil, site; shutil.copy('/tmp/sasl_puro.py', pa
     && python -c "import sasl; c=sasl.Client(); c.setAttr('host','h'); c.setAttr('username','hive'); c.setAttr('password','x'); c.init(); ok, mech, inicial = c.start('PLAIN'); assert ok and inicial"
 
 COPY superset_config.py /app/pythonpath/superset_config.py
-COPY bootstrap.sh crear_conexion.py crear_dashboard.py /opt/medicitas-superset/
+COPY bootstrap.sh crear_conexion.py crear_dashboard.py aplicar_rls.py /opt/medicitas-superset/
+COPY rls /opt/medicitas-superset/rls
 RUN sed -i 's/\r$//' /opt/medicitas-superset/bootstrap.sh \
     && chmod +x /opt/medicitas-superset/bootstrap.sh \
     && mkdir -p /data/superset /opt/medicitas-superset/assets \

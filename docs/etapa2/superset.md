@@ -90,13 +90,17 @@ la imagen. Reiniciar el contenedor vuelve a correr el bootstrap.
 6. Por cada `*.zip` opcional en [`etapa2/superset/assets/`](../../etapa2/superset/assets/):
    `superset import-dashboards -p <zip>`, o `superset import-directory` tras
    descomprimir. Sin `.zip` el paso se omite: el dashboard ya lo creó el script.
+7. [`aplicar_rls.py`](../../etapa2/superset/aplicar_rls.py) — roles de clínica,
+   usuarios locales y reglas RLS. Siempre, después del dashboard (y del zip si
+   lo hubiera).
 
 ### Idempotencia
 
 Reiniciar el contenedor y volver a ejecutar el bootstrap es seguro: `db upgrade`
 y `init` son idempotentes; `create-admin` tolera admin existente; la conexión
 `analitica` se busca por nombre; `crear_dashboard.py` actualiza datasets y
-gráficos por nombre. Un `.zip` en `assets/` sigue siendo opcional.
+gráficos por nombre; `aplicar_rls.py` actualiza reglas y contraseñas locales.
+Un `.zip` en `assets/` sigue siendo opcional.
 
 ### Variables (defectos locales, sin secretos en repo)
 
@@ -109,7 +113,8 @@ gráficos por nombre. Un `.zip` en `assets/` sigue siendo opcional.
 | `SUPERSET_ADMIN_EMAIL` | `admin@localhost` | Email del admin |
 | `SUPERSET_ASSETS_DIR` | `etapa2/superset/assets` | Carpeta de zips |
 
-Roles y RLS por clínica (MA-7): [`etapa2/superset/rls/`](../../etapa2/superset/rls/).
+Roles y RLS por clínica (MA-7): [`aplicar_rls.py`](../../etapa2/superset/aplicar_rls.py)
+y [`docs/etapa2/seguridad.md`](seguridad.md). El bootstrap lo aplica al final.
 
 ## Datasets y dashboard (MA-5)
 
@@ -143,6 +148,11 @@ carga (no tiene periodo).
 Tras publicar, el siguiente refresco del dashboard ve las tablas nuevas. Si
 algún día se activa caché, hay que parar `superset` durante la publicación (el
 runbook de abajo ya lo hace) y volver a levantarlo antes de consultar.
+
+E2-10 deja la caché apagada a propósito. Superset no separa el resultado
+cacheado por la regla RLS del usuario: un hit de admin (las tres clínicas)
+podría servirse a `clinica_norte`. `test_E2_10_cache_no_entrega_datos_de_otra_clinica`
+exige `cache_timeout = -1` en los gráficos y `is_cached` falso.
 
 Inspección visual del tablero: no verificada en esta unidad (la conciliación
 de clinica-norte 2026-10 va por la API en

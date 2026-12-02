@@ -22,6 +22,12 @@ done < .env
 : "${SUPERSET_ADMIN_USERNAME:=admin}"
 : "${SUPERSET_ADMIN_PASSWORD:=admin}"
 : "${SUPERSET_ADMIN_EMAIL:=admin@localhost}"
+: "${SUPERSET_CLINICA_NORTE_USERNAME:=clinica_norte}"
+: "${SUPERSET_CLINICA_NORTE_PASSWORD:=clinica_norte}"
+: "${SUPERSET_CLINICA_SUR_USERNAME:=clinica_sur}"
+: "${SUPERSET_CLINICA_SUR_PASSWORD:=clinica_sur}"
+: "${SUPERSET_CLINICA_ESTE_USERNAME:=clinica_este}"
+: "${SUPERSET_CLINICA_ESTE_PASSWORD:=clinica_este}"
 
 echo "== build spark (perfil etl) =="
 docker compose --profile etl build spark
@@ -38,6 +44,12 @@ docker compose --profile etl run --rm --no-deps \
   -e SUPERSET_ADMIN_USERNAME \
   -e SUPERSET_ADMIN_PASSWORD \
   -e SUPERSET_ADMIN_EMAIL \
+  -e SUPERSET_CLINICA_NORTE_USERNAME \
+  -e SUPERSET_CLINICA_NORTE_PASSWORD \
+  -e SUPERSET_CLINICA_SUR_USERNAME \
+  -e SUPERSET_CLINICA_SUR_PASSWORD \
+  -e SUPERSET_CLINICA_ESTE_USERNAME \
+  -e SUPERSET_CLINICA_ESTE_PASSWORD \
   -v /var/run/docker.sock:/var/run/docker.sock \
   spark \
   python -m unittest discover -s tests -v

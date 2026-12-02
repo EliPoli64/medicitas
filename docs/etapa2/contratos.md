@@ -129,7 +129,9 @@ El resto se reemplaza con el stack oficial cuando llegue.
 Variables en `.env.example`. Ya tienen servicio: `METASTORE_DB_USER` (def.
 `hive`), `METASTORE_DB_NAME` (def. `metastore`), `METASTORE_DB_PASSWORD` y las
 de Airflow, `THRIFT_PORT` (def. 10000, solo loopback), `SUPERSET_PORT` (def.
-8088), `SUPERSET_SECRET_KEY` y `SUPERSET_ADMIN_USERNAME` / `PASSWORD` / `EMAIL`.
+8088), `SUPERSET_SECRET_KEY`, `SUPERSET_ADMIN_USERNAME` / `PASSWORD` / `EMAIL` y
+`SUPERSET_CLINICA_{NORTE,SUR,ESTE}_USERNAME` / `PASSWORD` (cuentas locales de
+Superset; ver `docs/etapa2/seguridad.md`).
 
 ### Esqueleto completo (pendiente del Compose del docente)
 

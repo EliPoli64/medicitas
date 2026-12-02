@@ -1,15 +1,10 @@
-# RLS y roles por clínica (MA-7)
+# RLS por clínica (E2-10)
 
-Aquí irán los artefactos de **aislamiento en Superset** (requisito E2-10, CA7):
+Tres roles: `clinica_norte`, `clinica_sur`, `clinica_este`. Cada `*.json` trae
+una regla por dataset con `clinica_id` (`clinica_id='<id>'`).
 
-- Definiciones de **roles por clínica** (p. ej. `clinica_norte`, `clinica_sur`).
-- **Reglas RLS** sobre todos los datasets expuestos (`*.json` u otro formato
-  acordado en MA-7).
-- Restricciones documentadas: sin SQL Lab, sin edición de datasets/RLS/conexiones,
-  sin acceso al volumen ni al Metastore.
+`acceso: true` solo en los datasets del dashboard. `dim_fecha` y la
+`ultima_carga` física no están: no tienen `clinica_id` y el rol no las abre.
 
-**Depende de MA-5** (datasets/dashboard versionados en `../assets/`) y de **MA-7**
-(pruebas en `etapa2/tests/test_aislamiento.py`).
-
-**Hoy vacío:** el bootstrap MA-2 solo prepara el esqueleto; roles y RLS se
-añaden cuando existan el servicio Superset y los datasets publicados.
+Los aplica `../aplicar_rls.py` (idempotente, desde `bootstrap.sh`).
+Detalle y matriz de pruebas: `docs/etapa2/seguridad.md`.

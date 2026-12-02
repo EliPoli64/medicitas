@@ -131,7 +131,7 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva | pendiente |
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente (`TestE2_8_*` cubre la reprogramación en el origen) |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (SQL, fixture y dashboard Superset; inspección visual no verificada) |
-| E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | pendiente |
+| E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
 | E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial: OLTP + metastore + Thrift + Airflow + Superset 4.1.4 suben sin perfil `etl` (el job `spark` sigue en el perfil); falta una instalación limpia con volúmenes nuevos |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente |
 | SCD2 | Profesional con historia | Esperado `scd2` del control | pendiente |

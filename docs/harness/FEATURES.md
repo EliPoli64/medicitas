@@ -46,7 +46,9 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   y conexión `analitica` contra Thrift.
 - MA-5: dashboard `indicadores` creado por `etapa2/superset/crear_dashboard.py`
   (datasets Hive `analitica`, cuatro gráficos, última carga, filtros clínica/año/mes).
-  RLS sigue en esqueleto (`rls/`).
+- MA-7: roles `clinica_norte` / `sur` / `este` con RLS `clinica_id='…'`
+  (`etapa2/superset/aplicar_rls.py`). Caché de Superset sigue apagada.
+  Narrativa en [`docs/etapa2/seguridad.md`](../etapa2/seguridad.md).
 
 ## Harness y ecosistema de trabajo
 
@@ -96,3 +98,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-02 | Airflow Compose + `extraer` real (1597) | E2-6, MA-6 | `airflow tasks test` + `etapa2-test` 64 OK | (docs; ver `git log`) |
 | 2026-12-02 | Superset 4.1.4 + conexión `analitica` | E2-11, MA-2 | `test_E2_11_superset_bootstrap_idempotente_y_conectado` | (ver `git log`) |
 | 2026-12-02 | Dashboard E2-9 sobre fixture `analitica` | E2-9, MA-5, CA6 | `test_E2_9_dashboard_*` | (ver `git log`) |
+| 2026-12-02 | RLS por clínica en Superset | E2-10, MA-7, CA7 | `test_E2_10_*` | (ver `git log`) |

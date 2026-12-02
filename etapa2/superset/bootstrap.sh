@@ -56,20 +56,21 @@ shopt -u nullglob
 
 if ((${#zips[@]} == 0)); then
   echo "bootstrap: sin .zip; el dashboard lo crea crear_dashboard.py."
-  echo "bootstrap: listo."
-  exit 0
+else
+  for zip_path in "${zips[@]}"; do
+    echo "bootstrap: importando ${zip_path}"
+    if superset import-dashboards -p "${zip_path}"; then
+      continue
+    fi
+    work_dir="$(mktemp -d)"
+    unzip -q -o "${zip_path}" -d "${work_dir}"
+    superset import-directory "${work_dir}"
+    rm -rf "${work_dir}"
+  done
 fi
 
-for zip_path in "${zips[@]}"; do
-  echo "bootstrap: importando ${zip_path}"
-  if superset import-dashboards -p "${zip_path}"; then
-    continue
-  fi
-  work_dir="$(mktemp -d)"
-  unzip -q -o "${zip_path}" -d "${work_dir}"
-  superset import-directory "${work_dir}"
-  rm -rf "${work_dir}"
-done
+echo "bootstrap: RLS por clínica (E2-10)"
+python "${SCRIPT_DIR}/aplicar_rls.py"
 
 echo "bootstrap: listo."
 exit 0

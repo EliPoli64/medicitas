@@ -68,9 +68,9 @@ docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore 
 
 ## Criterio rápido
 
-`etapa2-test` debe reportar `Ran 68 tests` y `OK` **sin** `skipped` en los
-`test_E2_9_*` ni en `test_E2_7_fixture_en_metastore_en_sesion_nueva`. Si en el
-host Windows ves skips, estás fuera del contenedor.
+`etapa2-test` debe reportar `Ran 76 tests` y `OK` **sin** `skipped` en los
+`test_E2_9_*`, `test_E2_10_*` ni en `test_E2_7_fixture_en_metastore_en_sesion_nueva`.
+Si en el host Windows ves skips, estás fuera del contenedor.
 
 ## Versiones fijadas (mínimo propio)
 
