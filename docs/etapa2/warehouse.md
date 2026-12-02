@@ -29,9 +29,35 @@ multiplican las citas porque la validación usa sus claves distintas.
 devuelve la ruta como texto. Reprocesar el mismo lote sustituye su cuarentena,
 no acumula copias.
 
-### Límites de este bloque
+## CR-2 · Deduplicación y versiones entre ejecuciones
 
-CR-1 cubre únicamente validación y persistencia de rechazos. Todavía no incluye
-deduplicación, resolución de versiones atrasadas, construcción de la estrella,
-publicación, CLI ni integración del DAG. Por tanto E2-5 y CA5 permanecen
-parciales hasta completar CR-2 y el resto del pipeline.
+El orden de transformación es `validar_citas` → `deduplicar`: solo las citas
+válidas entran a deduplicación. `jobs/transformacion/dedup.py` valida el esquema
+E0-1 y devuelve `ResultadoDedup(vigentes, duplicados, obsoletas)`. Las tres
+salidas conservan exactamente las columnas originales, sin motivo ni columnas
+auxiliares.
+
+Un duplicado exacto repite todas las columnas; se conserva una ocurrencia y las
+copias restantes van a `duplicados`. Después se elige una sola fila por la clave
+compuesta `(clinica_id, cita_id)`, priorizando `max(version)` dentro del lote.
+Las versiones menores van a `obsoletas`; los empates usan un orden determinista
+sin fusionar ni corregir conflictos.
+
+Para comparar ejecuciones, `publicados` es el DataFrame del hecho ya publicado y
+debe ser único por `(clinica_id, cita_id)`; puede contener columnas adicionales.
+Una versión menor o igual que `version_aplicada` es obsoleta y solo una mayor
+puede quedar vigente. Así, releer un lote después de persistir y recuperar esas
+versiones no hace crecer el estado ni permite que una versión atrasada lo
+retroceda.
+
+Los conteos de `duplicados` y `obsoletas` corresponden a registros válidos y se
+mantienen separados de `rechazadas` y de la cuarentena. La prueba de repetición
+entre ejecuciones escribe y vuelve a leer las versiones publicadas en Parquet.
+
+### Límites de estos bloques
+
+CR-1 y CR-2 están verificados como funciones Spark. Esta unidad no escribe
+hechos ni actualiza `version_aplicada`: todavía faltan la orquestación de
+`procesar`, la construcción de la estrella, la publicación, el CLI y la
+integración del DAG. E2-5, CA3 y CA5 permanecen parciales; no se afirma su
+comportamiento de punta a punta.

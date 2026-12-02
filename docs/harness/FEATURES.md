@@ -64,9 +64,10 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
   `test_indicadores.py`. Verificación Spark: `./scripts/etapa2-test.sh` (en el host
   Windows los tests siguen en skip a propósito).
-- CR-1: `jobs/transformacion/validacion.py` valida E0-1 y referencias, aplica la
-  precedencia de motivos y escribe cuarentena Parquet por lote. Prueba
-  `test_transformacion.py` (2 tests en Docker); E2-5/CA5 parcial, falta CR-2.
+- CR-1/CR-2: validación E0-1, referencias y cuarentena; dedup exacto y por
+  `(clinica_id, cita_id)`, última versión del lote y descarte de versiones `<=`
+  las publicadas. `test_transformacion.py` (4 tests en Docker, sin skips);
+  E2-5/CA3/CA5 parciales hasta orquestar procesamiento y publicación.
 
 ## Bitácora
 
@@ -96,3 +97,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-01 | MA-1 lite: spark + vols + etl-init | E0-5, E2-11 | `etapa2-test` 56 OK (contenedor) | (ver `git log`) |
 | 2026-12-02 | Airflow Compose + `extraer` real (1597) | E2-6, MA-6 | `airflow tasks test` + `etapa2-test` 64 OK | (docs; ver `git log`) |
 | 2026-12-02 | CR-1: validación y cuarentena PySpark | E2-5, CA5 | `etapa2-test` 66 OK; gate en contenedor Go | (este commit) |
+| 2026-12-02 | CR-2: dedup y versiones entre ejecuciones | E2-3, E2-5, CA3, CA5 | suite Spark 68 OK (contenedor, 0 skips) | (este commit) |

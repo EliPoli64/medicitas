@@ -124,9 +124,9 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 |------|-----|-------------------------|--------|
 | E2-1 | Esquema de extracción y versión por cita | `TestE2_1_*` (fuente y versión hechas) | parcial: versión (mig. 08) y esquema E0-1 listos |
 | E2-2 | Incremental con punto de control | Corte con empates y confirmación tardía | parcial: corte y punto de control probados sin Spark |
-| E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | parcial: manifiesto y lote probados sin Spark |
+| E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | parcial: manifiesto y dedup entre ejecuciones probados; falta publicación |
 | E2-4 | Carga histórica e incremental sin huecos | Fila en ambas cargas = un hecho | pendiente |
-| E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | parcial: CR-1 validación y cuarentena (2 tests Docker); falta CR-2 dedup/versiones |
+| E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | parcial: CR-1+CR-2 verificados en funciones Spark (4 tests Docker); falta `procesar`/publicación |
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | parcial: DAG + test estructural; falta worker en Compose y corrida real |
 | E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva | pendiente |
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente (`TestE2_8_*` cubre la reprogramación en el origen) |
@@ -147,8 +147,9 @@ Ya existe: `etapa2/control/` (datos y esperados), `etapa2/tests/test_control.py`
 CA1 instalación y persistencia · CA2 API → pipeline y reprogramación · CA3 duplicados y lote
 repetido · CA4 cortes en extracción, tarea y publicación · CA5 cuarentena y versión atrasada ·
 CA6 indicadores contra el control · CA7 aislamiento · CA8 regresiones de Etapa 1 y
-optimización. CA5 parcial (CR-1 valida y conserva rechazos; falta CR-2 para versiones);
-las demás pendientes, salvo CA8 (Etapa 1) hoy en verde.
+optimización. CA3/CA5 parciales: CR-1+CR-2 están verificados en funciones Spark,
+pero no de punta a punta mientras falten `procesar` y publicación; las demás
+pendientes, salvo CA8 (Etapa 1) hoy en verde.
 
 ## 6. Trade-offs conscientes y pendientes menores
 
