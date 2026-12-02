@@ -42,9 +42,8 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   `etapa2/tests/test_dag.py`; servicio **Airflow real** en Compose (2.10.4, SequentialExecutor +
   SQLite, `:8081`); tarea `extraer` probada en runtime (`airflow tasks test`, **1597 leídas**).
   Narrativa en [`docs/etapa2/airflow.md`](../etapa2/airflow.md).
-- MA-2 esqueleto: `etapa2/superset/bootstrap.sh`, `rls/`, `assets/` (sin servicio Superset en Compose aún).
-- Esqueleto E0-5 completo (Metastore, Thrift, Superset) documentado en `contratos.md`; faltan
-  esos tres servicios en Compose (Airflow ya está).
+- MA-2: servicio `superset` (`apache/superset:4.1.4`) en Compose, bootstrap al arrancar
+  y conexión `analitica` contra Thrift. Datasets/RLS siguen en esqueleto (`assets/`, `rls/`).
 
 ## Harness y ecosistema de trabajo
 
@@ -58,9 +57,9 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - Control `etapa2/control/` y oráculo en `etapa2/tests/` (E2-5, E2-8, E2-9, SCD2).
 - OLTP como fuente: 4 integraciones E2-1/E2-2/E2-8 (`origen_etl_integration_test.go`).
 - Plan de reparto: [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) (frente C = Matías).
-- MA-1 lite: vols `mc_raw`/`mc_warehouse`, `etl-init` (LOGIN de `medicitas_etl`),
-  servicios `spark` y `airflow` (perfil `etl`), `scripts/etapa2-up.sh` / `etapa2-test.sh`. E0-5 mínimo
-  en `docs/etapa2/contratos.md`. Sin Metastore/Thrift/Superset en Compose aún.
+- MA-1: vols `mc_raw`/`mc_warehouse`/`mc_metastore`/`mc_superset`, `etl-init`,
+  metastore, `spark-thrift`, `airflow` y `superset` en `docker compose up`. El job `spark`
+  sigue en el perfil `etl`. Pruebas: `scripts/etapa2-test.ps1`.
 - MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
   `test_indicadores.py`. Verificación Spark: `./scripts/etapa2-test.sh` (en el host
   Windows los tests siguen en skip a propósito).
@@ -92,3 +91,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-11-28 | Mig. 07 reaplicable (instalación limpia OK) | R9 | `TestMigraciones_05a07SeReaplicanSinError` | (ver `git log`) |
 | 2026-12-01 | MA-1 lite: spark + vols + etl-init | E0-5, E2-11 | `etapa2-test` 56 OK (contenedor) | (ver `git log`) |
 | 2026-12-02 | Airflow Compose + `extraer` real (1597) | E2-6, MA-6 | `airflow tasks test` + `etapa2-test` 64 OK | (docs; ver `git log`) |
+| 2026-12-02 | Superset 4.1.4 + conexión `analitica` | E2-11, MA-2 | `test_E2_11_superset_bootstrap_idempotente_y_conectado` | (ver `git log`) |

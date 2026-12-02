@@ -13,7 +13,7 @@ JDK/Hadoop/PySpark: las pruebas Spark corren en el servicio `spark`.
 | Servicio `airflow` (2.10.4, SequentialExecutor + SQLite, puerto 8081) | MA-1 lite: DAG `etl_medicitas` carga sin errores; tarea `extraer` probada en real (1597 leídas) |
 | `metastore-db` + `hive-metastore` (`apache/hive:3.1.3`, Thrift 9083, sin puerto de host) | MA-1: metadatos en Postgres (`mc_metastore`); monta `mc_warehouse` en `/data/warehouse` porque Hive 3 valida el `LOCATION` en ese proceso |
 | `spark-thrift` (HiveServer2 de la imagen `spark`, `127.0.0.1:10000`) | MA-1: consulta por nombre contra el metastore; monta `mc_raw` y `mc_warehouse` |
-| Superset | pendiente (siguiente slice MA-1) |
+| `superset` (`apache/superset:4.1.4`, puerto `${SUPERSET_PORT:-8088}`) | MA-2: bootstrap al arrancar; metadatos en `mc_superset`; conexión `analitica` contra Thrift. No toca el OLTP |
 
 Contrato de rutas y variables: [`docs/etapa2/contratos.md`](../docs/etapa2/contratos.md) (E0-5).
 Rutas en código: `jobs/comun/volumenes.py` (`/data/raw`, `/data/warehouse`).
@@ -57,7 +57,7 @@ Limpieza de volúmenes ETL (cuidado: borra lotes y warehouse):
 
 ```bash
 docker compose --profile etl down
-docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore   # nombre según COMPOSE_PROJECT_NAME
+docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore medicitas_mc_superset   # nombre según COMPOSE_PROJECT_NAME
 ```
 
 ## Criterio rápido
@@ -77,6 +77,9 @@ docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore 
 - `spark-thrift`: la misma imagen (cliente Hive 2.3.9 de Spark 3.5). El wheel
   no trae `sbin/start-thriftserver.sh`; el target `spark` lo añade y arranca
   `HiveThriftServer2` en primer plano. Puerto de host solo en `127.0.0.1`.
+- Superset: imagen oficial `apache/superset:4.1.4` (`superset version` → 4.1.4)
+  más PyHive 0.7.0. El handshake SASL usa `pure-sasl` (módulo `sasl.py` propio);
+  no se compila libsasl2. Metadatos en SQLite sobre `mc_superset`.
 - El metastore corre como uid 1000 y `mc_warehouse` queda `root:755`: puede
   validar un `LOCATION` que ya existe y no puede crear directorios nuevos ahí.
   La sonda E2-7 deja la base en `/tmp` y la tabla externa en el warehouse.

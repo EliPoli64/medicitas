@@ -2,8 +2,9 @@
 #
 # Servicios OLTP: aplicación, PostgreSQL, Keycloak, Redis y job de semilla.
 # Servicios ETL (mínimo propio hasta el Compose del docente): etl-init + spark
-# (jobs/pruebas) + airflow (SequentialExecutor + SQLite) + metastore-db y
-# hive-metastore (E2-11) + spark-thrift (E2-7). Superset: siguiente slice.
+# (jobs/pruebas, perfil etl) + airflow + metastore-db + hive-metastore (E2-11)
+# + spark-thrift (E2-7) + superset (MA-2). `docker compose up --build -d`
+# levanta Etapa 1 y 2; el job spark sigue en el perfil etl.
 # Realm Keycloak versionado en id-provider/import/medicitas-realm.json.
 #
 # Auth JWT cableada en api (KC_ISSUER_URL / KC_JWKS_URL).
@@ -350,7 +351,38 @@ services:
         fi
         nohup airflow scheduler >/data/airflow/scheduler.log 2>&1 &
         exec airflow webserver
-    profiles: ["etl"]
+
+  # Tableros. Solo habla con Thrift (hive://…/analitica), nunca con el OLTP.
+  # El bootstrap corre en el CMD de la imagen y se puede repetir.
+  superset:
+    build:
+      context: ./etapa2/superset
+    ports:
+      - "${SUPERSET_PORT:-8088}:8088"
+    volumes:
+      - mc_superset:/data/superset
+      - ./etapa2/superset/assets:/opt/medicitas-superset/assets:ro
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-cambiar_en_local}
+      SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@localhost}
+    depends_on:
+      spark-thrift:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health', timeout=4)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 180s
+    restart: unless-stopped
 
 volumes:
   pgdata:
@@ -358,3 +390,4 @@ volumes:
   mc_warehouse:
   mc_airflow:
   mc_metastore:
+  mc_superset:

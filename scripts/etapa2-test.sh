@@ -12,15 +12,32 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+while IFS= read -r linea || [ -n "$linea" ]; do
+  linea="${linea%$'\r'}"
+  case "$linea" in
+    ''|\#*) continue ;;
+  esac
+  export "${linea%%=*}=${linea#*=}"
+done < .env
+: "${SUPERSET_ADMIN_USERNAME:=admin}"
+: "${SUPERSET_ADMIN_PASSWORD:=admin}"
+: "${SUPERSET_ADMIN_EMAIL:=admin@localhost}"
+
 echo "== build spark (perfil etl) =="
 docker compose --profile etl build spark
 
-echo "== metastore y thrift (E2-11, E2-7) =="
-docker compose up -d --wait metastore-db hive-metastore spark-thrift
+echo "== build superset =="
+docker compose build superset
+
+echo "== metastore, thrift y superset (E2-11, E2-7) =="
+docker compose up -d --wait metastore-db hive-metastore spark-thrift superset
 
 echo "== unittest en contenedor =="
 docker compose --profile etl run --rm --no-deps \
   -e E2_INFRA=1 \
+  -e SUPERSET_ADMIN_USERNAME \
+  -e SUPERSET_ADMIN_PASSWORD \
+  -e SUPERSET_ADMIN_EMAIL \
   -v /var/run/docker.sock:/var/run/docker.sock \
   spark \
   python -m unittest discover -s tests -v

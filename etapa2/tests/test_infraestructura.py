@@ -12,7 +12,9 @@ import subprocess
 import sys
 import time
 import unittest
+import urllib.error
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 _INFRA = os.environ.get("E2_INFRA") == "1"
@@ -101,7 +103,13 @@ class _Docker:
     def __init__(self) -> None:
         self._proyecto = self._proyecto_propio()
 
-    def _req(self, method: str, path: str) -> bytes:
+    def _req(
+        self,
+        method: str,
+        path: str,
+        body: bytes | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> bytes:
         import http.client
 
         class _Unix(http.client.HTTPConnection):
@@ -113,12 +121,12 @@ class _Docker:
 
         conn = _Unix("localhost")
         try:
-            conn.request(method, path)
+            conn.request(method, path, body=body, headers=headers or {})
             resp = conn.getresponse()
-            body = resp.read()
+            data = resp.read()
             if resp.status >= 300:
-                raise RuntimeError(f"docker {method} {path} -> {resp.status} {body[:300]!r}")
-            return body
+                raise RuntimeError(f"docker {method} {path} -> {resp.status} {data[:300]!r}")
+            return data
         finally:
             conn.close()
 
@@ -150,6 +158,62 @@ class _Docker:
         info = json.loads(self._req("GET", f"/containers/{self._id(servicio)}/json"))
         salud = (info.get("State") or {}).get("Health") or {}
         return salud.get("Status") == "healthy"
+
+    def ejecutar(self, servicio: str, cmd: list[str], segundos: int = 300) -> tuple[int, str]:
+        """Exec con TTY por el socket: el CLI de Docker no está en la imagen spark."""
+        creado = json.loads(
+            self._req(
+                "POST",
+                f"/containers/{self._id(servicio)}/exec",
+                json.dumps(
+                    {"AttachStdout": True, "AttachStderr": True, "Tty": True, "Cmd": cmd}
+                ).encode(),
+                {"Content-Type": "application/json"},
+            )
+        )
+        cuerpo = json.dumps({"Detach": False, "Tty": True}).encode()
+        bruto = self._socket(
+            "POST",
+            f"/exec/{creado['Id']}/start",
+            cuerpo,
+            {"Content-Type": "application/json"},
+            segundos,
+        )
+        texto = _cuerpo_http(bruto).decode("utf-8", "replace")
+        info = json.loads(self._req("GET", f"/exec/{creado['Id']}/json"))
+        codigo = info.get("ExitCode")
+        return (1 if codigo is None else codigo), texto
+
+    def _socket(
+        self,
+        method: str,
+        path: str,
+        body: bytes,
+        headers: dict[str, str],
+        segundos: int,
+    ) -> bytes:
+        cabeceras = "".join(f"{k}: {v}\r\n" for k, v in headers.items())
+        peticion = (
+            f"{method} {path} HTTP/1.1\r\n"
+            "Host: localhost\r\n"
+            f"Content-Length: {len(body)}\r\n"
+            f"{cabeceras}"
+            "Connection: close\r\n\r\n"
+        ).encode() + body
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(segundos)
+        try:
+            s.connect("/var/run/docker.sock")
+            s.sendall(peticion)
+            trozos = []
+            while True:
+                bloque = s.recv(65536)
+                if not bloque:
+                    break
+                trozos.append(bloque)
+            return b"".join(trozos)
+        finally:
+            s.close()
 
 
 def _esperar(pred, segundos: int, mensaje: str) -> None:
@@ -279,6 +343,106 @@ class ThriftE27(unittest.TestCase):
             if not any(marca in ultimo for marca in _CONEXION) or time.time() >= fin:
                 self.fail(f"beeline {sentencia[:120]!r} -> {proc.returncode}: {ultimo}")
             time.sleep(3)
+
+
+_SUPERSET = "http://superset:8088"
+_URI_ANALITICA = "hive://hive@spark-thrift:10000/analitica"
+_BOOTSTRAP = "/opt/medicitas-superset/bootstrap.sh"
+
+
+def _cuerpo_http(bruto: bytes) -> bytes:
+    marca = bruto.find(b"\r\n\r\n")
+    return bruto if marca < 0 else bruto[marca + 4 :]
+
+
+def _estado(url: str) -> int:
+    req = urllib.request.Request(url, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status
+    except urllib.error.HTTPError as exc:
+        return exc.code
+
+
+class _Api:
+    """Cliente con cookie de sesión: el POST de test_connection exige CSRF."""
+
+    def __init__(self) -> None:
+        self._opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+
+    def json(
+        self,
+        method: str,
+        url: str,
+        payload: dict | None = None,
+        token: str | None = None,
+        csrf: str | None = None,
+    ):
+        data = None if payload is None else json.dumps(payload).encode()
+        headers = {"Accept": "application/json", "Referer": _SUPERSET}
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        if csrf:
+            headers["X-CSRFToken"] = csrf
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with self._opener.open(req, timeout=180) as resp:
+                raw = resp.read()
+                return resp.status, json.loads(raw.decode() or "null")
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode("utf-8", "replace")
+            try:
+                parsed = json.loads(raw) if raw else raw
+            except json.JSONDecodeError:
+                parsed = raw
+            return exc.code, parsed
+
+
+@unittest.skipUnless(_INFRA, "omitido: E2_INFRA no está (lo fija scripts/etapa2-test)")
+class SupersetE211(unittest.TestCase):
+    """Req: E2-11 — Superset arranca solo, el bootstrap se puede repetir y habla con Thrift."""
+
+    def test_E2_11_superset_bootstrap_idempotente_y_conectado(self):
+        docker = _Docker()
+        _esperar(lambda: docker.sano("superset"), 360, "superset no quedó sano")
+        for vez in (1, 2):
+            codigo, salida = docker.ejecutar("superset", ["bash", _BOOTSTRAP])
+            self.assertEqual(codigo, 0, f"bootstrap #{vez} salió {codigo}: {salida[-2000:]}")
+        self.assertEqual(_estado(f"{_SUPERSET}/health"), 200)
+        usuario = os.environ.get("SUPERSET_ADMIN_USERNAME", "")
+        clave = os.environ.get("SUPERSET_ADMIN_PASSWORD", "")
+        self.assertTrue(usuario and clave, "faltan SUPERSET_ADMIN_USERNAME/PASSWORD de .env")
+        api = _Api()
+        estado, sesion = api.json(
+            "POST",
+            f"{_SUPERSET}/api/v1/security/login",
+            {"username": usuario, "password": clave, "provider": "db", "refresh": True},
+        )
+        self.assertEqual(estado, 200, sesion)
+        token = sesion["access_token"]
+        estado, listado = api.json(
+            "GET",
+            f"{_SUPERSET}/api/v1/database/?q=(page:0,page_size:100)",
+            token=token,
+        )
+        self.assertEqual(estado, 200, listado)
+        analiticas = [
+            fila for fila in listado.get("result", []) if fila.get("database_name") == "analitica"
+        ]
+        self.assertEqual(len(analiticas), 1, listado)
+        estado, csrf = api.json("GET", f"{_SUPERSET}/api/v1/security/csrf_token/", token=token)
+        self.assertEqual(estado, 200, csrf)
+        estado, prueba = api.json(
+            "POST",
+            f"{_SUPERSET}/api/v1/database/test_connection/",
+            {"database_name": "analitica", "sqlalchemy_uri": _URI_ANALITICA},
+            token=token,
+            csrf=csrf.get("result"),
+        )
+        self.assertEqual(estado, 200, prueba)
+        self.assertEqual(prueba.get("message"), "OK")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Arranque Etapa 1 + bootstrap ETL (etl-init) + imagen spark.
-# Metastore/Thrift/Superset: pendientes del Compose del docente o del
-# siguiente slice. Uso: ./scripts/etapa2-up.sh
+# Arranque Etapa 1 + Etapa 2. El job spark sigue en el perfil etl.
+# Uso: ./scripts/etapa2-up.sh
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,12 +11,14 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-echo "== compose up OLTP + etl-init =="
-docker compose up --build -d db keycloak redis seed api etl-init
+echo "== compose up --build -d =="
+docker compose up --build -d
 
-echo "== build spark (perfil etl) =="
-docker compose --profile etl build spark
+echo "== espera salud =="
+docker compose up -d --wait \
+  db redis keycloak api \
+  metastore-db hive-metastore spark-thrift superset airflow
 
-echo "OK: pila OLTP arriba; medicitas_etl con LOGIN; imagen spark lista."
+echo "OK: Etapa 1 y 2 arriba (spark de jobs queda en el perfil etl)."
 echo "Pruebas: ./scripts/etapa2-test.sh"
 echo "Jobs:    docker compose --profile etl run --rm spark python -m jobs.extraccion.extraer --lote auto"

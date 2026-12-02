@@ -8,14 +8,29 @@ if (-not (Test-Path .env)) {
     Write-Error 'falta .env (cp .env.example .env / Copy-Item .env.example .env)'
 }
 
+Get-Content .env | ForEach-Object {
+    $linea = $_.Trim().TrimEnd("`r")
+    if ($linea -eq '' -or $linea.StartsWith('#')) { return }
+    $corte = $linea.IndexOf('=')
+    if ($corte -lt 1) { return }
+    Set-Item -Path "Env:$($linea.Substring(0, $corte).Trim())" -Value $linea.Substring($corte + 1).Trim()
+}
+if (-not $env:SUPERSET_ADMIN_USERNAME) { $env:SUPERSET_ADMIN_USERNAME = 'admin' }
+if (-not $env:SUPERSET_ADMIN_PASSWORD) { $env:SUPERSET_ADMIN_PASSWORD = 'admin' }
+if (-not $env:SUPERSET_ADMIN_EMAIL) { $env:SUPERSET_ADMIN_EMAIL = 'admin@localhost' }
+
 Write-Host '== build spark (perfil etl) =='
 docker compose --profile etl build spark
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host '== metastore y thrift (E2-11, E2-7) =='
-docker compose up -d --wait metastore-db hive-metastore spark-thrift
+Write-Host '== build superset =='
+docker compose build superset
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host '== metastore, thrift y superset (E2-11, E2-7) =='
+docker compose up -d --wait metastore-db hive-metastore spark-thrift superset
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '== unittest en contenedor =='
-docker compose --profile etl run --rm --no-deps -e E2_INFRA=1 -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest discover -s tests -v
+docker compose --profile etl run --rm --no-deps -e E2_INFRA=1 -e SUPERSET_ADMIN_USERNAME -e SUPERSET_ADMIN_PASSWORD -e SUPERSET_ADMIN_EMAIL -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest discover -s tests -v
 exit $LASTEXITCODE

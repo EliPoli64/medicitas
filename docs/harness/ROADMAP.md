@@ -102,7 +102,7 @@ Medido sobre los IDs de [`plan-trabajo.md`](../etapa2/plan-trabajo.md) (cerrada 
 | Cristian (CR) | 0 | 0 | 8 | 0 % (E0-3 catálogo transformación sin cerrar) |
 | Matías (MA) | 2 | 4 | 2 | ≈50 % |
 
-**Siguiente bloque (Matías):** completar MA-1 con `metastore-db`, `hive-metastore`, `spark-thrift` y `superset` en versiones propias (mismo contrato E0-5); luego MA-2 real (Superset levantado) y MA-5/MA-7 sobre tabla de prueba mientras Cristian publica hechos (CR-5…CR-7).
+**Siguiente bloque (Matías):** MA-5/MA-7 (datasets, dashboard y RLS) sobre tabla de prueba mientras Cristian publica hechos (CR-5…CR-7). Metastore, Thrift y Superset 4.1.4 ya están en el mínimo propio.
 
 **Bloqueo:** la corrida completa del DAG (`transformar` → `publicar`) sigue dependiendo del frente CR; hoy solo `extraer` está verificado en Airflow real (1597 leídas).
 
@@ -132,7 +132,7 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente (`TestE2_8_*` cubre la reprogramación en el origen) |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (SQL+CLI; tests vía `etapa2-test.sh`; dashboard pendiente) |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | pendiente |
-| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (MA-1 lite: OLTP + etl-init + spark; faltan Metastore/Thrift/Superset/Airflow; esqueleto E0-5 completo definido en `contratos.md`, sin servicios aún) |
+| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial: OLTP + metastore + Thrift + Airflow + Superset 4.1.4 suben sin perfil `etl` (el job `spark` sigue en el perfil); falta una instalación limpia con volúmenes nuevos |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente |
 | SCD2 | Profesional con historia | Esperado `scd2` del control | pendiente |
 

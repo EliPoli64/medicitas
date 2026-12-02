@@ -110,13 +110,16 @@ su propio proceso. `spark-thrift` está
 **implementado mínimo propio** (E2-7): HiveServer2 de la imagen `spark`
 (PySpark 3.5.10), puerto de host `127.0.0.1:${THRIFT_PORT:-10000}`,
 `hive.metastore.uris=thrift://hive-metastore:9083` y
-`spark.sql.warehouse.dir=/data/warehouse`. Superset **no** está aquí. Airflow está en el mínimo de SequentialExecutor y SQLite local
-(`mc_airflow`). El resto se añade en el siguiente slice o se reemplaza con el
-stack oficial.
+`spark.sql.warehouse.dir=/data/warehouse`. Superset está **implementado**
+(MA-2): imagen `apache/superset:4.1.4`, volumen `mc_superset`, bootstrap al
+arrancar y conexión `analitica` hacia Thrift (no hacia el OLTP). Airflow está
+en el mínimo de SequentialExecutor y SQLite local (`mc_airflow`) y arranca con
+`docker compose up` (sin perfil). El job `spark` sigue en el perfil `etl`.
+El resto se reemplaza con el stack oficial cuando llegue.
 
 | Pieza | Valor |
 |-------|--------|
-| Volúmenes | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse`, `mc_airflow` → `/data/airflow`, `mc_metastore` (datos de `metastore-db`) |
+| Volúmenes | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse`, `mc_airflow` → `/data/airflow`, `mc_metastore` (datos de `metastore-db`), `mc_superset` → `/data/superset` |
 | Rutas | `ETL_RAW_DIR`, `ETL_WAREHOUSE_DIR`, `ETL_ESTADO_DIR` (ver `jobs/comun/volumenes.py`) |
 | Rol ETL | `etl-init` hace `ALTER ROLE medicitas_etl WITH LOGIN PASSWORD …` desde `ETL_DB_PASSWORD` |
 | Jobs/pruebas | servicio `spark` (perfil `etl`): JDK 17 + Python 3.11 + PySpark 3.5.10 + JDBC |
@@ -125,8 +128,8 @@ stack oficial.
 
 Variables en `.env.example`. Ya tienen servicio: `METASTORE_DB_USER` (def.
 `hive`), `METASTORE_DB_NAME` (def. `metastore`), `METASTORE_DB_PASSWORD` y las
-de Airflow y `THRIFT_PORT` (def. 10000, solo loopback). Siguen sin servicio:
-`SUPERSET_PORT` y `SUPERSET_SECRET_KEY`.
+de Airflow, `THRIFT_PORT` (def. 10000, solo loopback), `SUPERSET_PORT` (def.
+8088), `SUPERSET_SECRET_KEY` y `SUPERSET_ADMIN_USERNAME` / `PASSWORD` / `EMAIL`.
 
 ### Esqueleto completo (pendiente del Compose del docente)
 
@@ -136,8 +139,9 @@ Etapa 2. `metastore-db` y `hive-metastore` están **implementados mínimo propio
 (`apache/hive:3.1.3`, esquema idempotente con `schematool -info` o
 `-initSchema`). `spark-thrift` está **implementado mínimo propio** (misma
 imagen que `spark`; `start-thriftserver.sh` propio porque el wheel no lo trae).
-`superset` **sigue en esqueleto**. `airflow`
-está **implementado mínimo (SequentialExecutor + SQLite local)**. Cuando
+`superset` está **implementado** (`apache/superset:4.1.4`, bootstrap real).
+`airflow` está **implementado mínimo (SequentialExecutor + SQLite local)** y
+sin perfil `etl`. Cuando
 llegue el Compose del docente se pueden ajustar versiones,
 imágenes y healthchecks, **no** los nombres de servicio, ni los valores
 contractuales de `${THRIFT_PORT}`, `${SUPERSET_PORT}` y `${AIRFLOW_PORT}`, ni las
@@ -149,7 +153,7 @@ rutas de montaje `/data/raw` y `/data/warehouse` (alineadas con
 | `metastore-db` | Postgres solo metadatos Hive. **Implementado mínimo propio** | — (red interna) | `mc_metastore` |
 | `hive-metastore` | Thrift API del metastore Hive (9083). **Implementado mínimo propio** | — (red interna) | usa `metastore-db`; credencial `METASTORE_DB_PASSWORD`; `mc_warehouse` → `/data/warehouse` (Hive 3 valida el `LOCATION` ahí) |
 | `spark-thrift` | HiveServer2 sobre Spark (SQL analítico). **Implementado mínimo propio** | `127.0.0.1:${THRIFT_PORT}` (def. 10000) | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse` (igual que jobs); metastore `thrift://hive-metastore:9083`; warehouse `/data/warehouse` |
-| `superset` | Tableros Superset | `${SUPERSET_PORT}` (def. 8088) | `mc_superset`; `SUPERSET_SECRET_KEY` |
+| `superset` | Tableros Superset. **Implementado** (4.1.4). Solo Thrift, no el OLTP | `${SUPERSET_PORT}` (def. 8088) | `mc_superset` → `/data/superset`; `SUPERSET_SECRET_KEY`; conexión `hive://hive@spark-thrift:10000/analitica` |
 | `airflow` | Orquestación de DAGs. **Implementado mínimo (SequentialExecutor + SQLite local)** | `${AIRFLOW_PORT}` (def. **8081**; ≠ `API_PORT` 8080) | `mc_airflow` → `/data/airflow`; DAGs en `/opt/etapa2/airflow/dags`; comparte `mc_raw` y `mc_warehouse` |
 
 El servicio de trabajo `spark` (mínimo actual) y los jobs PySpark no cambian de
@@ -162,4 +166,3 @@ los mismos volúmenes nombrados en esas rutas cuando existan en Compose.
 |----------|-----------|-------|
 | E0-3 | Cerrar nombres, columnas y partición de la estrella | Cristian |
 | E0-4 | CLI de transformación y publicación | Cristian |
-| E0-5 (completo) | Superset (metastore y spark-thrift ya están en el mínimo propio) | Matías |

@@ -18,6 +18,14 @@ if ! command -v superset >/dev/null 2>&1; then
   exit 3
 fi
 
+mkdir -p /data/superset
+python - <<'PY'
+import sqlite3
+con = sqlite3.connect("/data/superset/superset.db")
+con.execute("PRAGMA journal_mode=WAL")
+con.close()
+PY
+
 echo "bootstrap: superset db upgrade"
 superset db upgrade
 
@@ -35,6 +43,9 @@ fi
 
 echo "bootstrap: superset init"
 superset init
+
+echo "bootstrap: conexión Hive analitica"
+python "${SCRIPT_DIR}/crear_conexion.py"
 
 shopt -s nullglob
 zips=("${ASSETS_DIR}"/*.zip)

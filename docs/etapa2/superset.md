@@ -55,9 +55,22 @@ resultados con `control/esperado.json`, incluyendo periodos vacíos
 
 ## Arranque (MA-2)
 
-Script: [`etapa2/superset/bootstrap.sh`](../../etapa2/superset/bootstrap.sh).
-Se ejecuta **dentro del contenedor** del servicio `superset` cuando E0-5 esté
-cableado en Compose (hoy el servicio aún no está implementado).
+Servicio `superset` en [`docker-compose.yml`](../../docker-compose.yml). Imagen
+`apache/superset:4.1.4` definida en
+[`etapa2/superset/Dockerfile`](../../etapa2/superset/Dockerfile), con PyHive 0.7.0
+y SASL puro (`pure-sasl`, sin compilar libsasl2). Puerto de host
+`${SUPERSET_PORT:-8088}` hacia el 8088 del contenedor. Los metadatos van a
+SQLite en el volumen `mc_superset`, montado en `/data/superset`
+(`SQLALCHEMY_DATABASE_URI` en
+[`superset_config.py`](../../etapa2/superset/superset_config.py)). `SECRET_KEY`
+sale de `SUPERSET_SECRET_KEY`. No hay secretos en el repositorio.
+
+Superset no abre el OLTP. La única conexión analítica es Hive contra
+`spark-thrift`.
+
+Al arrancar, el CMD de la imagen ejecuta
+[`bootstrap.sh`](../../etapa2/superset/bootstrap.sh) y después el gunicorn de
+la imagen. Reiniciar el contenedor vuelve a correr el bootstrap.
 
 ### Pasos
 
@@ -66,7 +79,13 @@ cableado en Compose (hoy el servicio aún no está implementado).
    `SUPERSET_ADMIN_PASSWORD`; defectos `admin`/`admin` solo en local). Si el
    usuario ya existe, el script **sigue** (idempotente).
 3. `superset init` — roles y permisos por defecto de FAB.
-4. Por cada `*.zip` en [`etapa2/superset/assets/`](../../etapa2/superset/assets/):
+4. [`crear_conexion.py`](../../etapa2/superset/crear_conexion.py) — base Hive
+   vacía `analitica` (`LOCATION '/tmp/analitica'` en el metastore, para que el
+   driver pueda hacer `USE`) y conexión Superset `analitica` con URI
+   `hive://hive@spark-thrift:10000/analitica`. Si la conexión ya existe, no se
+   duplica. La estrella en el warehouse llega en un slice posterior; esa base
+   se puede tirar y recrear ahí.
+5. Por cada `*.zip` en [`etapa2/superset/assets/`](../../etapa2/superset/assets/):
    `superset import-dashboards -p <zip>`, o `superset import-directory` tras
    descomprimir si el export no admite import directo. Sin `.zip`, avisa y termina
    con código 0 (assets pendientes de MA-5).
@@ -74,25 +93,20 @@ cableado en Compose (hoy el servicio aún no está implementado).
 ### Idempotencia
 
 Reiniciar el contenedor y volver a ejecutar el bootstrap es seguro: `db upgrade`
-y `init` son idempotentes; `create-admin` tolera admin existente; la importación
-de assets puede repetirse (convención: un zip versionado por entrega de MA-5).
+y `init` son idempotentes; `create-admin` tolera admin existente; la conexión
+`analitica` se busca por nombre; la importación de assets puede repetirse
+(convención: un zip versionado por entrega de MA-5).
 
 ### Variables (defectos locales, sin secretos en repo)
 
 | Variable | Defecto | Uso |
 |----------|---------|-----|
+| `SUPERSET_PORT` | `8088` | Puerto de host |
+| `SUPERSET_SECRET_KEY` | `cambiar_en_local` | `SECRET_KEY` del proceso |
 | `SUPERSET_ADMIN_USERNAME` | `admin` | Cuenta inicial |
 | `SUPERSET_ADMIN_PASSWORD` | `admin` | Solo desarrollo local |
 | `SUPERSET_ADMIN_EMAIL` | `admin@localhost` | Email del admin |
 | `SUPERSET_ASSETS_DIR` | `etapa2/superset/assets` | Carpeta de zips |
 
 Roles y RLS por clínica (MA-7): [`etapa2/superset/rls/`](../../etapa2/superset/rls/).
-
-### Qué falta para ejecutarlo de verdad
-
-- Servicio `superset` en `docker-compose.yml` (contrato E0-5): imagen, volumen
-  `mc_superset`, `SUPERSET_SECRET_KEY`, puerto `${SUPERSET_PORT}`.
-- Conexión Hive/Thrift al warehouse y datasets publicados (frente B + MA-5).
-
-Hasta entonces, el esqueleto documenta el flujo; la verificación local del
-script es solo sintaxis (`bash -n`), no una corrida contra Superset.
+Datasets y gráficos (MA-5) siguen pendientes.
