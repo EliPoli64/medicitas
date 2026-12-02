@@ -60,29 +60,33 @@ def runtime_listo() -> bool:
 hadoop_listo = runtime_listo
 
 
-def sesion(app: str = "medicitas-etl"):
-    """SparkSession local UTC (extracción). Import perezoso: el gate no exige Spark."""
+def _builder(app: str, zona: str, master: str):
     from pyspark.sql import SparkSession  # noqa: PLC0415
 
-    return (
+    b = (
         SparkSession.builder.appName(app)
-        .master(os.environ.get("SPARK_MASTER", "local[2]"))
-        .config("spark.sql.session.timeZone", "UTC")
+        .master(master)
+        .config("spark.sql.session.timeZone", zona)
         .config("spark.sql.shuffle.partitions", os.environ.get("SPARK_SHUFFLE_PARTITIONS", "8"))
         .config("spark.ui.enabled", os.environ.get("SPARK_UI_ENABLED", "false"))
-        .getOrCreate()
     )
+    jars = os.environ.get("SPARK_JARS", "").strip()
+    if jars:
+        b = b.config("spark.jars", jars)
+    return b
+
+
+def sesion(app: str = "medicitas-etl"):
+    """SparkSession local UTC (extracción). Import perezoso: el gate no exige Spark."""
+    return _builder(
+        app, "UTC", os.environ.get("SPARK_MASTER", "local[2]")
+    ).getOrCreate()
 
 
 def sesion_prueba(app: str = "medicitas-indicadores"):
     """Req: E2-9 — sesión local con zona de negocio (Costa Rica) para indicadores."""
-    from pyspark.sql import SparkSession  # noqa: PLC0415
-
     return (
-        SparkSession.builder.appName(app)
-        .master(os.environ.get("SPARK_MASTER", "local[1]"))
-        .config("spark.sql.session.timeZone", _ZONA_NEGOCIO)
-        .config("spark.ui.enabled", "false")
+        _builder(app, _ZONA_NEGOCIO, os.environ.get("SPARK_MASTER", "local[1]"))
         .config("spark.driver.host", os.environ.get("SPARK_DRIVER_HOST", "127.0.0.1"))
         .getOrCreate()
     )
@@ -90,13 +94,8 @@ def sesion_prueba(app: str = "medicitas-indicadores"):
 
 def sesion_desde_warehouse(warehouse_dir: Path, app: str = "medicitas-indicadores"):
     """Req: E2-9 — sesión apuntando al warehouse publicado."""
-    from pyspark.sql import SparkSession  # noqa: PLC0415
-
     return (
-        SparkSession.builder.appName(app)
-        .master(os.environ.get("SPARK_MASTER", "local[1]"))
-        .config("spark.sql.session.timeZone", _ZONA_NEGOCIO)
-        .config("spark.ui.enabled", "false")
+        _builder(app, _ZONA_NEGOCIO, os.environ.get("SPARK_MASTER", "local[1]"))
         .config("spark.sql.warehouse.dir", str(warehouse_dir))
         .config("spark.driver.host", os.environ.get("SPARK_DRIVER_HOST", "127.0.0.1"))
         .enableHiveSupport()

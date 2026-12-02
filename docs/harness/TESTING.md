@@ -64,3 +64,5 @@ Se reportan como "no verificado" salvo que se haya visto.
 - Si otro Postgres ocupa 5432 en el host, cambia `POSTGRES_PORT` en `.env` y alinea `DB_PORT`.
 - No instalar JDK/Hadoop/winutils/PySpark en el host para Etapa 2: el runtime es Docker
   (LESSONS 2026-12-01). `derby.log` / `metastore_db/` en la raíz son residuos de una sesión local.
+- En **PowerShell**, `./scripts/etapa2-*.sh` no ejecuta Bash: Windows abre el `.sh` en el
+  editor. Usar `.\scripts\etapa2-up.ps1` / `etapa2-test.ps1`, o Git Bash con los `.sh`.

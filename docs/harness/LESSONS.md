@@ -107,3 +107,15 @@ Síntoma: el primer commit de indicadores metió `.pyc` y aparecieron `derby.log
 Causa: correr PySpark en el host genera metastore embebido; `git add` sin filtro metió bytecode.
 Arreglo: `.gitignore` con `__pycache__/`, `*.pyc`, `derby.log`, `metastore_db/`, `spark-warehouse/`.
 Guard: commits con paths explícitos (skill `commit-work`); nunca `git add` de cachés de Spark.
+
+## 2026-12-01 — `dim_profesional` duplicada multiplica hechos
+Síntoma: en Docker, `test_E2_9_*` fallaba con conteos ~×2 en clinica-norte 2026-10.
+Causa: el fixture copiaba `profesionales_lote2.csv` (p2 repetido) con el mismo `profesional_sk`; el JOIN del SQL duplicaba filas.
+Arreglo: una fila por `(clinica_id, profesional_id)` en `fixture.filas_dim_profesional`.
+Guard: el desglose por profesional no puede asumir unicidad del CSV de control.
+
+## 2026-12-01 — PowerShell abre `.sh` en el editor
+Síntoma: `./scripts/etapa2-up.sh` en PowerShell abre Cursor/VS Code y vuelca logs; Docker no arranca.
+Causa: en Windows `.sh` no está asociado a Bash; el shell lo trata como archivo a abrir.
+Arreglo: wrappers `scripts/etapa2-up.ps1` y `etapa2-test.ps1`; en Git Bash siguen valiendo los `.sh`.
+Guard: documentar ambos en `etapa2/README.md`; no indicar solo `./scripts/*.sh` para Windows.

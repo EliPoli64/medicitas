@@ -1,6 +1,8 @@
-# Docker Compose para MediCitas (spec.md, sección 6).
+# Docker Compose para MediCitas (spec.md, sección 6 + Etapa 2 MA-1 lite).
 #
-# Servicios: aplicación, PostgreSQL, Keycloak, Redis y job de semilla.
+# Servicios OLTP: aplicación, PostgreSQL, Keycloak, Redis y job de semilla.
+# Servicios ETL (mínimo propio hasta el Compose del docente): etl-init + spark
+# (jobs/pruebas). Metastore, Thrift, Superset y Airflow: siguiente slice.
 # Realm Keycloak versionado en id-provider/import/medicitas-realm.json.
 #
 # Auth JWT cableada en api (KC_ISSUER_URL / KC_JWKS_URL).
@@ -148,5 +150,51 @@ services:
       seed:
         condition: service_completed_successfully
 
+  # Activa LOGIN en medicitas_etl con la clave de entorno (mig. 09 / E0-6).
+  etl-init:
+    image: postgres:18-alpine
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+      ETL_DB_PASSWORD: ${ETL_DB_PASSWORD:-medicitas_etl}
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        psql -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
+          -c "ALTER ROLE medicitas_etl WITH LOGIN PASSWORD '$ETL_DB_PASSWORD';"
+    depends_on:
+      db:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # Contenedor de trabajo: tests y jobs PySpark (compose run --rm spark …).
+  spark:
+    build: ./etapa2
+    working_dir: /opt/etapa2
+    volumes:
+      - ./etapa2:/opt/etapa2
+      - mc_raw:/data/raw
+      - mc_warehouse:/data/warehouse
+    environment:
+      ETL_RAW_DIR: ${ETL_RAW_DIR:-/data/raw}
+      ETL_WAREHOUSE_DIR: ${ETL_WAREHOUSE_DIR:-/data/warehouse}
+      ETL_ESTADO_DIR: ${ETL_ESTADO_DIR:-/data/warehouse/_estado}
+      ETL_DB_DSN: postgres://medicitas_etl:${ETL_DB_PASSWORD:-medicitas_etl}@db:5432/${POSTGRES_DB}
+      SPARK_JARS: /opt/spark-jars/postgresql.jar
+      SPARK_MASTER: local[2]
+      SPARK_UI_ENABLED: "false"
+      PYTHONPATH: /opt/etapa2
+    depends_on:
+      db:
+        condition: service_healthy
+      etl-init:
+        condition: service_completed_successfully
+    profiles: ["etl"]
+
 volumes:
   pgdata:
+  mc_raw:
+  mc_warehouse:

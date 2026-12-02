@@ -10,7 +10,7 @@ mismo movimiento. Plan y dueños: [`plan-trabajo.md`](plan-trabajo.md).
 | E0-2 | Lote crudo y manifiesto | Elías | **cerrado** |
 | E0-3 | Estrella, catálogo y particiones | Cristian | propuesto (borrador en `plan-trabajo.md` §2.3) |
 | E0-4 | CLI y línea de contadores | Cristian | **cerrado para extracción** (transformación/publicación pendientes) |
-| E0-5 | Servicios, volúmenes y variables `ETL_*` | Matías | pendiente de su Compose |
+| E0-5 | Servicios, volúmenes y variables `ETL_*` | Matías | **cerrado (mínimo propio)**; se sustituye al llegar el Compose del docente |
 | E0-6 | Rol SQL `medicitas_etl` | Elías | **cerrado** |
 
 ## E0-1 · Esquema de extracción
@@ -69,7 +69,7 @@ auditoría. `corteDesde` es `null` en la carga histórica.
 python -m jobs.extraccion.extraer    --lote <id|auto> --desde <iso>
 python -m jobs.transformacion.procesar --lote <id>          # pendiente (B)
 python -m jobs.publicacion.publicar    --lote <id> [--dry-run]  # pendiente (B)
-python -m jobs.indicadores.verificar   --esperado etapa2/control/esperado.json  # pendiente (C)
+python -m jobs.indicadores.verificar   --esperado control/esperado.json  # C (cwd etapa2/)
 ```
 
 Una sola línea JSON en stdout; el diagnóstico va a stderr:
@@ -94,10 +94,29 @@ Nunca `0` con el trabajo a medias. Implementación: `jobs/comun/salida.py`.
   entre clínicas se impone en la consulta analítica (E2-10), no en la extracción.
 - Variable de conexión: `ETL_DB_DSN=postgres://medicitas_etl:<clave>@db:5432/medicitas`.
 
+## E0-5 · Infraestructura (mínimo propio)
+
+Hasta que llegue el Compose del docente, MediCitas usa este mínimo en el
+mismo [`docker-compose.yml`](../../docker-compose.yml). Metastore, Thrift,
+Superset y Airflow **no** están aquí; se añaden en el siguiente slice o se
+reemplazan con el stack oficial.
+
+| Pieza | Valor |
+|-------|--------|
+| Volúmenes | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse` |
+| Rutas | `ETL_RAW_DIR`, `ETL_WAREHOUSE_DIR`, `ETL_ESTADO_DIR` (ver `jobs/comun/volumenes.py`) |
+| Rol ETL | `etl-init` hace `ALTER ROLE medicitas_etl WITH LOGIN PASSWORD …` desde `ETL_DB_PASSWORD` |
+| Jobs/pruebas | servicio `spark` (perfil `etl`): JDK 17 + Python 3.11 + PySpark 3.5.10 + JDBC |
+| DSN | `ETL_DB_DSN=postgres://medicitas_etl:<clave>@db:5432/<POSTGRES_DB>` |
+| Scripts | `etapa2-up` / `etapa2-test` (`.sh` en Bash; `.ps1` en PowerShell) |
+
+Huecos documentados en `.env.example` (sin servicio aún): `THRIFT_PORT`,
+`SUPERSET_PORT`, `SUPERSET_SECRET_KEY`.
+
 ## Pendientes que bloquean
 
 | Contrato | Qué falta | Dueño |
 |----------|-----------|-------|
 | E0-3 | Cerrar nombres, columnas y partición de la estrella | Cristian |
-| E0-5 | Servicios Spark/Thrift/Superset, volúmenes `mc_raw`/`mc_warehouse` y `ETL_RAW_DIR`/`ETL_WAREHOUSE_DIR` | Matías |
 | E0-4 | CLI de transformación y publicación | Cristian |
+| E0-5 (completo) | Metastore + Thrift + Superset (Compose docente o slice siguiente) | Matías |

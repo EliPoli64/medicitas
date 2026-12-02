@@ -50,9 +50,12 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - Control `etapa2/control/` y oráculo en `etapa2/tests/` (E2-5, E2-8, E2-9, SCD2).
 - OLTP como fuente: 4 integraciones E2-1/E2-2/E2-8 (`origen_etl_integration_test.go`).
 - Plan de reparto: [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) (frente C = Matías).
-- Borrador MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
-  `test_indicadores.py`. **No verificado en Spark**: en Windows los tests hacen skip; falta
-  correrlos en el servicio Compose (MA-1).
+- MA-1 lite: vols `mc_raw`/`mc_warehouse`, `etl-init` (LOGIN de `medicitas_etl`),
+  servicio `spark` (perfil `etl`), `scripts/etapa2-up.sh` / `etapa2-test.sh`. E0-5 mínimo
+  en `docs/etapa2/contratos.md`. Sin Metastore/Thrift/Superset aún.
+- MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
+  `test_indicadores.py`. Verificación Spark: `./scripts/etapa2-test.sh` (en el host
+  Windows los tests siguen en skip a propósito).
 
 ## Bitácora
 
@@ -79,3 +82,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-11-28 | `gofmt` en `api/cmd` e `internal` | R9 | `gofmt -l` vacío | 2c84f07 |
 | 2026-11-28 | Docs alineadas con el código; trazabilidad y ROADMAP con el estado completo | R9 | `informe-pruebas.md`, gate | (ver `git log`) |
 | 2026-11-28 | Mig. 07 reaplicable (instalación limpia OK) | R9 | `TestMigraciones_05a07SeReaplicanSinError` | (ver `git log`) |
+| 2026-12-01 | MA-1 lite: spark + vols + etl-init | E0-5, E2-11 | `etapa2-test` 56 OK (contenedor) | (este commit) |

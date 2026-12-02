@@ -153,6 +153,10 @@ cd api && go test -tags=integration ./...
 ./scripts/e2e-smoke.sh
 ./scripts/e2e-smoke.sh --up       # además levanta la pila y espera /ready
 ./scripts/e2e-smoke.sh --with-go  # añade unitarias e integración al final
+
+# 4) Etapa 2 (Spark en contenedor; detalle en etapa2/README.md)
+./scripts/etapa2-up.sh && ./scripts/etapa2-test.sh          # Git Bash / Linux
+# PowerShell: .\scripts\etapa2-up.ps1 ; .\scripts\etapa2-test.ps1
 ```
 
 Variables de entorno que usan las pruebas de integración (con valores por

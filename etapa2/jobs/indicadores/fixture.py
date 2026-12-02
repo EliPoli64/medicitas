@@ -181,11 +181,20 @@ def filas_dim_servicio(hechos_crudos: list[dict]) -> list[dict]:
 
 
 def filas_dim_profesional(oraculo) -> list[dict]:
-    """Una fila vigente por profesional (suficiente para indicadores E2-9)."""
+    """Una fila por (clinica, profesional) para el join de indicadores.
+
+    El lote 2 repite el cambio de p2; si se insertan dos filas con el mismo
+    profesional_sk, el JOIN multiplica hechos (E2-9).
+    """
     profs = oraculo.leer("profesionales_lote2.csv")
     filas = []
+    vistos: set[tuple[str, str]] = set()
     for p in profs:
         cid = p["clinica_id"]
+        clave = (cid, p["profesional_id"])
+        if clave in vistos:
+            continue
+        vistos.add(clave)
         filas.append(
             {
                 "profesional_sk": clave_surrogada(cid, p["profesional_id"]),
