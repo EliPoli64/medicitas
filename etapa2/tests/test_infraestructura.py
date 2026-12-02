@@ -1,7 +1,7 @@
-"""E2-11: metastore Hive (Thrift 9083) responde y persiste tras reinicio.
+"""E2-11 y E2-7: metastore y HiveServer2 de Spark.
 
 Lo habilita ``E2_INFRA=1`` (scripts/etapa2-test). En el gate del host se omite.
-La sonda corre en un proceso aparte para no reutilizar un SparkContext parado.
+La sonda Spark corre en un proceso aparte para no reutilizar un SparkContext parado.
 """
 from __future__ import annotations
 
@@ -17,8 +17,16 @@ from pathlib import Path
 
 _INFRA = os.environ.get("E2_INFRA") == "1"
 _METASTORE = os.environ.get("E2_METASTORE_HOST", "hive-metastore")
+_THRIFT = os.environ.get("E2_THRIFT_HOST", "spark-thrift")
 _BASE = "probe_e2_11"
+_SONDA = "probe_e2_7"
 _SERVICIOS = ("metastore-db", "hive-metastore")
+_CONEXION = (
+    "Connection refused",
+    "Could not open client transport",
+    "Could not establish connection",
+    "TTransportException",
+)
 
 
 def _sesion():
@@ -46,9 +54,31 @@ def _nombres(spark) -> list[str]:
     return nombres
 
 
+def _escribir_sonda() -> None:
+    from pyspark.sql import SparkSession
+    from pyspark.sql.types import IntegerType, StructField, StructType
+
+    spark = (
+        SparkSession.builder.appName("e2-7-datos")
+        .master("local[1]")
+        .config("spark.ui.enabled", "false")
+        .config("spark.driver.host", "127.0.0.1")
+        .getOrCreate()
+    )
+    try:
+        spark.createDataFrame(
+            [(7,)], StructType([StructField("valor", IntegerType())])
+        ).write.mode("overwrite").parquet(f"/data/warehouse/{_SONDA}")
+    finally:
+        spark.stop()
+
+
 def _cli(accion: str) -> None:
     # Derby embebido caería en el cwd; /tmp no es el repo montado.
     os.chdir("/tmp")
+    if accion == "datos":
+        _escribir_sonda()
+        return
     spark = _sesion()
     try:
         if accion == "crear":
@@ -168,8 +198,91 @@ class MetastoreE211(unittest.TestCase):
             self.fail(f"sonda {accion} salió {proc.returncode}: {detalle[-2000:]}")
 
 
+def _spark_home() -> str:
+    import pyspark
+
+    return os.path.dirname(pyspark.__file__)
+
+
+def _beeline(sql: str) -> subprocess.CompletedProcess[str]:
+    env = os.environ.copy()
+    env["SPARK_HOME"] = _spark_home()
+    return subprocess.run(
+        [
+            os.path.join(_spark_home(), "bin", "beeline"),
+            "-u",
+            f"jdbc:hive2://{_THRIFT}:10000",
+            "--silent=true",
+            "--showHeader=false",
+            "--outputformat=tsv2",
+            "-e",
+            sql,
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+
+def _campo(salida: str, valor: str) -> bool:
+    # beeline deja el prompt en la misma línea: "0: jdbc:hive2://…> 7".
+    for linea in salida.splitlines():
+        limpia = linea.split(">", 1)[-1]
+        if valor in limpia.split():
+            return True
+    return False
+
+
+@unittest.skipUnless(_INFRA, "omitido: E2_INFRA no está (lo fija scripts/etapa2-test)")
+class ThriftE27(unittest.TestCase):
+    """Req: E2-7 — el nombre sigue en una sesión nueva tras reiniciar Thrift."""
+
+    def test_E2_7_thrift_consulta_por_nombre_en_sesion_nueva(self):
+        self._probe("datos")
+        docker = _Docker()
+        _esperar(lambda: docker.sano("spark-thrift"), 180, "spark-thrift no quedó sano")
+        # uid 1000 del metastore no puede crear dirs en el warehouse (root:755).
+        self._sql(f"CREATE DATABASE IF NOT EXISTS {_SONDA} LOCATION '/tmp/{_SONDA}'")
+        self._sql(f"DROP TABLE IF EXISTS {_SONDA}.sonda")
+        self._sql(
+            f"CREATE EXTERNAL TABLE {_SONDA}.sonda (valor INT) "
+            f"STORED AS PARQUET LOCATION '/data/warehouse/{_SONDA}'"
+        )
+        self.assertIn(_SONDA, self._sql("SHOW DATABASES"))
+        self.assertTrue(_campo(self._sql(f"SELECT valor FROM {_SONDA}.sonda"), "7"))
+        docker.reiniciar("spark-thrift")
+        _esperar(lambda: docker.sano("spark-thrift"), 180, "spark-thrift no quedó sano")
+        self.assertIn(_SONDA, self._sql("SHOW DATABASES"))
+        self.assertTrue(_campo(self._sql(f"SELECT valor FROM {_SONDA}.sonda"), "7"))
+
+    def _probe(self, accion: str) -> None:
+        script = str(Path(__file__).resolve())
+        proc = subprocess.run(
+            [sys.executable, script, accion],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            detalle = (proc.stderr or proc.stdout or "").strip()
+            self.fail(f"sonda {accion} salió {proc.returncode}: {detalle[-2000:]}")
+
+    def _sql(self, sentencia: str, segundos: int = 180) -> str:
+        fin = time.time() + segundos
+        ultimo = ""
+        while True:
+            proc = _beeline(sentencia)
+            if proc.returncode == 0:
+                return proc.stdout or ""
+            ultimo = ((proc.stderr or "") + (proc.stdout or ""))[-1500:]
+            if not any(marca in ultimo for marca in _CONEXION) or time.time() >= fin:
+                self.fail(f"beeline {sentencia[:120]!r} -> {proc.returncode}: {ultimo}")
+            time.sleep(3)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) == 2 and sys.argv[1] in ("crear", "existe"):
+    if len(sys.argv) == 2 and sys.argv[1] in ("crear", "existe", "datos"):
         _cli(sys.argv[1])
     else:
         unittest.main()

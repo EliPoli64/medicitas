@@ -15,8 +15,8 @@ fi
 echo "== build spark (perfil etl) =="
 docker compose --profile etl build spark
 
-echo "== metastore (E2-11) =="
-docker compose up -d --wait metastore-db hive-metastore
+echo "== metastore y thrift (E2-11, E2-7) =="
+docker compose up -d --wait metastore-db hive-metastore spark-thrift
 
 echo "== unittest en contenedor =="
 docker compose --profile etl run --rm --no-deps \

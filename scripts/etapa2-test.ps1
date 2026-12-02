@@ -12,8 +12,8 @@ Write-Host '== build spark (perfil etl) =='
 docker compose --profile etl build spark
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host '== metastore (E2-11) =='
-docker compose up -d --wait metastore-db hive-metastore
+Write-Host '== metastore y thrift (E2-11, E2-7) =='
+docker compose up -d --wait metastore-db hive-metastore spark-thrift
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '== unittest en contenedor =='

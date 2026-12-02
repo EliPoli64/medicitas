@@ -29,6 +29,22 @@ RUN pip install --no-cache-dir -r /opt/etapa2/requirements.txt
 ENV PYTHONPATH=/opt/etapa2
 ENV ETL_RAW_DIR=/data/raw
 ENV ETL_WAREHOUSE_DIR=/data/warehouse
+ENV SPARK_HOME=/usr/local/lib/python3.11/site-packages/pyspark
+
+# El wheel de PySpark trae HiveThriftServer2 y no sbin/start-thriftserver.sh.
+RUN cat > "${SPARK_HOME}/sbin/start-thriftserver.sh" <<'EOF'
+#!/usr/bin/env bash
+if [ -z "${SPARK_HOME}" ]; then
+  export SPARK_HOME="$(cd "$(dirname "$0")"/.. && pwd)"
+fi
+. "${SPARK_HOME}/sbin/spark-config.sh"
+. "${SPARK_HOME}/bin/load-spark-env.sh"
+# spark-daemon.sh se va a segundo plano; sin esto el contenedor termina.
+export SPARK_NO_DAEMONIZE=true
+exec "${SPARK_HOME}/sbin/spark-daemon.sh" submit org.apache.spark.sql.hive.thriftserver.HiveThriftServer2 1 "$@"
+EOF
+RUN sed -i 's/\r$//' "${SPARK_HOME}/sbin/start-thriftserver.sh" \
+ && chmod +x "${SPARK_HOME}/sbin/start-thriftserver.sh"
 
 CMD ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
 

@@ -3,7 +3,7 @@
 # Servicios OLTP: aplicación, PostgreSQL, Keycloak, Redis y job de semilla.
 # Servicios ETL (mínimo propio hasta el Compose del docente): etl-init + spark
 # (jobs/pruebas) + airflow (SequentialExecutor + SQLite) + metastore-db y
-# hive-metastore (E2-11). Thrift y Superset: siguiente slice.
+# hive-metastore (E2-11) + spark-thrift (E2-7). Superset: siguiente slice.
 # Realm Keycloak versionado en id-provider/import/medicitas-realm.json.
 #
 # Auth JWT cableada en api (KC_ISSUER_URL / KC_JWKS_URL).
@@ -191,7 +191,7 @@ services:
 
   # Imagen oficial (JDK 8). Su entrypoint corre initSchema siempre y el segundo
   # arranque falla: aquí schematool -info o, si no hay esquema, -initSchema.
-  # warehouse.dir es solo la URI; este servicio no monta el warehouse.
+  # Hive 3 hace stat del LOCATION en este proceso: sin el volumen, el DDL falla.
   hive-metastore:
     image: apache/hive:3.1.3
     environment:
@@ -228,6 +228,8 @@ services:
           exit 1
         fi
         exec "$$HIVE_HOME/bin/hive" --skiphadoopversion --skiphbasecp --service metastore
+    volumes:
+      - mc_warehouse:/data/warehouse
     depends_on:
       metastore-db:
         condition: service_healthy
@@ -237,6 +239,40 @@ services:
       timeout: 5s
       retries: 18
       start_period: 40s
+    restart: unless-stopped
+
+  # HiveServer2 de la imagen spark (PySpark 3.5). Puerto de host solo en loopback.
+  # Lee el warehouse por nombre; el metastore guarda el LOCATION.
+  spark-thrift:
+    build:
+      context: ./etapa2
+      target: spark
+    ports:
+      - "127.0.0.1:${THRIFT_PORT:-10000}:10000"
+    volumes:
+      - mc_raw:/data/raw
+      - mc_warehouse:/data/warehouse
+    command:
+      - bash
+      - -lc
+      - |
+        exec "$$SPARK_HOME/sbin/start-thriftserver.sh" \
+          --master local[1] \
+          --conf spark.ui.enabled=false \
+          --conf spark.sql.warehouse.dir=/data/warehouse \
+          --conf spark.hadoop.hive.metastore.uris=thrift://hive-metastore:9083 \
+          --hiveconf hive.server2.thrift.bind.host=0.0.0.0 \
+          --hiveconf hive.server2.thrift.port=10000 \
+          --hiveconf hive.metastore.uris=thrift://hive-metastore:9083
+    depends_on:
+      hive-metastore:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/10000'"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 90s
     restart: unless-stopped
 
   # Contenedor de trabajo: tests y jobs PySpark (compose run --rm spark …).

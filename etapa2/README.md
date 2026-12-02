@@ -11,8 +11,9 @@ JDK/Hadoop/PySpark: las pruebas Spark corren en el servicio `spark`.
 | `etl-init` + volúmenes `mc_raw` / `mc_warehouse` | MA-1 lite |
 | Servicio `spark` (jobs y tests) | MA-1 lite |
 | Servicio `airflow` (2.10.4, SequentialExecutor + SQLite, puerto 8081) | MA-1 lite: DAG `etl_medicitas` carga sin errores; tarea `extraer` probada en real (1597 leídas) |
-| `metastore-db` + `hive-metastore` (`apache/hive:3.1.3`, Thrift 9083, sin puerto de host) | MA-1: metadatos en Postgres (`mc_metastore`); la URI del warehouse es `/data/warehouse` y el metastore no monta ese volumen |
-| Spark Thrift, Superset | pendiente (siguiente slice MA-1) |
+| `metastore-db` + `hive-metastore` (`apache/hive:3.1.3`, Thrift 9083, sin puerto de host) | MA-1: metadatos en Postgres (`mc_metastore`); monta `mc_warehouse` en `/data/warehouse` porque Hive 3 valida el `LOCATION` en ese proceso |
+| `spark-thrift` (HiveServer2 de la imagen `spark`, `127.0.0.1:10000`) | MA-1: consulta por nombre contra el metastore; monta `mc_raw` y `mc_warehouse` |
+| Superset | pendiente (siguiente slice MA-1) |
 
 Contrato de rutas y variables: [`docs/etapa2/contratos.md`](../docs/etapa2/contratos.md) (E0-5).
 Rutas en código: `jobs/comun/volumenes.py` (`/data/raw`, `/data/warehouse`).
@@ -61,7 +62,7 @@ docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore 
 
 ## Criterio rápido
 
-`etapa2-test` debe reportar `Ran 64 tests` y `OK` **sin** `skipped` en los
+`etapa2-test` debe reportar `Ran 66 tests` y `OK` **sin** `skipped` en los
 `test_E2_9_*`. Si en el host Windows ves skips, estás fuera del contenedor.
 
 ## Versiones fijadas (mínimo propio)
@@ -73,6 +74,12 @@ docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore 
   metastore para Spark 3.5).
 - `metastore-db`: Postgres 13. El JDBC que trae la imagen Hive es 9.4 y solo
   autentica con md5; un Postgres más nuevo (SCRAM) no conecta.
+- `spark-thrift`: la misma imagen (cliente Hive 2.3.9 de Spark 3.5). El wheel
+  no trae `sbin/start-thriftserver.sh`; el target `spark` lo añade y arranca
+  `HiveThriftServer2` en primer plano. Puerto de host solo en `127.0.0.1`.
+- El metastore corre como uid 1000 y `mc_warehouse` queda `root:755`: puede
+  validar un `LOCATION` que ya existe y no puede crear directorios nuevos ahí.
+  La sonda E2-7 deja la base en `/tmp` y la tabla externa en el warehouse.
 
 Cuando llegue el Compose del docente, se alinean estas versiones sin cambiar
 las rutas `/data/raw` y `/data/warehouse`.
