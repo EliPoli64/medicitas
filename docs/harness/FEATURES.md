@@ -42,7 +42,7 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   `etapa2/tests/test_dag.py`; servicio **Airflow real** en Compose (2.10.4, SequentialExecutor +
   SQLite, `:8081`); tarea `extraer` probada en runtime (`airflow tasks test`, **1597 leídas**).
   Narrativa en [`docs/etapa2/airflow.md`](../etapa2/airflow.md).
-- MA-2: servicio `superset` (`apache/superset:4.1.4`) en Compose, bootstrap al arrancar
+- MA-2 (detalle): servicio `superset` (`apache/superset:4.1.4`) en Compose, bootstrap al arrancar
   y conexión `analitica` contra Thrift.
 - MA-5: dashboard `indicadores` creado por `etapa2/superset/crear_dashboard.py`
   (datasets Hive `analitica`, cuatro gráficos, última carga, filtros clínica/año/mes).
@@ -63,8 +63,12 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - OLTP como fuente: 4 integraciones E2-1/E2-2/E2-8 (`origen_etl_integration_test.go`).
 - Plan de reparto: [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) (frente C = Matías).
 - MA-1: vols `mc_raw`/`mc_warehouse`/`mc_metastore`/`mc_superset`, `etl-init`,
-  metastore, `spark-thrift`, `airflow` y `superset` en `docker compose up`. El job `spark`
-  sigue en el perfil `etl`. Pruebas: `scripts/etapa2-test.ps1`.
+  metastore, `spark-thrift`, `airflow` y `superset` en un solo `docker compose up --build -d`.
+  Flujo: `scripts/etapa2-up.*` → `publicar_fixture` → `scripts/etapa2-test.*` (`E2_INFRA=1`).
+  El job `spark` de extracción sigue en el perfil `etl`.
+- MA-2/MA-5/MA-7 (sobre **fixture provisional** `analitica.*`): Superset 4.1.4, dashboard
+  `indicadores`, RLS por clínica (caché apagada). Matriz:
+  [`docs/etapa2/matriz-requisito-prueba.md`](../etapa2/matriz-requisito-prueba.md).
 - MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
   `test_indicadores.py`. Verificación Spark: `./scripts/etapa2-test.sh` (en el host
   Windows los tests siguen en skip a propósito).
@@ -99,3 +103,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-02 | Superset 4.1.4 + conexión `analitica` | E2-11, MA-2 | `test_E2_11_superset_bootstrap_idempotente_y_conectado` | (ver `git log`) |
 | 2026-12-02 | Dashboard E2-9 sobre fixture `analitica` | E2-9, MA-5, CA6 | `test_E2_9_dashboard_*` | (ver `git log`) |
 | 2026-12-02 | RLS por clínica en Superset | E2-10, MA-7, CA7 | `test_E2_10_*` | (ver `git log`) |
+| 2026-12-02 | Cierre MA-1: scripts + CA1 `mc_ca1` | E2-11, CA1, MA-8 | `etapa2-test` 76 OK + checklist README | (U7) |

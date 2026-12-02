@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Arranque Etapa 1 + Etapa 2. El job spark sigue en el perfil etl.
+# Flujo MA-1/E2-11: un solo `compose up --build -d` → salud → publicar_fixture.
+# Pruebas con E2_INFRA: ./scripts/etapa2-test.sh (también republica el fixture).
+# El job spark de extracción sigue en el perfil etl.
 # Uso: ./scripts/etapa2-up.sh
 set -euo pipefail
 

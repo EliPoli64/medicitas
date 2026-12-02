@@ -4,6 +4,19 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
+# Docker escribe progreso en stderr; no debe disparar Stop en PowerShell.
+function Invoke-DockerCompose {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & docker @args 2>&1 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.ToString() }
+            else { $_ }
+        } | Write-Host
+        return $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prev }
+}
+
 if (-not (Test-Path .env)) {
     Write-Error 'falta .env (cp .env.example .env / Copy-Item .env.example .env)'
 }
@@ -26,17 +39,17 @@ if (-not $env:SUPERSET_CLINICA_ESTE_USERNAME) { $env:SUPERSET_CLINICA_ESTE_USERN
 if (-not $env:SUPERSET_CLINICA_ESTE_PASSWORD) { $env:SUPERSET_CLINICA_ESTE_PASSWORD = 'clinica_este' }
 
 Write-Host '== build spark (perfil etl) =='
-docker compose --profile etl build spark
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if ((Invoke-DockerCompose compose --profile etl build spark) -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '== build superset =='
-docker compose build superset
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if ((Invoke-DockerCompose compose build superset) -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '== metastore, thrift y superset (E2-11, E2-7) =='
-docker compose up -d --wait metastore-db hive-metastore spark-thrift superset
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if ((Invoke-DockerCompose compose up -d --wait metastore-db hive-metastore spark-thrift superset) -ne 0) { exit $LASTEXITCODE }
 
-Write-Host '== unittest en contenedor =='
-docker compose --profile etl run --rm --no-deps -e E2_INFRA=1 -e SUPERSET_ADMIN_USERNAME -e SUPERSET_ADMIN_PASSWORD -e SUPERSET_ADMIN_EMAIL -e SUPERSET_CLINICA_NORTE_USERNAME -e SUPERSET_CLINICA_NORTE_PASSWORD -e SUPERSET_CLINICA_SUR_USERNAME -e SUPERSET_CLINICA_SUR_PASSWORD -e SUPERSET_CLINICA_ESTE_USERNAME -e SUPERSET_CLINICA_ESTE_PASSWORD -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest discover -s tests -v
-exit $LASTEXITCODE
+Write-Host '== fixture analitica en Metastore (E2-7; idempotente; tras etapa2-up o solo test) =='
+if ((Invoke-DockerCompose compose --profile etl run --rm spark python -m jobs.indicadores.publicar_fixture) -ne 0) { exit $LASTEXITCODE }
+
+Write-Host '== unittest en contenedor (infra, dashboard, aislamiento con E2_INFRA=1) =='
+if ((Invoke-DockerCompose compose --profile etl run --rm --no-deps -e E2_INFRA=1 -e SUPERSET_ADMIN_USERNAME -e SUPERSET_ADMIN_PASSWORD -e SUPERSET_ADMIN_EMAIL -e SUPERSET_CLINICA_NORTE_USERNAME -e SUPERSET_CLINICA_NORTE_PASSWORD -e SUPERSET_CLINICA_SUR_USERNAME -e SUPERSET_CLINICA_SUR_PASSWORD -e SUPERSET_CLINICA_ESTE_USERNAME -e SUPERSET_CLINICA_ESTE_PASSWORD -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest discover -s tests -v) -ne 0) { exit $LASTEXITCODE }
+exit 0

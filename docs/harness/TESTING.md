@@ -30,6 +30,16 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   cuatro fórmulas con denominador nulo, SCD2 sin solapes. Correr con
   `./scripts/etapa2-test.sh` (o el equivalente Compose). Un `skip` en Windows **no** cierra
   E2-5/E2-9.
+- **Infra Etapa 2 con pila** (`E2_INFRA=1`, solo vía `scripts/etapa2-test.*` tras
+  `etapa2-up` o con la pila ya arriba):
+  - `test_infraestructura.py`: metastore persistente (E2-11), Thrift por nombre (E2-7),
+    Superset bootstrap y conexión Thrift (E2-11).
+  - `test_superset_dashboard.py`: estructura del dashboard (host) y datos vs control con fixture
+    (E2-9, requiere `publicar_fixture`).
+  - `test_aislamiento.py`: seis casos E2-10 / CA7 (RLS, parámetros, caché apagada).
+  - `test_indicadores.test_E2_7_fixture_en_metastore_en_sesion_nueva`: catálogo `analitica.*`.
+  El gate del host (`unittest` sin Docker) **no** ejecuta estos casos; cuenta solo el oráculo
+  y extracción sin Spark.
 - **Regla del esperado:** el resultado esperado nunca sale del mismo cálculo que se evalúa. Los
   esperados viven en `etapa2/control/esperado.json`.
 - Una prueba nueva se nombra con su requisito: `TestE2_8_...`, `test_E2_9_b_...`, `TestIntegrationRF9...`.
@@ -54,8 +64,8 @@ SETUP.md §7 y `skills/pruebas`.
 
 ## Lo que las pruebas no muestran
 
-El tablero de Superset a ojo, filtros y caché vistos desde el navegador, recursos de la máquina.
-Se reportan como "no verificado" salvo que se haya visto.
+Inspección **visual** del tablero Superset (filtros, layout, gráficos a ojo), caché
+rehabilitada en producción y consumo de **hardware** (E2-12). Se reportan como "no verificado".
 
 ## Trampas de herramientas (Windows)
 

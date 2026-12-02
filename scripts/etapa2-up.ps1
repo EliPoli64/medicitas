@@ -1,4 +1,5 @@
-# Arranque Etapa 1 + Etapa 2. El job spark sigue en el perfil etl.
+﻿# Flujo MA-1/E2-11: un solo `compose up --build -d` → salud → publicar_fixture.
+# Pruebas con E2_INFRA: .\scripts\etapa2-test.ps1 (también republica el fixture).
 # Uso (PowerShell): .\scripts\etapa2-up.ps1
 # En Linux/macOS/Git Bash: ./scripts/etapa2-up.sh
 $ErrorActionPreference = 'Stop'

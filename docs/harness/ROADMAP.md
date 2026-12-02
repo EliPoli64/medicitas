@@ -100,11 +100,23 @@ Medido sobre los IDs de [`plan-trabajo.md`](../etapa2/plan-trabajo.md) (cerrada 
 |---------|----------|---------|-------------|--------|
 | Elías (EL) | 4 | 1 | 2 | ≈64 % |
 | Cristian (CR) | 0 | 0 | 8 | 0 % (E0-3 catálogo transformación sin cerrar) |
-| Matías (MA) | 2 | 4 | 2 | ≈50 % |
+| Matías (MA) | 6 | 2 | 0 | ≈75 % |
 
-**Siguiente bloque (Matías):** MA-5/MA-7 (datasets, dashboard y RLS) sobre tabla de prueba mientras Cristian publica hechos (CR-5…CR-7). Metastore, Thrift y Superset 4.1.4 ya están en el mínimo propio.
+**Avance (Matías):** MA-1 (Compose mínimo + Thrift + Airflow), MA-2 (Superset 4.1.4),
+MA-5/MA-7 (dashboard e RLS sobre **fixture provisional**), MA-8 parcial (scripts
+`etapa2-up` / `etapa2-test`, CA1 en proyecto aparte). Ver
+[`matriz-requisito-prueba.md`](../etapa2/matriz-requisito-prueba.md).
 
-**Bloqueo:** la corrida completa del DAG (`transformar` → `publicar`) sigue dependiendo del frente CR; hoy solo `extraer` está verificado en Airflow real (1597 leídas).
+**Siguiente bloque (Matías):** el plan local MA-1…MA-8 sobre fixture ya está cerrado;
+lo que sigue es alinear con el Compose del docente y sustituir el fixture cuando CR
+publique hechos reales.
+
+**Bloqueo:** la corrida completa del DAG (`transformar` → `publicar`) sigue dependiendo
+del frente CR; hoy solo `extraer` está verificado en Airflow real (1597 leídas).
+
+**Pendientes abiertos (sin maquillar):** confirmar con Cristian que `validar` =
+`publicar --dry-run`; `params.hasta` sin uso en CLI; pedir Compose oficial del docente
+en Discord.
 
 ### Decisiones de diseño (cerradas)
 
@@ -128,11 +140,11 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-4 | Carga histórica e incremental sin huecos | Fila en ambas cargas = un hecho | pendiente |
 | E2-5 | PySpark, validación, dedup, cuarentena | Contra `etapa2/control/esperado.json` | pendiente |
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | parcial: DAG + test estructural; falta worker en Compose y corrida real |
-| E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva | pendiente |
+| E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva | parcial (fixture `analitica.*`; hechos CR pendientes) |
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar | pendiente (`TestE2_8_*` cubre la reprogramación en el origen) |
-| E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (SQL, fixture y dashboard Superset; inspección visual no verificada) |
+| E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (fixture + `test_E2_9_*`; visual no verificada) |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
-| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial: OLTP + metastore + Thrift + Airflow + Superset 4.1.4 suben sin perfil `etl` (el job `spark` sigue en el perfil); falta una instalación limpia con volúmenes nuevos |
+| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `etapa2/README.md`; job `spark` en perfil `etl`) |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente |
 | SCD2 | Profesional con historia | Esperado `scd2` del control | pendiente |
 
@@ -144,10 +156,11 @@ Ya existe: `etapa2/control/` (datos y esperados), `etapa2/tests/test_control.py`
 
 ### Aceptación (CA1–CA8)
 
-CA1 instalación y persistencia · CA2 API → pipeline y reprogramación · CA3 duplicados y lote
-repetido · CA4 cortes en extracción, tarea y publicación · CA5 cuarentena y versión atrasada ·
-CA6 indicadores contra el control · CA7 aislamiento · CA8 regresiones de Etapa 1 y
-optimización. Todas pendientes; CA8 (Etapa 1) hoy en verde.
+CA1 instalación y persistencia (checklist firmado en `etapa2/README.md`) · CA2 API → pipeline
+y reprogramación · CA3 duplicados y lote repetido · CA4 cortes en extracción, tarea y
+publicación · CA5 cuarentena y versión atrasada · CA6 indicadores contra el control
+(parcial, fixture) · CA7 aislamiento (pruebas `test_E2_10_*`) · CA8 regresiones de Etapa 1
+y optimización. CA6/CA7 parciales en fixture; CA8 (Etapa 1) hoy en verde vía gate/smoke.
 
 ## 6. Trade-offs conscientes y pendientes menores
 

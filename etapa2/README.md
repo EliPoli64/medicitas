@@ -91,5 +91,30 @@ Si en el host Windows ves skips, estás fuera del contenedor.
   validar un `LOCATION` que ya existe y no puede crear directorios nuevos ahí.
   La sonda E2-7 deja la base en `/tmp` y la tabla externa en el warehouse.
 
+- Airflow: imagen construida en `etapa2/Dockerfile` (2.10.4, SequentialExecutor + SQLite).
+
 Cuando llegue el Compose del docente, se alinean estas versiones sin cambiar
 las rutas `/data/raw` y `/data/warehouse`.
+
+## Flujo recomendado (MA-1 / E2-11)
+
+1. `.\scripts\etapa2-up.ps1` (o `./scripts/etapa2-up.sh`): un `docker compose up --build -d`,
+   espera de salud y `publicar_fixture`.
+2. `.\scripts\etapa2-test.ps1`: republica el fixture (idempotente) y corre 76 pruebas con
+   `E2_INFRA=1` (infra, dashboard, aislamiento sin `skip`).
+
+## CA1 · Instalación limpia y persistencia (E2-11)
+
+Proyecto Compose **aparte** (`COMPOSE_PROJECT_NAME=mc_ca1`, puertos alternos en `.env` temporal
+**no** versionado; no tocar volúmenes `medicitas_*` del repo principal).
+
+| Paso | Comando / comprobación | Resultado |
+|------|------------------------|-----------|
+| 1 | `docker compose --env-file %TEMP%\mc_ca1.env -p mc_ca1 up --build -d` | OK (2026-12-02) |
+| 2 | `curl -fsS http://localhost:8090/health` (Etapa 1) | `{"status":"OK"}` |
+| 3 | `publicar_fixture` + Thrift `SHOW DATABASES` incluye `analitica` | OK |
+| 4 | `http://localhost:8089/health` + API dashboard slug `indicadores` | OK (HTTP 200) |
+| 5 | `docker compose -p mc_ca1 restart spark-thrift hive-metastore superset` | OK |
+| 6 | Tras reinicio: `analitica` en metastore + health + dashboard 200 | OK |
+
+**Firmado:** Matías · **2026-12-02** · env temporal `%TEMP%\mc_ca1.env` (puertos 8090/6777/8089/10001/5440/6380/8082); volúmenes `mc_ca1_*`; sin `down -v` sobre `medicitas_*`.

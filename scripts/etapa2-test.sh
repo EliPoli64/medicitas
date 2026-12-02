@@ -38,7 +38,10 @@ docker compose build superset
 echo "== metastore, thrift y superset (E2-11, E2-7) =="
 docker compose up -d --wait metastore-db hive-metastore spark-thrift superset
 
-echo "== unittest en contenedor =="
+echo "== fixture analitica en Metastore (E2-7; idempotente; tras etapa2-up o solo test) =="
+docker compose --profile etl run --rm spark python -m jobs.indicadores.publicar_fixture
+
+echo "== unittest en contenedor (infra, dashboard, aislamiento con E2_INFRA=1) =="
 docker compose --profile etl run --rm --no-deps \
   -e E2_INFRA=1 \
   -e SUPERSET_ADMIN_USERNAME \
