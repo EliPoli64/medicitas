@@ -84,17 +84,19 @@ la imagen. Reiniciar el contenedor vuelve a correr el bootstrap.
    en el primer arranque. Tras `etapa2-up`, `publicar_fixture` **recrea**
    `analitica` con `LOCATION` en `/data/warehouse/analitica` y las tablas E0-3.
    Conexión Superset `analitica`: `hive://hive@spark-thrift:10000/analitica`.
-5. Por cada `*.zip` en [`etapa2/superset/assets/`](../../etapa2/superset/assets/):
+5. [`crear_dashboard.py`](../../etapa2/superset/crear_dashboard.py) — datasets,
+   cuatro gráficos, tarjeta de última carga y dashboard `indicadores`. Idempotente.
+   Corre dentro del proceso (el gunicorn todavía no escucha), no por API REST.
+6. Por cada `*.zip` opcional en [`etapa2/superset/assets/`](../../etapa2/superset/assets/):
    `superset import-dashboards -p <zip>`, o `superset import-directory` tras
-   descomprimir si el export no admite import directo. Sin `.zip`, avisa y termina
-   con código 0 (assets pendientes de MA-5).
+   descomprimir. Sin `.zip` el paso se omite: el dashboard ya lo creó el script.
 
 ### Idempotencia
 
 Reiniciar el contenedor y volver a ejecutar el bootstrap es seguro: `db upgrade`
 y `init` son idempotentes; `create-admin` tolera admin existente; la conexión
-`analitica` se busca por nombre; la importación de assets puede repetirse
-(convención: un zip versionado por entrega de MA-5).
+`analitica` se busca por nombre; `crear_dashboard.py` actualiza datasets y
+gráficos por nombre. Un `.zip` en `assets/` sigue siendo opcional.
 
 ### Variables (defectos locales, sin secretos en repo)
 
@@ -108,7 +110,43 @@ y `init` son idempotentes; `create-admin` tolera admin existente; la conexión
 | `SUPERSET_ASSETS_DIR` | `etapa2/superset/assets` | Carpeta de zips |
 
 Roles y RLS por clínica (MA-7): [`etapa2/superset/rls/`](../../etapa2/superset/rls/).
-Datasets y gráficos (MA-5) siguen pendientes.
+
+## Datasets y dashboard (MA-5)
+
+Conexión única: `analitica` (`hive://hive@spark-thrift:10000/analitica`). Ningún
+dataset apunta al OLTP.
+
+| Dataset | Tipo | Para qué |
+|---------|------|----------|
+| `hecho_cita`, `dim_clinica`, `dim_servicio`, `dim_profesional` | Físico | Tabla Hive. Columna `clinica_id` (U6). |
+| `dim_fecha` | Físico | Calendario compartido. **Sin** `clinica_id`: no llevará RLS de clínica. |
+| `ultima_carga` | Físico | Fila global de la carga. **Sin** `clinica_id`. |
+| `ind_conteo`, `ind_ausentismo`, `ind_cancelacion`, `ind_anticipacion` | Virtual | SQL de `consultas/{a,b,c,d}.sql` **sin** `WHERE` de clínica ni mes. Grano profesional/servicio. Exponen `clinica_id`, `anio`, `mes`. |
+| `ind_ultima_carga` | Virtual | `ultima_carga` × `dim_clinica`, para que la tarjeta filtre por clínica y exponga `clinica_id`. |
+
+El gráfico guardado re-agrega con la fórmula de la spec (no promedia tasas ni
+promedios parciales):
+
+- **b** `ausentes / (atendidas + ausentes)`, `NULL` si el denominador es 0.
+- **c** `canceladas / (reservadas + atendidas + ausentes + canceladas)`, sin
+  reprogramadas, `NULL` si el denominador es 0.
+- **d** `SUM(horas) / n` sobre citas no reprogramadas, `NULL` si no hay citas.
+
+Desglose: columnas `profesional_id` y `servicio_id` (el gráfico las agrupa).
+La cifra de clínica/mes es la misma agregación que
+`jobs.indicadores.verificar`. Filtros nativos del dashboard `indicadores`:
+**Clínica**, **Año** y **Mes**. Año y mes no aplican a la tarjeta de última
+carga (no tiene periodo).
+
+`cache_timeout = -1` en datasets y gráficos. `DATA_CACHE_CONFIG` es
+`NullCache`: cada consulta va a Hive. No hay resultado viejo que invalidar.
+Tras publicar, el siguiente refresco del dashboard ve las tablas nuevas. Si
+algún día se activa caché, hay que parar `superset` durante la publicación (el
+runbook de abajo ya lo hace) y volver a levantarlo antes de consultar.
+
+Inspección visual del tablero: no verificada en esta unidad (la conciliación
+de clinica-norte 2026-10 va por la API en
+`test_E2_9_dashboard_datos_concuerdan_con_esperado`).
 
 ## Reemplazo por la publicación real (Cristian)
 
@@ -121,9 +159,9 @@ Cuando exista `jobs.publicacion.publicar` en el DAG:
    generado por `publicar_fixture` (no `_estado/` ni lotes en `/data/raw`).
 4. Ejecutar el DAG (tarea `publicar`) o el CLI real con el lote correspondiente;
    debe recrear las mismas tablas `analitica.*` sobre el warehouse.
-5. Reimportar assets MA-5 (mismos `.zip` en `etapa2/superset/assets/`).
+5. `docker compose up -d superset spark-thrift`. El bootstrap es idempotente y
+   los datasets apuntan a `analitica.*` por nombre (no hay zip que reimportar).
 6. `./scripts/etapa2-test.sh` (o `.ps1`): pruebas U5/U6 y conciliación E2-9 en verde.
-7. `docker compose up -d superset spark-thrift`.
 
 Hasta entonces, `python -m jobs.indicadores.publicar_fixture` es el sustituto
 acordado (lote `fixture-control`, contadores alineados con `control/esperado.json`).

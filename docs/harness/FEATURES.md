@@ -43,7 +43,10 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   SQLite, `:8081`); tarea `extraer` probada en runtime (`airflow tasks test`, **1597 leídas**).
   Narrativa en [`docs/etapa2/airflow.md`](../etapa2/airflow.md).
 - MA-2: servicio `superset` (`apache/superset:4.1.4`) en Compose, bootstrap al arrancar
-  y conexión `analitica` contra Thrift. Datasets/RLS siguen en esqueleto (`assets/`, `rls/`).
+  y conexión `analitica` contra Thrift.
+- MA-5: dashboard `indicadores` creado por `etapa2/superset/crear_dashboard.py`
+  (datasets Hive `analitica`, cuatro gráficos, última carga, filtros clínica/año/mes).
+  RLS sigue en esqueleto (`rls/`).
 
 ## Harness y ecosistema de trabajo
 
@@ -92,3 +95,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-01 | MA-1 lite: spark + vols + etl-init | E0-5, E2-11 | `etapa2-test` 56 OK (contenedor) | (ver `git log`) |
 | 2026-12-02 | Airflow Compose + `extraer` real (1597) | E2-6, MA-6 | `airflow tasks test` + `etapa2-test` 64 OK | (docs; ver `git log`) |
 | 2026-12-02 | Superset 4.1.4 + conexión `analitica` | E2-11, MA-2 | `test_E2_11_superset_bootstrap_idempotente_y_conectado` | (ver `git log`) |
+| 2026-12-02 | Dashboard E2-9 sobre fixture `analitica` | E2-9, MA-5, CA6 | `test_E2_9_dashboard_*` | (ver `git log`) |

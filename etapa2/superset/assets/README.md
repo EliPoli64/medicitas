@@ -1,14 +1,15 @@
-# Assets de Superset (export versionado)
+# Assets de Superset
 
-Aquí van los **archivos `.zip`** de exportación de Superset (MA-5): datasets,
-charts y el dashboard de los cuatro indicadores (E2-9), con filtros de clínica
-y mes.
+El dashboard E2-9 **no va en un zip**. Lo crea
+[`../crear_dashboard.py`](../crear_dashboard.py), idempotente, y
+[`../bootstrap.sh`](../bootstrap.sh) lo ejecuta en cada arranque (sin clics).
 
-El bootstrap [`../bootstrap.sh`](../bootstrap.sh) importa cada `*.zip` con
-`superset import-dashboards -p <zip>` (o `superset import-directory` tras
-descomprimir, si el export no admite import directo).
+Superset 4.1.4 aún no sirve HTTP cuando corre el bootstrap (gunicorn arranca
+después), así que el script usa el ORM (`create_app`), no la API REST. Un zip
+opaco no hace falta: el Python es el artefacto versionado.
 
-**Hoy esta carpeta está vacía a propósito:** el servicio `superset` del Compose
-(E0-5) aún no está implementado y el dashboard se versionará cuando MA-5 cierre.
+Si más adelante se exporta un `.zip`, el bootstrap también lo importa con
+`superset import-dashboards`. Esta carpeta puede quedarse vacía.
 
-No commitear secretos ni credenciales reales en los exports.
+No commitear secretos ni credenciales. La conexión es la Hive `analitica` que
+ya registró `crear_conexion.py`; aquí no hay DSN del OLTP.

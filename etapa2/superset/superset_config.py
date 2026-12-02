@@ -6,3 +6,6 @@ SQLALCHEMY_DATABASE_URI = "sqlite:////data/superset/superset.db"
 SQLALCHEMY_ENGINE_OPTIONS = {
     "connect_args": {"check_same_thread": False, "timeout": 60},
 }
+# Sin caché de consultas: tras publicar, el dashboard lee Hive. Ver docs/etapa2/superset.md.
+CACHE_CONFIG = {"CACHE_TYPE": "NullCache"}
+DATA_CACHE_CONFIG = {"CACHE_TYPE": "NullCache"}

@@ -47,12 +47,16 @@ superset init
 echo "bootstrap: conexión Hive analitica"
 python "${SCRIPT_DIR}/crear_conexion.py"
 
+echo "bootstrap: dashboard E2-9"
+python "${SCRIPT_DIR}/crear_dashboard.py"
+
 shopt -s nullglob
 zips=("${ASSETS_DIR}"/*.zip)
 shopt -u nullglob
 
 if ((${#zips[@]} == 0)); then
-  echo "bootstrap: sin archivos .zip en ${ASSETS_DIR}; import de assets omitido (MA-5)."
+  echo "bootstrap: sin .zip; el dashboard lo crea crear_dashboard.py."
+  echo "bootstrap: listo."
   exit 0
 fi
 
