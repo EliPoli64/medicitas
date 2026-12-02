@@ -287,6 +287,35 @@ class ProcesarLotesSpark(unittest.TestCase):
         self.assertEqual(_historia_p2(self.spark, self.rutas), historia)
         self.assertEqual(_contadores_preparados(self.rutas, incremental)["aplicadas"], 0)
 
+    def test_E2_4_recupera_respaldos_de_historia_y_preparado(self):
+        from jobs.transformacion import procesar
+
+        historico, incremental = _escribir_dos_lotes(self.spark, self.rutas)
+        procesar.procesar_lote(historico, self.rutas, self.spark)
+        historia = self.rutas.estado / "historial_profesionales"
+        respaldo_historia = historia.with_name(
+            ".historial_profesionales.anterior-interrumpido"
+        )
+        # Corte tras renombrar la historia completa y antes de publicar la nueva.
+        os.replace(historia, respaldo_historia)
+
+        procesar.procesar_lote(incremental, self.rutas, self.spark)
+        self.assertFalse(respaldo_historia.exists())
+        self.assertEqual(
+            [fila["especialidad"] for fila in _historia_p2(self.spark, self.rutas)],
+            ["medicina-general", "cardiologia"],
+        )
+
+        contadores = _contadores_preparados(self.rutas, incremental)
+        preparado = _preparado(self.rutas, incremental)
+        respaldo_preparado = preparado.with_name(
+            f".{preparado.name}.anterior-interrumpido"
+        )
+        os.replace(preparado, respaldo_preparado)
+        procesar.procesar_lote(incremental, self.rutas, self.spark)
+        self.assertFalse(respaldo_preparado.exists())
+        self.assertEqual(_contadores_preparados(self.rutas, incremental), contadores)
+
     def test_E2_4_count_del_manifiesto_incorrecto_no_deja_preparado(self):
         from jobs.transformacion import procesar
 

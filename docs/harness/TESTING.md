@@ -32,10 +32,13 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   comprueba preparado, cuarentena, repetición e historia entre ejecuciones; un fixture de hechos
   visibles ejercita dedup y **no** demuestra publicación CR-7. `test_publicacion.py`
   publica dos lotes reales, concilia los cuatro indicadores contra el oráculo y
-  prueba idempotencia, filas ajenas, cambio de partición, corte a mitad, bloqueo
-  de lectores, reintento y `--dry-run`; no sustituye una corrida real de Airflow.
-  `test_catalogo.py` aplica el DDL, registra particiones y consulta por nombre en
-  una segunda sesión con Derby embebido; no simula el Metastore compartido.
+  prueba idempotencia, filas ajenas, cambio de partición, corte a mitad con
+  respaldo, bloqueo de lectores, reintento y `--dry-run`; repetir un lote aplicado
+  no cambia `ultima_carga` ni el diario. `test_procesar.py` también simula cortes
+  entre rename de historia SCD2 y preparado. No sustituye una corrida real de
+  Airflow. `test_catalogo.py` aplica el DDL, consulta por nombre en una segunda
+  sesión con Derby embebido y sincroniza particiones borradas físicamente con
+  `DROP`/`SYNC`; no simula el Metastore compartido.
   Correr con
   `./scripts/etapa2-test.sh` (o el equivalente Compose). Un `skip` en Windows **no** cierra
   E2-5/E2-9.

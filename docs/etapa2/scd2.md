@@ -60,6 +60,13 @@ La construcción del hecho en CR-5 es la frontera que rechaza esa ausencia:
 vigencia que contenga `creado_en`, y `ValueError` si una asociación multiplica
 filas. Por tanto, un hecho no se entrega con SK profesional nula.
 
+**Política anterior a la primera vigencia conocida:** el lote no se prepara. No
+se asigna la primera o la versión actual, no se retrocede `vigente_desde` y no se
+crea una SK sintética. Para cargar esas citas hay que extraer primero un snapshot
+que cubra su `creado_en`; si esa historia no existe en el origen, la ausencia se
+declara y nunca se sustituye por una vigencia inventada. La prueba `cita anterior
+a toda vigencia` fija este comportamiento.
+
 Se usa `creado_en`, no `actualizado_en` ni el estado más reciente: cambiar una
 cita de `reservada` a `reprogramada` no la traslada a la especialidad actual.
 La cita original conserva su versión histórica y su hija se asocia según su propio

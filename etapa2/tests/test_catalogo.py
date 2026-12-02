@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -46,7 +47,9 @@ class DdlDelCatalogo(unittest.TestCase):
         particiones = " ".join(
             registrar.sentencias("02_particiones.sql", self.rutas)
         )
-        self.assertIn("MSCK REPAIR TABLE analitica.hecho_cita", particiones)
+        self.assertIn(
+            "MSCK REPAIR TABLE analitica.hecho_cita SYNC PARTITIONS", particiones
+        )
 
 
 @unittest.skipUnless(not _OMITIR, f"omitido: {', '.join(_OMITIR)}")
@@ -123,6 +126,29 @@ class CatalogoHiveSpark(unittest.TestCase):
                             "SHOW PARTITIONS analitica.hecho_cita"
                         ).count(),
                         2,
+                    )
+
+                    noviembre = (
+                        rutas.warehouse / "hecho_cita" / "anio=2026" / "mes=11"
+                    )
+                    shutil.rmtree(noviembre)
+                    registrar.registrar_particiones(segunda, rutas, [(2026, 11)])
+                    self.assertEqual(
+                        segunda.sql(
+                            "SHOW PARTITIONS analitica.hecho_cita"
+                        ).count(),
+                        1,
+                    )
+                    shutil.rmtree(
+                        rutas.warehouse / "hecho_cita" / "anio=2026" / "mes=10"
+                    )
+                    sincronizado = registrar.registrar(rutas, segunda)
+                    self.assertEqual(sincronizado.particiones, 0)
+                    self.assertEqual(
+                        segunda.sql(
+                            "SHOW PARTITIONS analitica.hecho_cita"
+                        ).count(),
+                        0,
                     )
                 finally:
                     segunda.stop()

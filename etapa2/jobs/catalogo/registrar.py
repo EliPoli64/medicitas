@@ -89,7 +89,11 @@ def registrar_particiones(
             rutas.warehouse / "hecho_cita" / f"anio={anio}" / f"mes={mes}"
         )
         if not ubicacion.is_dir():
-            raise CatalogoInvalido(f"{ubicacion}: la partición no está publicada")
+            spark.sql(
+                "ALTER TABLE analitica.hecho_cita "
+                f"DROP IF EXISTS PARTITION (anio={int(anio)}, mes={int(mes)})"
+            )
+            continue
         spark.sql(
             "ALTER TABLE analitica.hecho_cita "
             f"ADD IF NOT EXISTS PARTITION (anio={int(anio)}, mes={int(mes)}) "
@@ -116,8 +120,6 @@ def registrar(rutas: Rutas, spark: SparkSession) -> salida.Resultado:
     registrar_particiones(spark, rutas)
     verificar(spark)
     particiones = spark.sql("SHOW PARTITIONS analitica.hecho_cita").count()
-    if particiones == 0:
-        raise CatalogoInvalido("analitica.hecho_cita no tiene particiones")
     return salida.Resultado(
         unidad=UNIDAD,
         aplicadas=len(TABLAS),

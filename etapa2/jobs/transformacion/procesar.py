@@ -71,6 +71,7 @@ def _leer_fuentes(lote_id: str, rutas: Rutas, spark: SparkSession) -> dict[str, 
 
 def _fotos_anteriores(spark: SparkSession, rutas: Rutas) -> DataFrame | None:
     privada = rutas.estado / "historial_profesionales"
+    _recuperar_directorio(privada)
     publicada = rutas.warehouse / "dim_profesional"
     origen = privada if privada.exists() else publicada if publicada.exists() else None
     if origen is None:
@@ -98,8 +99,23 @@ def _sustituir_directorio(temporal: Path, destino: Path) -> None:
     shutil.rmtree(respaldo)
 
 
+def _recuperar_directorio(destino: Path) -> None:
+    """Restaura el último directorio completo si el corte dejó solo el respaldo."""
+    respaldos = sorted(destino.parent.glob(f".{destino.name}.anterior-*"))
+    if not respaldos:
+        return
+    if destino.exists():
+        for respaldo in respaldos:
+            shutil.rmtree(respaldo)
+        return
+    os.replace(respaldos[0], destino)
+    for respaldo in respaldos[1:]:
+        shutil.rmtree(respaldo)
+
+
 def _escribir_atomico(destino: Path, escribir: Callable[[Path], None]) -> None:
     """Completa un hermano temporal y solo entonces sustituye el directorio final."""
+    _recuperar_directorio(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
     temporal = Path(tempfile.mkdtemp(prefix=".tmp-", dir=destino.parent))
     try:

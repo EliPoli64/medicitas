@@ -84,6 +84,27 @@ Superset siguen a cargo de MA-1/MA-2.
 | `analitica.dim_profesional` | una versión de profesional | `profesional_sk`, `profesional_id`, `clinica_id`, `especialidad`, `vigente_desde`, `vigente_hasta`, `es_actual` | — |
 | `analitica.ultima_carga` | última publicación | `lote_id`, `completado_en`, `leidas`, `validas`, `rechazadas`, `aplicadas` | — |
 
+### Bloqueo de consultas y catálogo (contrato CR ↔ MA)
+
+- CR-7 crea `$ETL_ESTADO_DIR/publicacion.pendiente.json` antes de mutar el
+  warehouse y lo retira al completar la publicación física. Los lectores de jobs
+  deben entrar por `spark.sesion_desde_warehouse`: si el aviso existe, fallan sin
+  servir datos. `--dry-run` no crea el aviso ni cambia archivos.
+- Spark Thrift y Superset **no pasan por ese helper**: el archivo, por sí solo,
+  no los bloquea. MA debe proporcionar el bloqueo externo de consultas; hoy no
+  está implementado y no se declara resuelto.
+- La secuencia de integración es: bloquear consultas → `publicar --lote` →
+  `jobs.catalogo.registrar` (o `--particiones`) → comprobar salida `0` →
+  desbloquear. El bloqueo externo debe cubrir también el intervalo entre el fin
+  de CR-7 y el registro del catálogo.
+- Si publicación o catálogo fallan, las consultas permanecen bloqueadas. Se
+  reintenta el mismo lote y luego el registro; un lote ya aplicado no vuelve a
+  escribir datos ni cambia `ultima_carga`, y el registro `SYNC`/`ADD`/`DROP` es
+  idempotente.
+- Superset consulta únicamente `analitica.*` mediante Spark Thrift con el mismo
+  metastore y volumen. El metastore guarda esquema, ubicaciones y particiones;
+  nunca sustituye los Parquet ni se consulta el OLTP como warehouse.
+
 ### Claves sustitutas y roles de fecha
 
 Las claves de cita, clínica y servicio son cadenas de 16 hex calculadas con Spark,

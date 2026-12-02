@@ -159,12 +159,26 @@ class PublicacionSpark(unittest.TestCase):
             registro.lotes_aplicados(self.rutas), {historico, incremental}
         )
 
+        carga_anterior = self.spark.read.parquet(
+            str(self.rutas.warehouse / "ultima_carga")
+        ).first().completado_en
+        eventos_anteriores = len(_lineas_json(self.rutas.estado / registro.EVENTOS))
         repetida = self._publicar(incremental)
         self.assertEqual((repetida.aplicadas, repetida.particiones), (10, 2))
         self.assertEqual(self._visible().count(), 13)
         self.assertEqual(registro.leer_generacion(self.rutas)["generacion"], 2)
         self.assertEqual(
             registro.lotes_aplicados(self.rutas), {historico, incremental}
+        )
+        self.assertEqual(
+            self.spark.read.parquet(
+                str(self.rutas.warehouse / "ultima_carga")
+            ).first().completado_en,
+            carga_anterior,
+        )
+        self.assertEqual(
+            len(_lineas_json(self.rutas.estado / registro.EVENTOS)),
+            eventos_anteriores,
         )
 
         self._vistas_publicadas()
@@ -220,8 +234,15 @@ class PublicacionSpark(unittest.TestCase):
                 "particiones": 2,
             },
         )
+        octubre_visible = (
+            self.rutas.warehouse / "hecho_cita" / "anio=2026" / "mes=10"
+        )
+        respaldo = octubre_visible.with_name(".mes=10.anterior-interrumpido")
+        # Corte entre el rename de la partición original y el de su reemplazo.
+        os.replace(octubre_visible, respaldo)
         resultado = self._publicar("cambio")
         self.assertEqual((resultado.aplicadas, resultado.particiones), (1, 2))
+        self.assertFalse(respaldo.exists())
 
         visible = self._visible()
         self.assertEqual(visible.count(), 12)

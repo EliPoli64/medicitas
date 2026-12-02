@@ -98,10 +98,11 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   recuperable, `generacion.json`, `lotes_aplicados.jsonl` y `ultima_carga`;
   `--dry-run` valida sin mutar. `test_publicacion.py` (4 tests en Docker) cubre
   idempotencia, filas ajenas, cambio de partición, corte a mitad, bloqueo de
-  lectores, reintento y CLI. E2-8/CA4 parciales hasta Airflow real y DDL.
+  lectores, reintento y CLI; los lotes ya aplicados son no-op y los respaldos de
+  particiones se recuperan antes de staging. E2-8/CA4 parciales hasta Airflow real.
 - CR-8: `ddl/01_metastore.sql` y `02_particiones.sql` declaran seis tablas
   `EXTERNAL ... STORED AS PARQUET`; `jobs/catalogo/registrar.py` aplica el DDL,
-  registra particiones con `MSCK REPAIR` o `ADD IF NOT EXISTS`, usa
+  sincroniza particiones con `MSCK ... SYNC` o `ADD`/`DROP IF EXISTS`, usa
   `HIVE_METASTORE_URI` o un Derby embebido y expone CLI E0-4. `test_catalogo.py`
   (2 tests) publica dos lotes, consulta por nombre y reinicia la sesión.
   E2-7/CA1 parciales hasta Metastore compartido y Superset (MA-1/MA-2).
@@ -145,3 +146,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-02 | CR-6: carga histórica e incremental preparada | E2-4, E2-5 (parciales) | `test_procesar.py` 3 OK; suite Spark 80 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
 | 2026-12-02 | CR-7: publicación recuperable por partición | E2-8, CA4 (parciales) | `test_publicacion.py` 4 OK; suite Spark 84 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
 | 2026-12-02 | CR-8: DDL y catálogo Hive | E2-7, CA1 (parciales) | `test_catalogo.py` 2 OK; suite Spark 86 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
+| 2026-12-02 | Correcciones CR-5…CR-8: recuperación, no-op y sincronización | E2-4, E2-7, E2-8 (parciales) | 4 pruebas focalizadas OK; suite Spark 87 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |

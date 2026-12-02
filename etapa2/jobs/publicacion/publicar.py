@@ -98,6 +98,25 @@ def _publicar(
         raise registro.PublicacionEnCurso(
             f"publicación pendiente del lote {pendiente.get('lote')!r}"
         )
+    if pendiente is None and lote_id in registro.lotes_aplicados(rutas):
+        return salida.Resultado(
+            unidad=UNIDAD,
+            lote=lote_id,
+            leidas=meta["leidas"],
+            validas=meta["validas"],
+            rechazadas=meta["rechazadas"],
+            aplicadas=meta["aplicadas"],
+            particiones=meta["particiones"],
+            detalle="lote ya publicado; sin cambios",
+        )
+
+    if staging.recuperar_respaldos(rutas.warehouse):
+        # El primer cálculo pudo leer un warehouse sin la partición respaldada.
+        publicados = _leer_publicados(spark, rutas)
+        if publicados is not None:
+            staging.validar_referencias(publicados, dims)
+            _validar_retroceso(hechos, publicados)
+        particiones = staging.particiones_afectadas(hechos, publicados)
     publicacion_id = (
         pendiente.get("publicacion_id") if pendiente is not None else f"pub-{lote_id}"
     )

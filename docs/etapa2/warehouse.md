@@ -175,7 +175,11 @@ Todo se escribe en un hermano temporal. `_PREPARADO.json` se completa antes del
 rename que hace visible el directorio final; al reprocesar, el preparado anterior
 solo se sustituye después de completar el nuevo. La historia SCD2 completa se
 guarda igualmente por temporal+rename en
-`<Rutas.estado>/historial_profesionales/`. Ni esta escritura ni la cuarentena
+`<Rutas.estado>/historial_profesionales/`. Antes de leer esa historia y antes de
+sustituir historia o preparado, `_recuperar_directorio` resuelve un corte entre
+los dos rename: restaura el respaldo si falta el destino y lo elimina si el nuevo
+destino ya quedó completo. El reintento no parte de una historia vacía ni deja
+respaldos ambiguos. Ni esta escritura ni la cuarentena
 modifican hechos o dimensiones visibles, `generacion.json` ni el registro de
 publicación. El CLI devuelve `0` únicamente cuando preparado e historia quedaron
 completos; validación devuelve `2` e infraestructura `3`.
@@ -190,18 +194,23 @@ dimensiones y que ninguna versión publicada sea mayor que la del lote.
 `--dry-run` hace todas las comprobaciones y reporta `aplicadas=0` sin crear
 aviso, staging ni registro.
 
-La publicación arma cada partición completa en
+Antes de reconstruir staging, `recuperar_respaldos` restaura cualquier partición
+cuyo rename original quedó a medias; si recuperó alguna, se releen los hechos
+visibles y se recalculan las particiones origen/destino. Después se arma cada
+partición completa en
 `<warehouse>/_publicacion/<publicacion_id>/anio=…/mes=…` combinando los hechos
 nuevos con las filas ajenas ya visibles y retirando las claves reemplazadas;
-valida el resultado y recién entonces lo aplica. El aviso
+valida el resultado y recién entonces lo aplica. Así el corte no pierde citas
+ajenas al lote. El aviso
 `_estado/publicacion.pendiente.json` se crea de forma exclusiva antes de mutar
 nada y `publicacion.jsonl` anota `pendiente`, cada `completa` y `finalizada`.
 Cada partición se sustituye por rename, con respaldo `.anterior-*` que se
 recupera si el proceso muere; las dimensiones completas se sustituyen igual.
 Al terminar se actualizan `generacion.json`, `lotes_aplicados.jsonl` y
-`<warehouse>/ultima_carga`. Repetir el mismo lote es idempotente: mismas
-particiones, mismo contenido y sin duplicar el registro. Si el aviso queda de
-una ejecución interrumpida, `spark.sesion_desde_warehouse` rechaza leer y un
+`<warehouse>/ultima_carga`. Si el lote ya está registrado y no tiene aviso
+pendiente, repetir es un no-op: no reconstruye staging, no reescribe particiones
+y conserva `completado_en`, la generación y el diario. Si el aviso queda de una
+ejecución interrumpida, `spark.sesion_desde_warehouse` rechaza leer y un
 reintento con el mismo lote completa la publicación pendiente.
 
 `test_publicacion.py` publica dos lotes reales, concilia los cuatro indicadores
@@ -216,12 +225,13 @@ corte a mitad, bloqueo de lectores, reintento y dry-run/CLI.
 se aplica con `jobs.catalogo.registrar`, que sustituye
 `${ETL_WAREHOUSE_DIR}` por la ruta real; nunca se edita la ruta a mano.
 
-`02_particiones.sql` ejecuta `MSCK REPAIR TABLE analitica.hecho_cita`. La
-alternativa dirigida, `ALTER TABLE ... ADD IF NOT EXISTS PARTITION ... LOCATION`,
-registra solo las particiones de una publicación. Ambas son idempotentes y se
-pueden repetir tras cada lote. `verificar` exige las seis tablas y al menos una
-partición; el CLI es `python -m jobs.catalogo.registrar [--particiones
-2026-10,2026-11]`.
+`02_particiones.sql` ejecuta `MSCK REPAIR TABLE analitica.hecho_cita SYNC
+PARTITIONS`: agrega las desconocidas y retira del catálogo las que perdieron su
+directorio. La alternativa dirigida usa `ADD IF NOT EXISTS ... LOCATION` si la
+partición existe y `DROP IF EXISTS` si fue eliminada físicamente. Ambas son
+idempotentes y se pueden repetir tras cada lote, incluso si ya no queda ninguna
+partición. `verificar` exige las seis tablas; el CLI es
+`python -m jobs.catalogo.registrar [--particiones 2026-10,2026-11]`.
 
 `HIVE_METASTORE_URI` tiene prioridad. Sin esa variable ni `ETL_METASTORE_DIR`, la
 sesión usa `thrift://$E2_METASTORE_HOST:9083` (host `hive-metastore` por defecto),

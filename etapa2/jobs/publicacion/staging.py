@@ -321,6 +321,23 @@ def _recuperar_particion(destino: Path) -> None:
         shutil.rmtree(respaldo)
 
 
+def recuperar_respaldos(warehouse: Path) -> list[Path]:
+    """Recupera particiones cuyo rename quedó interrumpido antes de leerlas."""
+    raiz = warehouse / "hecho_cita"
+    respaldos = list(raiz.glob("anio=*/.mes=*.anterior-*"))
+    recuperados: list[Path] = []
+    vistos: set[Path] = set()
+    for respaldo in respaldos:
+        nombre = respaldo.name[1:].split(".anterior-", 1)[0]
+        destino = respaldo.parent / nombre
+        if destino in vistos:
+            continue
+        vistos.add(destino)
+        _recuperar_particion(destino)
+        recuperados.append(destino)
+    return recuperados
+
+
 def construir_staging(
     spark: SparkSession,
     rutas: Rutas,
