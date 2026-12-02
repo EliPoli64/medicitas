@@ -137,3 +137,9 @@ Síntoma: los unittest del extractor pasaban; en Airflow `extraer` reventaba al 
 Causa: `sesion()` recibía `None` o un SparkSession nunca creado en el runtime del DAG (solo se probó lógica aislada).
 Arreglo: cablear sesión real en el operador y validar con `airflow tasks test`.
 Guard: además de `test_extraccion.py`, correr `docker compose --profile etl run --rm airflow airflow tasks test etl_medicitas extraer <fecha>`.
+
+## 2026-12-02 — El fixture de clínicas no cuadraba con el oráculo
+Síntoma: la conciliación de indicadores devolvía todos los conteos en cero tras publicar.
+Causa: `_clinicas_control()` usaba `identificador` "CN"/"CS"/"CE", pero el oráculo y el seed usan el slug (`clinica-norte`).
+Arreglo: el fixture usa el mismo `identificador` que el seed; la consulta filtra por `dim_clinica.identificador`.
+Guard: cualquier fixture que alimente indicadores debe conservar los valores del seed, no inventar códigos.

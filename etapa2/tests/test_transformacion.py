@@ -121,9 +121,9 @@ def _clinicas_control() -> list[dict]:
             "zona_horaria": "America/Costa_Rica",
         }
         for clinica_id, identificador, nombre in (
-            ("clinica-norte", "CN", "Clínica Norte"),
-            ("clinica-sur", "CS", "Clínica Sur"),
-            ("clinica-este", "CE", "Clínica Este"),
+            ("clinica-norte", "clinica-norte", "Clínica Norte"),
+            ("clinica-sur", "clinica-sur", "Clínica Sur"),
+            ("clinica-este", "clinica-este", "Clínica Este"),
         )
     ]
 

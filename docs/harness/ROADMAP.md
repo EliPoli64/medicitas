@@ -99,7 +99,7 @@ Medido sobre los IDs de [`plan-trabajo.md`](../etapa2/plan-trabajo.md) (cerrada 
 | Persona | Cerradas | Parcial | Sin empezar | Aprox. |
 |---------|----------|---------|-------------|--------|
 | Elías (EL) | 4 | 1 | 2 | ≈64 % |
-| Cristian (CR) | 6 | 0 | 2 | ≈75 % (CR-1…CR-6 cerrados; faltan CR-7…CR-8) |
+| Cristian (CR) | 7 | 0 | 1 | ≈88 % (CR-1…CR-7 cerrados; falta CR-8) |
 | Matías (MA) | 6 | 2 | 0 | ≈75 % |
 
 **Avance (Matías):** MA-1 (Compose mínimo + Thrift + Airflow), MA-2 (Superset 4.1.4),
@@ -139,10 +139,10 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-2 | Incremental con punto de control | Corte con empates y confirmación tardía | parcial: corte y punto de control probados sin Spark |
 | E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | parcial: manifiesto y dedup entre ejecuciones probados; falta publicación |
 | E2-4 | Carga histórica e incremental sin huecos | `test_E2_4_historica_mas_incremental_sin_huecos_ni_duplicados` con dos lotes reales del extractor | parcial: preparado verificado; falta publicación visible |
-| E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | parcial: CR-1+CR-2 verificados y CR-6 integra cuarentena/dedup en `procesar`; falta publicación |
+| E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | parcial: CR-1+CR-2 verificados, CR-6 integra cuarentena/dedup y CR-7 concilia los indicadores; falta corrida Airflow real |
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | parcial: DAG + test estructural; falta worker en Compose y corrida real |
-| E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva; `test_E2_7_claves_estables_entre_reconstrucciones`, `test_SCD2_*` y `test_E2_8_un_hecho_por_cita_con_su_ultimo_estado` | parcial: fixture `analitica.*` en Metastore (MA) y CR-3…CR-5 verificados como DataFrames; faltan publicación, DDL CR-8 e integración |
-| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` | parcial: CR-5 verifica hecho y particiones origen/destino; CR-6 absorbe solape y repetición al preparar; falta publicación y corte a mitad |
+| E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva; `test_E2_7_claves_estables_entre_reconstrucciones`, `test_SCD2_*` y `test_E2_8_*` de publicación | parcial: fixture `analitica.*` en Metastore (MA) y CR-3…CR-7 verificados como DataFrames/Parquet; faltan DDL CR-8 e integración |
+| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` y `test_publicacion.py` | parcial: CR-5 hecho/particiones, CR-6 solape y CR-7 idempotencia, corte, bloqueo y reintento verificados; falta corrida Airflow real |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (fixture + `test_E2_9_*`; visual no verificada) |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
 | E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `etapa2/README.md`; job `spark` en perfil `etl`) |

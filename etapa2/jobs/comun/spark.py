@@ -96,8 +96,20 @@ def sesion_prueba(app: str = "medicitas-indicadores"):
     )
 
 
+def publicacion_pendiente(warehouse_dir: Path) -> bool:
+    """Req: E2-8 — el warehouse no se lee mientras haya una publicación abierta."""
+    estado = Path(
+        os.environ.get("ETL_ESTADO_DIR", str(warehouse_dir / "_estado"))
+    )
+    return (estado / "publicacion.pendiente.json").is_file()
+
+
 def sesion_desde_warehouse(warehouse_dir: Path, app: str = "medicitas-indicadores"):
-    """Req: E2-9 / E2-7 — warehouse publicado + Metastore (Thrift)."""
+    """Req: E2-9/E2-7/E2-8 — warehouse, Metastore y bloqueo de publicación."""
+    if publicacion_pendiente(warehouse_dir):
+        raise RuntimeError(
+            "warehouse bloqueado: hay una publicación pendiente o en recuperación"
+        )
     metastore = os.environ.get("E2_METASTORE_HOST", "hive-metastore")
     uri = f"thrift://{metastore}:9083"
     return (

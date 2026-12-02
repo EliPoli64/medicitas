@@ -180,11 +180,39 @@ modifican hechos o dimensiones visibles, `generacion.json` ni el registro de
 publicación. El CLI devuelve `0` únicamente cuando preparado e historia quedaron
 completos; validación devuelve `2` e infraestructura `3`.
 
-### Límites de CR-1 a CR-6
+## CR-7 · Publicación recuperable
 
-CR-6 está verificado con dos lotes escritos por `jobs.extraccion.lote` y un
-fixture de hechos visibles para ejercitar dedup entre ejecuciones. Ese fixture
-**no prueba publicación CR-7** ni un recorrido desde el OLTP real. La estrella
-pública, el DDL/Metastore, la recuperación de publicación y la integración del
-DAG siguen pendientes; E2-7 y E2-8 permanecen parciales. No se afirma un
-pipeline completo ni un comportamiento de punta a punta.
+`jobs/publicacion/publicar.py` expone `publicar_lote(lote_id, rutas, spark,
+dry_run)` y el CLI `python -m jobs.publicacion.publicar --lote <id> [--dry-run]`.
+Antes de tocar el warehouse valida el `_PREPARADO.json` de CR-6, los esquemas
+E0-3, la unicidad `(clinica_id, cita_id)`, las referencias a las cuatro
+dimensiones y que ninguna versión publicada sea mayor que la del lote.
+`--dry-run` hace todas las comprobaciones y reporta `aplicadas=0` sin crear
+aviso, staging ni registro.
+
+La publicación arma cada partición completa en
+`<warehouse>/_publicacion/<publicacion_id>/anio=…/mes=…` combinando los hechos
+nuevos con las filas ajenas ya visibles y retirando las claves reemplazadas;
+valida el resultado y recién entonces lo aplica. El aviso
+`_estado/publicacion.pendiente.json` se crea de forma exclusiva antes de mutar
+nada y `publicacion.jsonl` anota `pendiente`, cada `completa` y `finalizada`.
+Cada partición se sustituye por rename, con respaldo `.anterior-*` que se
+recupera si el proceso muere; las dimensiones completas se sustituyen igual.
+Al terminar se actualizan `generacion.json`, `lotes_aplicados.jsonl` y
+`<warehouse>/ultima_carga`. Repetir el mismo lote es idempotente: mismas
+particiones, mismo contenido y sin duplicar el registro. Si el aviso queda de
+una ejecución interrumpida, `spark.sesion_desde_warehouse` rechaza leer y un
+reintento con el mismo lote completa la publicación pendiente.
+
+`test_publicacion.py` publica dos lotes reales, concilia los cuatro indicadores
+contra el oráculo, comprueba idempotencia, cambio de partición con filas ajenas,
+corte a mitad, bloqueo de lectores, reintento y dry-run/CLI.
+
+### Límites de CR-1 a CR-7
+
+CR-6 y CR-7 están verificados con dos lotes escritos por
+`jobs.extraccion.lote` y Parquet publicados localmente; no se probó contra el
+OLTP real ni con Airflow ejecutando `transformar`/`publicar`. El DDL y el
+catálogo Hive Metastore siguen pendientes (CR-8) y tampoco hay Superset en
+Compose; por eso E2-7/E2-8 y CA1/CA4 no se declaran completos, y no se afirma un
+pipeline de punta a punta.

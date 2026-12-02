@@ -9,7 +9,7 @@ mismo movimiento. Plan y dueños: [`plan-trabajo.md`](plan-trabajo.md).
 | E0-1 | Esquema de extracción | Elías | **cerrado** |
 | E0-2 | Lote crudo y manifiesto | Elías | **cerrado** |
 | E0-3 | Estrella, catálogo y particiones | Cristian | **cerrado (diseño)**; DDL pendiente en CR-8 |
-| E0-4 | CLI y línea de contadores | Cristian | **cerrado para extracción y transformación**; publicación pendiente |
+| E0-4 | CLI y línea de contadores | Cristian | **cerrado** (extracción, transformación y publicación) |
 | E0-5 | Servicios, volúmenes y variables `ETL_*` | Matías | **cerrado (mínimo propio)**; se sustituye al llegar el Compose del docente |
 | E0-6 | Rol SQL `medicitas_etl` | Elías | **cerrado** |
 
@@ -71,7 +71,8 @@ CR-4 añade la historia de profesional y CR-5 integra el hecho con esas
 dimensiones, sin cambiar las columnas ni las interfaces de este contrato. CR-6
 ya materializa hechos nuevos y las cuatro dimensiones completas en el directorio
 preparado descrito en [`warehouse.md`](warehouse.md#cr-6--carga-histórica-e-incremental).
-La publicación Parquet visible, el DDL y el registro en Hive Metastore siguen pendientes.
+CR-7 publica esa estrella en Parquet por partición; el DDL y el registro en Hive
+Metastore siguen pendientes (CR-8).
 
 | Objeto Hive | Grano | Columnas | Partición |
 |---|---|---|---|
@@ -130,15 +131,17 @@ se modificó en CR-3, CR-4 ni CR-5.
 Estado operativo (no expuesto a Superset), en `$ETL_WAREHOUSE_DIR/_estado/`:
 `punto_control.json`, `lotes_aplicados.jsonl`, `publicacion.jsonl`,
 `cuarentena/<loteId>.parquet`, `preparados/<loteId>/`,
-`historial_profesionales/` y `generacion.json`. CR-6 solo escribe cuarentena,
-preparados e historia privada; los demás archivos conservan sus dueños.
+`historial_profesionales/` y `generacion.json`. CR-6 escribe cuarentena,
+preparados e historia privada; CR-7 escribe `publicacion.jsonl`,
+`publicacion.pendiente.json`, `lotes_aplicados.jsonl`, `generacion.json` y el
+staging en `<warehouse>/_publicacion/`.
 
 ## E0-4 · CLI y línea de resultado
 
 ```bash
 python -m jobs.extraccion.extraer    --lote <id|auto> --desde <iso>
-python -m jobs.transformacion.procesar --lote <id>          # pendiente (B)
-python -m jobs.publicacion.publicar    --lote <id> [--dry-run]  # pendiente (B)
+python -m jobs.transformacion.procesar --lote <id>
+python -m jobs.publicacion.publicar    --lote <id> [--dry-run]
 python -m jobs.indicadores.verificar   --esperado control/esperado.json  # C (cwd etapa2/)
 ```
 
