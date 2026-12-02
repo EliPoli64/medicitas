@@ -43,10 +43,22 @@ Ejemplo de disparo manual (cuando exista la UI o la CLI de Airflow): `lote="2026
 
 ## Qué no está probado / pendiente
 
-- **No hay servicio `airflow` en Compose** todavía; ninguna corrida real del scheduler/worker.
-- **`validar` = `publicar --dry-run`**: semántica acordada en el esqueleto MA-6; Cristian debe confirmarla en E0-4.
-- **`params.hasta`**: declarado pero sin uso en comandos Bash.
-- CLI de **transformación** y **publicación** (E0-4, frente B): el DAG ya los invoca; la implementación puede fallar hasta que existan.
+### Hecho (verificado)
+
+1. **Gate completo** `./scripts/gate.sh` en verde (**2026-12-01**).
+2. **DAG en Airflow real:** el servicio `airflow` carga `etl_medicitas`; tarea
+   `extraer` ejecutada con éxito (**1597** filas leídas en la corrida documentada).
+
+### Pendientes de prueba
+
+1. **Corrida completa del DAG** `extraer → transformar → validar → publicar →
+   verificar`: faltan CLI de transformación/publicación (frente B, Cristian).
+2. Confirmar que `validar` = `publicar --dry-run` coincide con la semántica E0-4
+   (Cristian).
+3. `params.hasta` del DAG está reservado; ningún CLI lo consume aún.
+
+- El DAG ya invoca transformar/publicar; fallará en esas tareas hasta que exista
+  la implementación E0-4 del frente B.
 
 ## Ejecución futura (esqueleto E0-5)
 

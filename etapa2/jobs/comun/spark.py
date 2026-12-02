@@ -72,7 +72,11 @@ def _builder(app: str, zona: str, master: str):
     )
     jars = os.environ.get("SPARK_JARS", "").strip()
     if jars:
-        b = b.config("spark.jars", jars)
+        b = (
+            b.config("spark.jars", jars)
+            .config("spark.driver.extraClassPath", jars)
+            .config("spark.executor.extraClassPath", jars)
+        )
     return b
 
 

@@ -22,6 +22,7 @@ La extracción pausa brevemente las escrituras y toma el corte dentro de la paus
 ```
 BEGIN (autocommit=false)
 LOCK TABLE "Cita" IN SHARE MODE      -- bloquea INSERT/UPDATE/DELETE; deja leer
+                                     -- exige GRANT MAINTAIN (migración 10, PG 18)
 SELECT clock_timestamp()             -- corte superior ya definitivo
 ...lecturas de Spark (otras conexiones, sin bloqueo)...
 ROLLBACK                             -- suelta el candado
@@ -67,11 +68,14 @@ está completo en disco.
 
 ## 5. Permisos y datos
 
-El extractor conecta como `medicitas_etl` (migración 09): solo `SELECT` sobre
-citas y dimensiones, `BYPASSRLS` justificado porque el warehouse agrega todas las
-clínicas. El aislamiento por clínica se impone en Superset (E2-10). `Paciente`,
-`ContactoPaciente`, `NotaClinica`, `Usuario` y `Auditoria` no son legibles por esa
-cuenta (`TestE2_10_RolEtlLeeSoloLoAnalitico`).
+El extractor conecta como `medicitas_etl` (migraciones 09 y 10): solo `SELECT` sobre
+citas y dimensiones, más `MAINTAIN` sobre `"Cita"` para el `LOCK SHARE` del corte.
+En PostgreSQL 18 ese candado exige `MAINTAIN`, `UPDATE`, `DELETE` o `TRUNCATE`;
+`MAINTAIN` no abre lectura ni escritura de filas y `REFERENCES` no lo habilita.
+`INSERT`, `UPDATE` y `DELETE` siguen denegados. `BYPASSRLS` está justificado porque
+el warehouse agrega todas las clínicas. El aislamiento por clínica se impone en
+Superset (E2-10). `Paciente`, `ContactoPaciente`, `NotaClinica`, `Usuario` y
+`Auditoria` no son legibles por esa cuenta (`TestE2_10_RolEtlLeeSoloLoAnalitico`).
 
 ## 6. Cómo se corre
 

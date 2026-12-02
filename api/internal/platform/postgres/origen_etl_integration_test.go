@@ -148,6 +148,28 @@ func TestE2_10_RolEtlLeeSoloLoAnalitico(t *testing.T) {
 			t.Errorf("medicitas_etl puede leer %s", t2)
 		}
 	}
+
+	// PostgreSQL 18: LOCK SHARE exige MAINTAIN, UPDATE, DELETE o TRUNCATE.
+	// MAINTAIN es el menor y no abre escritura. REFERENCES no alcanza.
+	sobreCita := func(priv string) bool {
+		t.Helper()
+		var puede bool
+		if err := db.QueryRow(`SELECT has_table_privilege('medicitas_etl', '"Cita"', $1)`, priv).Scan(&puede); err != nil {
+			t.Fatalf("Cita %s: %v", priv, err)
+		}
+		return puede
+	}
+	if !sobreCita("MAINTAIN") {
+		t.Error(`medicitas_etl no tiene MAINTAIN sobre "Cita"`)
+	}
+	if sobreCita("REFERENCES") {
+		t.Error(`medicitas_etl tiene REFERENCES sobre "Cita"`)
+	}
+	for _, priv := range []string{"INSERT", "UPDATE", "DELETE"} {
+		if sobreCita(priv) {
+			t.Errorf("medicitas_etl puede %s sobre Cita", priv)
+		}
+	}
 }
 
 // E2-1 / E2-8: reprogramar deja la original en 'reprogramada' y crea otra cita

@@ -117,14 +117,18 @@ class _CursorJdbc:
         self._resultado = None
 
     def execute(self, sql: str) -> None:
-        self._resultado = self._sentencia.executeQuery(sql)
+        # LOCK no devuelve filas: executeQuery falla con "No results were returned".
+        if self._sentencia.execute(sql):
+            self._resultado = self._sentencia.getResultSet()
+        else:
+            self._resultado = None
 
     def fetchone(self):
         if self._resultado is None or not self._resultado.next():
             return None
         # getString conserva el desplazamiento que manda PostgreSQL; getTimestamp
         # lo reinterpretaría con la zona de la JVM.
-        return datetime.fromisoformat(self._resultado.getString(1))
+        return (datetime.fromisoformat(self._resultado.getString(1)),)
 
     def close(self) -> None:
         if self._resultado is not None:

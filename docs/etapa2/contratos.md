@@ -84,12 +84,17 @@ Nunca `0` con el trabajo a medias. Implementación: `jobs/comun/salida.py`.
 
 ## E0-6 · Rol `medicitas_etl`
 
-`db/migrations/09_rol_etl.sql`.
+`db/migrations/09_rol_etl.sql` y `db/migrations/10_rol_etl_candado.sql`.
 
 - `NOLOGIN` en la migración; la contraseña la fija el arranque desde
   `ETL_DB_PASSWORD` (nada de secretos en el repositorio).
 - `SELECT` solo en `"Cita"`, `"Clinica"`, `"Profesional"`, `"Servicio"`,
   `"Especialidad"`.
+- `GRANT MAINTAIN` solo sobre `"Cita"`: en PostgreSQL 18 es el privilegio
+  mínimo de `LOCK TABLE "Cita" IN SHARE MODE` (candado del corte E2-2;
+  `MAINTAIN`, `UPDATE`, `DELETE` o `TRUNCATE`). No deja leer ni modificar
+  filas. `REFERENCES` no habilita ese candado. `INSERT`, `UPDATE` y `DELETE`
+  siguen denegados.
 - `BYPASSRLS` a propósito: el extractor ve todas las clínicas. El aislamiento
   entre clínicas se impone en la consulta analítica (E2-10), no en la extracción.
 - Variable de conexión: `ETL_DB_DSN=postgres://medicitas_etl:<clave>@db:5432/medicitas`.
@@ -97,29 +102,32 @@ Nunca `0` con el trabajo a medias. Implementación: `jobs/comun/salida.py`.
 ## E0-5 · Infraestructura (mínimo propio)
 
 Hasta que llegue el Compose del docente, MediCitas usa este mínimo en el
-mismo [`docker-compose.yml`](../../docker-compose.yml). Metastore, Thrift,
-Superset y Airflow **no** están aquí; se añaden en el siguiente slice o se
-reemplazan con el stack oficial.
+mismo [`docker-compose.yml`](../../docker-compose.yml). Metastore, Thrift y
+Superset **no** están aquí. Airflow está en el mínimo de SequentialExecutor
+y SQLite local (`mc_airflow`). El resto se añade en el siguiente slice o se
+reemplaza con el stack oficial.
 
 | Pieza | Valor |
 |-------|--------|
-| Volúmenes | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse` |
+| Volúmenes | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse`, `mc_airflow` → `/data/airflow` |
 | Rutas | `ETL_RAW_DIR`, `ETL_WAREHOUSE_DIR`, `ETL_ESTADO_DIR` (ver `jobs/comun/volumenes.py`) |
 | Rol ETL | `etl-init` hace `ALTER ROLE medicitas_etl WITH LOGIN PASSWORD …` desde `ETL_DB_PASSWORD` |
 | Jobs/pruebas | servicio `spark` (perfil `etl`): JDK 17 + Python 3.11 + PySpark 3.5.10 + JDBC |
 | DSN | `ETL_DB_DSN=postgres://medicitas_etl:<clave>@db:5432/<POSTGRES_DB>` |
 | Scripts | `etapa2-up` / `etapa2-test` (`.sh` en Bash; `.ps1` en PowerShell) |
 
-Variables del esqueleto en `.env.example` (sin servicio en Compose aún):
-`THRIFT_PORT`, `SUPERSET_PORT`, `SUPERSET_SECRET_KEY`, `METASTORE_DB_PASSWORD`,
-`AIRFLOW_PORT`.
+Variables del esqueleto en `.env.example` (sin servicio en Compose aún, salvo
+Airflow): `THRIFT_PORT`, `SUPERSET_PORT`, `SUPERSET_SECRET_KEY`,
+`METASTORE_DB_PASSWORD`, `AIRFLOW_PORT`, `AIRFLOW_ADMIN_USERNAME`,
+`AIRFLOW_ADMIN_PASSWORD`.
 
 ### Esqueleto completo (pendiente del Compose del docente)
 
 Los **nombres de servicio**, **puertos de host** (variables en `.env.example`) y
 **volúmenes** siguientes son el contrato E0-5 para MA-1 y el stack completo de
-Etapa 2. **No están declarados en Compose todavía**; la tabla solo congela la
-interfaz. Cuando llegue el Compose del docente se pueden ajustar versiones,
+Etapa 2. Metastore, Thrift y Superset **siguen en esqueleto** (no están en
+Compose). `airflow` está **implementado mínimo (SequentialExecutor + SQLite
+local)**. Cuando llegue el Compose del docente se pueden ajustar versiones,
 imágenes y healthchecks, **no** los nombres de servicio, ni los valores
 contractuales de `${THRIFT_PORT}`, `${SUPERSET_PORT}` y `${AIRFLOW_PORT}`, ni las
 rutas de montaje `/data/raw` y `/data/warehouse` (alineadas con
@@ -131,7 +139,7 @@ rutas de montaje `/data/raw` y `/data/warehouse` (alineadas con
 | `hive-metastore` | Thrift API del metastore Hive | — (red interna) | usa `metastore-db`; credencial `METASTORE_DB_PASSWORD` |
 | `spark-thrift` | HiveServer2 sobre Spark (SQL analítico) | `${THRIFT_PORT}` (def. 10000) | `mc_raw` → `/data/raw`, `mc_warehouse` → `/data/warehouse` (igual que jobs) |
 | `superset` | Tableros Superset | `${SUPERSET_PORT}` (def. 8088) | `mc_superset`; `SUPERSET_SECRET_KEY` |
-| `airflow` | Orquestación de DAGs | `${AIRFLOW_PORT}` (def. **8081**; ≠ `API_PORT` 8080) | bind `etapa2/airflow/dags`; comparte `mc_raw` y `mc_warehouse` |
+| `airflow` | Orquestación de DAGs. **Implementado mínimo (SequentialExecutor + SQLite local)** | `${AIRFLOW_PORT}` (def. **8081**; ≠ `API_PORT` 8080) | `mc_airflow` → `/data/airflow`; DAGs en `/opt/etapa2/airflow/dags`; comparte `mc_raw` y `mc_warehouse` |
 
 El servicio de trabajo `spark` (mínimo actual) y los jobs PySpark no cambian de
 ruta: leen `ETL_RAW_DIR` / `ETL_WAREHOUSE_DIR`. `spark-thrift` y `airflow` montan

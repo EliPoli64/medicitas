@@ -161,13 +161,14 @@ func TestMigraciones_05a07SeReaplicanSinError(t *testing.T) {
 	}
 }
 
-// Etapa 2: las migraciones 08 (versión por cita) y 09 (rol de extracción) son
-// idempotentes como 05-07, porque el seed las reaplica sobre una base viva.
-func TestMigraciones_08a09SeReaplicanSinError(t *testing.T) {
+// Etapa 2: las migraciones 08–10 son idempotentes como 05-07. La 09 revoca
+// todo privilegio del rol; la 10 tiene que correr después para devolver MAINTAIN.
+func TestMigraciones_08a10SeReaplicanSinError(t *testing.T) {
 	db := env.OpenPostgres(t)
 	for _, f := range []string{
 		"08_version_cita.sql",
 		"09_rol_etl.sql",
+		"10_rol_etl_candado.sql",
 	} {
 		sqlTxt, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", f))
 		if err != nil {

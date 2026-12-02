@@ -29,8 +29,9 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - **Versión por cita** (migración 08): `"Cita"."version"` nace en 1 y sube en cada
   `UPDATE` dentro de `app."prepararCita"`; la cita hija de una reprogramación empieza en 1.
   Índice `(actualizadoEn, id)` para el corte. Pruebas `TestE2_1_*`.
-- **Cuenta de extracción** (migración 09): `medicitas_etl` NOLOGIN (la clave la pone el
-  arranque), `SELECT` solo en citas y dimensiones, `BYPASSRLS` justificado; sin acceso a
+- **Cuenta de extracción** (migraciones 09 y 10): `medicitas_etl` NOLOGIN (la clave la pone el
+  arranque), `SELECT` solo en citas y dimensiones, `MAINTAIN` solo en `"Cita"` para el
+  `LOCK SHARE` del corte (PostgreSQL 18), `BYPASSRLS` justificado; sin `INSERT`/`UPDATE`/`DELETE` y sin acceso a
   pacientes, notas ni usuarios. Prueba `TestE2_10_RolEtlLeeSoloLoAnalitico`.
 - **Extractor por lotes** (`etapa2/jobs/`): esquema explícito sin PII, candado `SHARE` +
   `clock_timestamp`, ventana por keyset `(actualizadoEn, id)`, lote con manifiesto atómico,

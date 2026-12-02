@@ -122,6 +122,8 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente |
 | SCD2 | Profesional con historia | Esperado `scd2` del control | pendiente |
 
+**E2-6 — pendientes de prueba** (detalle en [`docs/etapa2/airflow.md`](../etapa2/airflow.md#pendientes-de-prueba)): **hecho** gate completo (2026-12-01) y DAG en Airflow real con `extraer` OK (1597 leídas); **sigue parcial**: falta corrida completa del DAG (transformar/publicar, Cristian); confirmar `validar` = `publicar --dry-run`; `params.hasta` sin CLI.
+
 Ya existe: `etapa2/control/` (datos y esperados), `etapa2/tests/test_control.py`
 (oráculo, 20 pruebas) y `origen_etl_integration_test.go` (`TestE2_1_*`,
 `TestE2_2_*`, `TestE2_8_*`).

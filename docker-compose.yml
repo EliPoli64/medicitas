@@ -2,7 +2,8 @@
 #
 # Servicios OLTP: aplicación, PostgreSQL, Keycloak, Redis y job de semilla.
 # Servicios ETL (mínimo propio hasta el Compose del docente): etl-init + spark
-# (jobs/pruebas). Metastore, Thrift, Superset y Airflow: siguiente slice.
+# (jobs/pruebas) + airflow (SequentialExecutor + SQLite). Metastore, Thrift
+# y Superset: siguiente slice.
 # Realm Keycloak versionado en id-provider/import/medicitas-realm.json.
 #
 # Auth JWT cableada en api (KC_ISSUER_URL / KC_JWKS_URL).
@@ -172,7 +173,9 @@ services:
 
   # Contenedor de trabajo: tests y jobs PySpark (compose run --rm spark …).
   spark:
-    build: ./etapa2
+    build:
+      context: ./etapa2
+      target: spark
     working_dir: /opt/etapa2
     volumes:
       - ./etapa2:/opt/etapa2
@@ -194,7 +197,59 @@ services:
         condition: service_completed_successfully
     profiles: ["etl"]
 
+  # Orquestación mínima (MA-6): SequentialExecutor + SQLite en mc_airflow.
+  airflow:
+    build:
+      context: ./etapa2
+      target: airflow
+    working_dir: /opt/etapa2
+    ports:
+      - "${AIRFLOW_PORT:-8081}:8080"
+    volumes:
+      - ./etapa2:/opt/etapa2
+      - mc_raw:/data/raw
+      - mc_warehouse:/data/warehouse
+      - mc_airflow:/data/airflow
+    environment:
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/etapa2/airflow/dags
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////data/airflow/airflow.db
+      AIRFLOW_ADMIN_USERNAME: ${AIRFLOW_ADMIN_USERNAME:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      PYTHONPATH: /opt/etapa2
+      ETL_RAW_DIR: ${ETL_RAW_DIR:-/data/raw}
+      ETL_WAREHOUSE_DIR: ${ETL_WAREHOUSE_DIR:-/data/warehouse}
+      ETL_ESTADO_DIR: ${ETL_ESTADO_DIR:-/data/warehouse/_estado}
+      ETL_DB_DSN: postgres://medicitas_etl:${ETL_DB_PASSWORD:-medicitas_etl}@db:5432/${POSTGRES_DB}
+      SPARK_JARS: /opt/spark-jars/postgresql.jar
+    depends_on:
+      etl-init:
+        condition: service_completed_successfully
+    entrypoint: ["/usr/local/bin/airflow-entry.sh"]
+    command:
+      - bash
+      - -lc
+      - |
+        set -euo pipefail
+        airflow db migrate
+        user="$${AIRFLOW_ADMIN_USERNAME:-admin}"
+        pass="$${AIRFLOW_ADMIN_PASSWORD:-admin}"
+        if ! airflow users list 2>/dev/null | grep -qw "$$user"; then
+          airflow users create \
+            --username "$$user" \
+            --password "$$pass" \
+            --firstname Admin \
+            --lastname Local \
+            --role Admin \
+            --email admin@localhost
+        fi
+        nohup airflow scheduler >/data/airflow/scheduler.log 2>&1 &
+        exec airflow webserver
+    profiles: ["etl"]
+
 volumes:
   pgdata:
   mc_raw:
   mc_warehouse:
+  mc_airflow:

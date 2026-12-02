@@ -67,7 +67,7 @@ def extraer(
     sesion=None,
 ) -> salida.Resultado:
     """Lee la ventana, escribe el lote y avanza el punto de control."""
-    spark = sesion() if sesion is None else sesion
+    spark = spark_comun.sesion() if sesion is None else sesion
     conexion = candado.conexion_jdbc(spark, dsn)
     lote_id = ""
     try:

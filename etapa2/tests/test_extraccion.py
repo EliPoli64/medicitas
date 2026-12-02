@@ -14,6 +14,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import MagicMock, patch
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -229,6 +230,32 @@ class ManifiestoDelLote(unittest.TestCase):
         hasta = corte.Cursor(T0, candado_uuid())
         self.assertEqual(lote.id_lote(hasta), "20261130T100000000000Z")
         self.assertEqual(lote.id_lote(hasta), lote.id_lote(hasta))
+
+
+class SesionPorDefecto(unittest.TestCase):
+    """E2-3: sin sesión inyectada se crea vía ``spark_comun.sesion()``."""
+
+    class _DetenidoTrasSesion(Exception):
+        pass
+
+    @patch("jobs.extraccion.extraer.candado.CandadoCitas")
+    @patch("jobs.extraccion.extraer.candado.conexion_jdbc")
+    @patch("jobs.extraccion.extraer.spark_comun.sesion")
+    def test_E2_3_la_sesion_por_defecto_se_crea(self, mock_sesion, mock_conexion_jdbc, mock_candado_cls):
+        from jobs.extraccion import extraer as extraer_mod
+
+        centinela_spark = object()
+        mock_sesion.return_value = centinela_spark
+        mock_conexion = MagicMock()
+        mock_conexion_jdbc.return_value = mock_conexion
+        mock_candado_cls.side_effect = self._DetenidoTrasSesion
+
+        rutas = Rutas.desde_entorno({})
+        with self.assertRaises(self._DetenidoTrasSesion):
+            extraer_mod.extraer(rutas, "postgres://u:p@h/d", sesion=None)
+
+        mock_sesion.assert_called_once()
+        mock_conexion_jdbc.assert_called_once_with(centinela_spark, "postgres://u:p@h/d")
 
 
 class PuntoDeControl(unittest.TestCase):
