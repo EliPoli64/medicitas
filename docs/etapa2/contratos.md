@@ -9,7 +9,7 @@ mismo movimiento. Plan y dueños: [`plan-trabajo.md`](plan-trabajo.md).
 | E0-1 | Esquema de extracción | Elías | **cerrado** |
 | E0-2 | Lote crudo y manifiesto | Elías | **cerrado** |
 | E0-3 | Estrella, catálogo y particiones | Cristian | **cerrado (diseño)**; DDL pendiente en CR-8 |
-| E0-4 | CLI y línea de contadores | Cristian | **cerrado para extracción** (transformación/publicación pendientes) |
+| E0-4 | CLI y línea de contadores | Cristian | **cerrado para extracción y transformación**; publicación pendiente |
 | E0-5 | Servicios, volúmenes y variables `ETL_*` | Matías | **cerrado (mínimo propio)**; se sustituye al llegar el Compose del docente |
 | E0-6 | Rol SQL `medicitas_etl` | Elías | **cerrado** |
 
@@ -68,8 +68,10 @@ auditoría. `corteDesde` es `null` en la carga histórica.
 El diseño queda cerrado con los mismos objetos, grano, columnas y particiones de
 `plan-trabajo.md` §2.3. CR-3 construye fecha, clínica y servicio como DataFrames;
 CR-4 añade la historia de profesional y CR-5 integra el hecho con esas
-dimensiones, sin cambiar las columnas ni las interfaces de este contrato. La
-publicación Parquet, el DDL y el registro en Hive Metastore siguen pendientes.
+dimensiones, sin cambiar las columnas ni las interfaces de este contrato. CR-6
+ya materializa hechos nuevos y las cuatro dimensiones completas en el directorio
+preparado descrito en [`warehouse.md`](warehouse.md#cr-6--carga-histórica-e-incremental).
+La publicación Parquet visible, el DDL y el registro en Hive Metastore siguen pendientes.
 
 | Objeto Hive | Grano | Columnas | Partición |
 |---|---|---|---|
@@ -127,7 +129,9 @@ se modificó en CR-3, CR-4 ni CR-5.
 
 Estado operativo (no expuesto a Superset), en `$ETL_WAREHOUSE_DIR/_estado/`:
 `punto_control.json`, `lotes_aplicados.jsonl`, `publicacion.jsonl`,
-`cuarentena/<loteId>.parquet` y `generacion.json`.
+`cuarentena/<loteId>.parquet`, `preparados/<loteId>/`,
+`historial_profesionales/` y `generacion.json`. CR-6 solo escribe cuarentena,
+preparados e historia privada; los demás archivos conservan sus dueños.
 
 ## E0-4 · CLI y línea de resultado
 

@@ -86,6 +86,13 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   SCD2, fechas/anticipación en America/Costa_Rica y particiones origen+destino;
   `test_transformacion.py` (13 tests en Docker). E2-7/E2-8 parciales hasta
   publicación y catálogo. No hay estrella publicada ni pipeline completo.
+- CR-6: `procesar.py` verifica manifiesto, fuentes, conteos y esquema E0-1; aplica
+  el mismo camino a carga histórica (`corteDesde=null`) e incremental; conserva
+  la historia SCD2 en `historial_profesionales`; escribe solo hechos por aplicar
+  y dimensiones completas en `preparados/<loteId>` por temporal+rename, con CLI
+  E0-4. `test_procesar.py` usa dos lotes escritos por el extractor real y prueba
+  conciliación, repetición y conservación de claves. E2-4/E2-5 parciales hasta
+  publicación; no se afirma el pipeline de punta a punta.
 
 ## Bitácora
 
@@ -123,3 +130,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-02 | CR-3: dimensiones conformadas y calendario | E2-7 (parcial) | suite Spark 69 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
 | 2026-12-02 | CR-4: profesional SCD2 y asociación histórica | E2-7, R7 (parciales) | suite Spark 73 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
 | 2026-12-02 | CR-5: hecho integrado y guardas de calidad | E2-7, E2-8 (parciales) | suite Spark 77 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
+| 2026-12-02 | CR-6: carga histórica e incremental preparada | E2-4, E2-5 (parciales) | `test_procesar.py` 3 OK; suite Spark 80 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |

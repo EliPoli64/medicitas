@@ -65,6 +65,19 @@ cita de `reservada` a `reprogramada` no la traslada a la especialidad actual.
 La cita original conserva su versión histórica y su hija se asocia según su propio
 `creado_en`.
 
+## Conservación entre ejecuciones (CR-6)
+
+`procesar_lote` conserva la historia completa en
+`<Rutas.estado>/historial_profesionales/`, aun antes de publicar la dimensión.
+Si no existe esa historia privada, usa `<Rutas.warehouse>/dim_profesional` como
+fallback. Convierte **cada versión previa** a una foto E0-1 con
+`actualizado_en=vigente_desde` y `activo=true`, la une al snapshot nuevo y vuelve
+a llamar `construir_versiones`; no reduce el pasado a la última foto. Así se
+conservan claves, especialidades y vigencias al procesar o repetir otro lote.
+La escritura se completa en un hermano temporal y termina con rename. La prueba
+E2-4 comprueba que p2 mantiene dos versiones y las mismas SK tras repetir el
+incremental.
+
 ## Pruebas
 
 Las cinco `test_SCD2_*` de `etapa2/tests/test_transformacion.py` usan los dos
@@ -86,7 +99,7 @@ snapshots de control y el estado de citas derivado con validación y dedup:
 **No se soportan correcciones retroactivas del historial ya publicado ni la
 reasociación de hechos ya publicados.** La primera foto observada no prueba el
 inicio real de una vigencia anterior: `vigente_desde` es su `actualizado_en`, no
-una inferencia sobre el pasado. CR-4 y su integración con hechos CR-5 verifican
-lógica en DataFrames; todavía no escriben la dimensión o el hecho como estrella
-publicada en Parquet ni los registran en Hive Metastore, y no afirman el pipeline
-completo.
+una inferencia sobre el pasado. CR-6 ya conserva la historia privada y entrega
+`dim_profesional` completa en el preparado, pero todavía no publica la dimensión
+o el hecho como estrella visible en Parquet ni los registra en Hive Metastore;
+tampoco reasocia hechos ya publicados. No afirma el pipeline completo.

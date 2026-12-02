@@ -27,7 +27,10 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
 - **Pipeline PySpark** (en Docker, no en el host): lógica en funciones puras sobre DataFrames;
   sesión Spark del servicio Compose (Linux). Casos de bajo costo y alto riesgo: ventana y empates
   del corte, orden por versión, deduplicación entre corridas, reescritura de una partición, las
-  cuatro fórmulas con denominador nulo, SCD2 sin solapes. Correr con
+  cuatro fórmulas con denominador nulo, SCD2 sin solapes. `test_procesar.py` escribe dos lotes
+  con `jobs.extraccion.lote.escribir_lote` (histórico e incremental), no con JSON a mano, y
+  comprueba preparado, cuarentena, repetición e historia entre ejecuciones; un fixture de hechos
+  visibles ejercita dedup y **no** demuestra publicación CR-7. Correr con
   `./scripts/etapa2-test.sh` (o el equivalente Compose). Un `skip` en Windows **no** cierra
   E2-5/E2-9.
 - **Infra Etapa 2 con pila** (`E2_INFRA=1`, solo vía `scripts/etapa2-test.*` tras

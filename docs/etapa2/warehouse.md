@@ -139,11 +139,52 @@ de mes incluye origen y destino; un `publicados` vacío conserva el esquema y
 devuelve solo las particiones nuevas. Ninguna de estas funciones escribe ni
 publica datos.
 
-### Límites de CR-1 a CR-5
+## CR-6 · Carga histórica e incremental
 
-CR-1 a CR-5 están verificados como funciones Spark. Las dimensiones y los hechos
-todavía no se publican como una estrella en Parquet ni se registran en
-Metastore; tampoco se agregó DDL. Aún faltan `procesar`, la publicación, el CLI y
-la integración del DAG. E2-7 y E2-8 permanecen parciales hasta publicación y
-catálogo; E2-5 y R7 también conservan sus límites de persistencia/orquestación.
-No se afirma un pipeline completo ni un comportamiento de punta a punta.
+`jobs/transformacion/procesar.py` expone
+`procesar_lote(lote_id, rutas, spark) -> Resultado` y el CLI E0-4
+`python -m jobs.transformacion.procesar --lote <id>`. Primero verifica el lote con
+`manifiesto.verificar`, exige que `loteId` coincida, que `filas` contenga
+exactamente las cuatro fuentes y que cada directorio Parquet exista, tenga el
+conteo declarado y cumpla nombres/tipos E0-1. Un incumplimiento ocurre antes de
+crear el preparado. La cuarentena conserva su ruta CR-1 y se escribe también
+cuando no hay rechazos.
+
+La carga histórica (`corteDesde=null`) y la incremental recorren exactamente el
+mismo código; el corte lo produce EL-3, no se duplica aquí. Los hechos visibles
+de `<Rutas.warehouse>/hecho_cita`, si existen, alimentan `dedup.deduplicar`:
+una versión repetida o atrasada no genera hecho y el solape entre cargas queda
+absorbido. `aplicadas` cuenta solo hechos nuevos o de versión mayor;
+`particiones` reúne los destinos nuevos y los orígenes publicados de las mismas
+claves. `leidas` cuenta las filas crudas y `validas = leidas - rechazadas`, sin
+descontar duplicados ni obsoletas.
+
+La forma que consume CR-7 es:
+
+```text
+<Rutas.estado>/preparados/<loteId>/
+├── hechos/                 # E0-3 + anio/mes; solo versiones por aplicar
+├── dim_fecha/              # dimensiones completas
+├── dim_clinica/
+├── dim_servicio/
+├── dim_profesional/
+└── _PREPARADO.json         # loteId + leidas/validas/rechazadas/aplicadas/particiones
+```
+
+Todo se escribe en un hermano temporal. `_PREPARADO.json` se completa antes del
+rename que hace visible el directorio final; al reprocesar, el preparado anterior
+solo se sustituye después de completar el nuevo. La historia SCD2 completa se
+guarda igualmente por temporal+rename en
+`<Rutas.estado>/historial_profesionales/`. Ni esta escritura ni la cuarentena
+modifican hechos o dimensiones visibles, `generacion.json` ni el registro de
+publicación. El CLI devuelve `0` únicamente cuando preparado e historia quedaron
+completos; validación devuelve `2` e infraestructura `3`.
+
+### Límites de CR-1 a CR-6
+
+CR-6 está verificado con dos lotes escritos por `jobs.extraccion.lote` y un
+fixture de hechos visibles para ejercitar dedup entre ejecuciones. Ese fixture
+**no prueba publicación CR-7** ni un recorrido desde el OLTP real. La estrella
+pública, el DDL/Metastore, la recuperación de publicación y la integración del
+DAG siguen pendientes; E2-7 y E2-8 permanecen parciales. No se afirma un
+pipeline completo ni un comportamiento de punta a punta.
