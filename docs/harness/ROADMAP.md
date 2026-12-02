@@ -3,7 +3,7 @@
 Fuente única del estado para futuros chats: qué está hecho, cómo se verificó,
 qué decisiones siguen abiertas y qué falta. Al terminar algo de "Falta" se
 mueve a "Hecho" (y a `FEATURES.md` si es comportamiento). Actualizado:
-2026-11-28, rama `olap-dev`. Enunciados: [`docs/enunciado-etapa1.md`](../enunciado-etapa1.md)
+2026-12-02, rama `olap-dev`. Enunciados: [`docs/enunciado-etapa1.md`](../enunciado-etapa1.md)
 y [`spec.md`](../../spec.md). Este archivo es la excepción al presupuesto de
 líneas: concentra el estado a propósito.
 
@@ -91,6 +91,20 @@ Para repetirlo: clonar, `cp .env.example .env` (puertos alternos si hay otra pil
 | Fechas de entrega y defensa (Discord) | pendiente |
 | Reparto del trabajo entre los tres | propuesto en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) |
 | Tag o commit de la Etapa 1 | pendiente (candidato: el último commit de `olap-dev` verde) |
+
+### Avance por frente (unidades del plan)
+
+Medido sobre los IDs de [`plan-trabajo.md`](../etapa2/plan-trabajo.md) (cerrada / parcial / sin empezar):
+
+| Persona | Cerradas | Parcial | Sin empezar | Aprox. |
+|---------|----------|---------|-------------|--------|
+| Elías (EL) | 4 | 1 | 2 | ≈64 % |
+| Cristian (CR) | 0 | 0 | 8 | 0 % (E0-3 catálogo transformación sin cerrar) |
+| Matías (MA) | 2 | 4 | 2 | ≈50 % |
+
+**Siguiente bloque (Matías):** completar MA-1 con `metastore-db`, `hive-metastore`, `spark-thrift` y `superset` en versiones propias (mismo contrato E0-5); luego MA-2 real (Superset levantado) y MA-5/MA-7 sobre tabla de prueba mientras Cristian publica hechos (CR-5…CR-7).
+
+**Bloqueo:** la corrida completa del DAG (`transformar` → `publicar`) sigue dependiendo del frente CR; hoy solo `extraer` está verificado en Airflow real (1597 leídas).
 
 ### Decisiones de diseño (cerradas)
 

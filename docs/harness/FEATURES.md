@@ -38,11 +38,13 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   punto de control que solo avanza tras verificar. Pruebas `test_extraccion.py`.
 - Contratos E0 en [`docs/etapa2/contratos.md`](../etapa2/contratos.md); reparto por frentes
   en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md).
-- DAG esqueleto `etl_medicitas` (MA-6): cadena CLI E0-4 en
-  `etapa2/airflow/dags/`; prueba estructural `etapa2/tests/test_dag.py` (stubs, sin worker).
+- DAG `etl_medicitas` (MA-6): cadena CLI E0-4 en `etapa2/airflow/dags/`; prueba estructural
+  `etapa2/tests/test_dag.py`; servicio **Airflow real** en Compose (2.10.4, SequentialExecutor +
+  SQLite, `:8081`); tarea `extraer` probada en runtime (`airflow tasks test`, **1597 leídas**).
   Narrativa en [`docs/etapa2/airflow.md`](../etapa2/airflow.md).
-- Esqueleto E0-5 completo (nombres de servicio, puertos y volúmenes para Metastore,
-  Thrift, Superset y Airflow) documentado en `contratos.md`; **aún no** declarado en Compose.
+- MA-2 esqueleto: `etapa2/superset/bootstrap.sh`, `rls/`, `assets/` (sin servicio Superset en Compose aún).
+- Esqueleto E0-5 completo (Metastore, Thrift, Superset) documentado en `contratos.md`; faltan
+  esos tres servicios en Compose (Airflow ya está).
 
 ## Harness y ecosistema de trabajo
 
@@ -57,8 +59,8 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - OLTP como fuente: 4 integraciones E2-1/E2-2/E2-8 (`origen_etl_integration_test.go`).
 - Plan de reparto: [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) (frente C = Matías).
 - MA-1 lite: vols `mc_raw`/`mc_warehouse`, `etl-init` (LOGIN de `medicitas_etl`),
-  servicio `spark` (perfil `etl`), `scripts/etapa2-up.sh` / `etapa2-test.sh`. E0-5 mínimo
-  en `docs/etapa2/contratos.md`. Sin Metastore/Thrift/Superset aún.
+  servicios `spark` y `airflow` (perfil `etl`), `scripts/etapa2-up.sh` / `etapa2-test.sh`. E0-5 mínimo
+  en `docs/etapa2/contratos.md`. Sin Metastore/Thrift/Superset en Compose aún.
 - MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
   `test_indicadores.py`. Verificación Spark: `./scripts/etapa2-test.sh` (en el host
   Windows los tests siguen en skip a propósito).
@@ -88,4 +90,5 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-11-28 | `gofmt` en `api/cmd` e `internal` | R9 | `gofmt -l` vacío | 2c84f07 |
 | 2026-11-28 | Docs alineadas con el código; trazabilidad y ROADMAP con el estado completo | R9 | `informe-pruebas.md`, gate | (ver `git log`) |
 | 2026-11-28 | Mig. 07 reaplicable (instalación limpia OK) | R9 | `TestMigraciones_05a07SeReaplicanSinError` | (ver `git log`) |
-| 2026-12-01 | MA-1 lite: spark + vols + etl-init | E0-5, E2-11 | `etapa2-test` 56 OK (contenedor) | (este commit) |
+| 2026-12-01 | MA-1 lite: spark + vols + etl-init | E0-5, E2-11 | `etapa2-test` 56 OK (contenedor) | (ver `git log`) |
+| 2026-12-02 | Airflow Compose + `extraer` real (1597) | E2-6, MA-6 | `airflow tasks test` + `etapa2-test` 64 OK | (docs; ver `git log`) |

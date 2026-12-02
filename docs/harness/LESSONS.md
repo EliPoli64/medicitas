@@ -119,3 +119,21 @@ Síntoma: `./scripts/etapa2-up.sh` en PowerShell abre Cursor/VS Code y vuelca lo
 Causa: en Windows `.sh` no está asociado a Bash; el shell lo trata como archivo a abrir.
 Arreglo: wrappers `scripts/etapa2-up.ps1` y `etapa2-test.ps1`; en Git Bash siguen valiendo los `.sh`.
 Guard: documentar ambos en `etapa2/README.md`; no indicar solo `./scripts/*.sh` para Windows.
+
+## 2026-12-01 — `LOCK TABLE` en PG18 exige `MAINTAIN`
+Síntoma: el extractor fallaba al tomar `LOCK TABLE ... IN SHARE MODE` con el rol `medicitas_etl`.
+Causa: en PostgreSQL 18 `REFERENCES` sobre `"Cita"` no basta para `LOCK`; hace falta privilegio `MAINTAIN` en la tabla.
+Arreglo: migración 10 otorga `MAINTAIN` solo en `"Cita"` sin abrir `INSERT`/`UPDATE`/`DELETE`.
+Guard: `TestE2_10_RolEtlLeeSoloLoAnalitico`; probar extracción real contra la pila, no solo mocks.
+
+## 2026-12-01 — JDBC con `Class.forName` no ve `spark.jars`
+Síntoma: el driver PostgreSQL no cargaba en Spark aunque `spark.jars` listaba el JAR.
+Causa: `Class.forName` por ruta directa no usa el classpath que arma `spark.jars` en el driver.
+Arreglo: declarar el JAR en `spark.driver.extraClassPath` (y alinear la imagen del servicio `spark`).
+Guard: smoke de extracción JDBC dentro del contenedor antes de dar por cerrado el arranque Spark.
+
+## 2026-12-02 — El extractor nunca había corrido de verdad
+Síntoma: los unittest del extractor pasaban; en Airflow `extraer` reventaba al abrir sesión JDBC.
+Causa: `sesion()` recibía `None` o un SparkSession nunca creado en el runtime del DAG (solo se probó lógica aislada).
+Arreglo: cablear sesión real en el operador y validar con `airflow tasks test`.
+Guard: además de `test_extraccion.py`, correr `docker compose --profile etl run --rm airflow airflow tasks test etl_medicitas extraer <fecha>`.

@@ -10,7 +10,8 @@ JDK/Hadoop/PySpark: las pruebas Spark corren en el servicio `spark`.
 | OLTP (db, api, keycloak, redis, seed) | Etapa 1 |
 | `etl-init` + volúmenes `mc_raw` / `mc_warehouse` | MA-1 lite |
 | Servicio `spark` (jobs y tests) | MA-1 lite |
-| Hive Metastore, Spark Thrift, Superset, Airflow | pendiente (Compose del docente o siguiente slice) |
+| Servicio `airflow` (2.10.4, SequentialExecutor + SQLite, puerto 8081) | MA-1 lite: DAG `etl_medicitas` carga sin errores; tarea `extraer` probada en real (1597 leídas) |
+| Hive Metastore, Spark Thrift, Superset | pendiente (siguiente slice MA-1) |
 
 Contrato de rutas y variables: [`docs/etapa2/contratos.md`](../docs/etapa2/contratos.md) (E0-5).
 Rutas en código: `jobs/comun/volumenes.py` (`/data/raw`, `/data/warehouse`).
@@ -43,6 +44,13 @@ docker compose --profile etl run --rm spark \
   python -m jobs.indicadores.verificar --esperado control/esperado.json
 ```
 
+Prueba de la tarea `extraer` del DAG (Airflow real, no solo unittest):
+
+```bash
+docker compose --profile etl run --rm airflow \
+  airflow tasks test etl_medicitas extraer 2026-12-01
+```
+
 Limpieza de volúmenes ETL (cuidado: borra lotes y warehouse):
 
 ```bash
@@ -52,7 +60,7 @@ docker volume rm medicitas_mc_raw medicitas_mc_warehouse   # nombre según COMPO
 
 ## Criterio rápido
 
-`etapa2-test` debe reportar `Ran 56 tests` y `OK` **sin** `skipped` en los
+`etapa2-test` debe reportar `Ran 64 tests` y `OK` **sin** `skipped` en los
 `test_E2_9_*`. Si en el host Windows ves skips, estás fuera del contenedor.
 
 ## Versiones fijadas (mínimo propio)
