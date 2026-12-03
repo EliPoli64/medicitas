@@ -42,7 +42,8 @@ class DdlDelCatalogo(unittest.TestCase):
             self.assertIn(f"analitica.{tabla}", sql)
         self.assertIn("STORED AS PARQUET", sql)
         self.assertIn("PARTITIONED BY (anio int, mes int)", sql)
-        self.assertIn(str(self.rutas.warehouse / "hecho_cita"), sql)
+        # La LOCATION del DDL usa "/" siempre; str(Path) en Windows daría "\".
+        self.assertIn((self.rutas.warehouse / "hecho_cita").as_posix(), sql)
 
         particiones = " ".join(
             registrar.sentencias("02_particiones.sql", self.rutas)
