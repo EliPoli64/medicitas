@@ -291,6 +291,7 @@ services:
       ETL_WAREHOUSE_DIR: ${ETL_WAREHOUSE_DIR:-/data/warehouse}
       ETL_ESTADO_DIR: ${ETL_ESTADO_DIR:-/data/warehouse/_estado}
       ETL_DB_DSN: postgres://medicitas_etl:${ETL_DB_PASSWORD:-medicitas_etl}@db:5432/${POSTGRES_DB}
+      HIVE_METASTORE_URI: thrift://hive-metastore:9083
       SPARK_JARS: /opt/spark-jars/postgresql.jar
       SPARK_MASTER: local[2]
       SPARK_UI_ENABLED: "false"
@@ -327,10 +328,13 @@ services:
       ETL_WAREHOUSE_DIR: ${ETL_WAREHOUSE_DIR:-/data/warehouse}
       ETL_ESTADO_DIR: ${ETL_ESTADO_DIR:-/data/warehouse/_estado}
       ETL_DB_DSN: postgres://medicitas_etl:${ETL_DB_PASSWORD:-medicitas_etl}@db:5432/${POSTGRES_DB}
+      HIVE_METASTORE_URI: thrift://hive-metastore:9083
       SPARK_JARS: /opt/spark-jars/postgresql.jar
     depends_on:
       etl-init:
         condition: service_completed_successfully
+      hive-metastore:
+        condition: service_healthy
     entrypoint: ["/usr/local/bin/airflow-entry.sh"]
     command:
       - bash

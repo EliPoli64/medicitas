@@ -400,6 +400,72 @@ class _Api:
             return exc.code, parsed
 
 
+_TABLAS_ANALITICA = (
+    "hecho_cita",
+    "dim_fecha",
+    "dim_clinica",
+    "dim_servicio",
+    "dim_profesional",
+    "ultima_carga",
+)
+
+
+def _registrar_catalogo() -> None:
+    """Aplica el DDL CR-8 contra el Metastore compartido (no Derby)."""
+    env = os.environ.copy()
+    env["HIVE_METASTORE_URI"] = f"thrift://{_METASTORE}:9083"
+    # Con --particiones no exige hechos publicados (eso lo garantiza el DAG,
+    # donde registrar va después de publicar); aquí se prueba el catálogo.
+    proc = subprocess.run(
+        [sys.executable, "-m", "jobs.catalogo.registrar", "--particiones", "2026-10"],
+        check=False, capture_output=True, text=True, env=env, cwd="/opt/etapa2",
+    )
+    if proc.returncode != 0:
+        detalle = ((proc.stderr or "") + (proc.stdout or "")).strip()
+        raise AssertionError(f"registrar salió {proc.returncode}: {detalle[-2000:]}")
+
+
+@unittest.skipUnless(_INFRA, "omitido: E2_INFRA no está (lo fija scripts/etapa2-test)")
+class CatalogoCompartidoE27(unittest.TestCase):
+    """Req: E2-7/I-1 — el catálogo CR vive en el Metastore compartido, no en la fixture."""
+
+    def test_E2_7_catalogo_compartido_tras_reiniciar(self):
+        thrift = ThriftE27(methodName="test_E2_7_thrift_consulta_por_nombre_en_sesion_nueva")
+        _esperar(lambda: _Docker().sano("spark-thrift"), 180, "spark-thrift no quedó sano")
+        # D2: fuera las tablas fixture (otra LOCATION); el DDL usa IF NOT EXISTS.
+        for tabla in _TABLAS_ANALITICA:
+            thrift._sql(f"DROP TABLE IF EXISTS analitica.{tabla}")
+        # Como hace publicar en el DAG: los directorios ya existen cuando el
+        # metastore (uid 1000) valida la LOCATION; no puede crearlos él.
+        for tabla in _TABLAS_ANALITICA:
+            Path(f"/data/warehouse/{tabla}").mkdir(parents=True, exist_ok=True)
+        _registrar_catalogo()
+        self._comprobar(thrift)
+        docker = _Docker()
+        for servicio in ("hive-metastore", "spark-thrift"):
+            docker.reiniciar(servicio)
+        _esperar(lambda: docker.sano("hive-metastore"), 120, "hive-metastore no quedó sano")
+        _esperar(lambda: docker.sano("spark-thrift"), 180, "spark-thrift no quedó sano")
+        self._comprobar(thrift)
+        # Hasta I-2 el warehouse de pruebas sigue siendo la fixture: se deja
+        # el entorno como estaba para dashboard/aislamiento.
+        proc = subprocess.run(
+            [sys.executable, "-m", "jobs.indicadores.publicar_fixture"],
+            check=False, capture_output=True, text=True, cwd="/opt/etapa2",
+        )
+        if proc.returncode != 0:
+            detalle = ((proc.stderr or "") + (proc.stdout or "")).strip()
+            self.fail(f"restaurar fixture salió {proc.returncode}: {detalle[-2000:]}")
+
+    def _comprobar(self, thrift: ThriftE27) -> None:
+        tablas = thrift._sql("SHOW TABLES IN analitica")
+        for tabla in _TABLAS_ANALITICA:
+            self.assertIn(tabla, tablas)
+        detalle = thrift._sql("DESCRIBE FORMATTED analitica.hecho_cita")
+        self.assertIn("/data/warehouse/hecho_cita", detalle)
+        self.assertNotIn("/data/warehouse/analitica/hecho_cita", detalle)
+
+
 @unittest.skipUnless(_INFRA, "omitido: E2_INFRA no está (lo fija scripts/etapa2-test)")
 class SupersetE211(unittest.TestCase):
     """Req: E2-11 — Superset arranca solo, el bootstrap se puede repetir y habla con Thrift."""

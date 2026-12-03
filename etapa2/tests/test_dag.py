@@ -11,12 +11,13 @@ TESTS = Path(__file__).resolve().parent
 ETAPA2 = TESTS.parent
 DAG_PATH = ETAPA2 / "airflow" / "dags" / "etl_medicitas.py"
 
-ORDEN_TAREAS = ("extraer", "transformar", "validar", "publicar", "verificar")
+ORDEN_TAREAS = ("extraer", "transformar", "validar", "publicar", "registrar", "verificar")
 MODULOS = (
     "jobs.extraccion.extraer",
     "jobs.transformacion.procesar",
     "jobs.publicacion.publicar",
     "jobs.publicacion.publicar",
+    "jobs.catalogo.registrar",
     "jobs.indicadores.verificar",
 )
 
@@ -157,7 +158,8 @@ class EtlMedicitasDagEstructura(unittest.TestCase):
         self.assertEqual(self.dag.max_active_runs, 1)
 
     def test_E2_6_params_reproceso(self) -> None:
-        self.assertEqual(set(self.dag.params.keys()), {"lote", "desde", "hasta"})
+        # Sin "hasta": ningún CLI lo consume; reproceso = lote/desde (D5).
+        self.assertEqual(set(self.dag.params.keys()), {"lote", "desde"})
 
     def test_E2_6_default_args_reintentos(self) -> None:
         self.assertEqual(self.dag.default_args.get("retries"), 2)
