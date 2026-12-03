@@ -85,9 +85,27 @@ ETL_DB_DSN=postgres://medicitas_etl:<clave>@localhost:5432/medicitas \
 ETL_RAW_DIR=/tmp/raw ETL_WAREHOUSE_DIR=/tmp/wh \
 python -m jobs.extraccion.extraer
 
-# reprocesar una ventana concreta
+# reprocesar una ventana concreta (extremos ISO 8601 con zona)
 python -m jobs.extraccion.extraer --desde 2026-11-01T00:00:00Z
+python -m jobs.extraccion.extraer \
+  --desde 2026-11-01T00:00:00Z --hasta 2026-12-01T00:00:00Z
+
+# el lote se nombra solo con el corte; "auto" equivale a omitir --lote
+python -m jobs.extraccion.extraer --lote auto
 ```
+
+- `--hasta` se acota al reloj que devuelve la base con el candado tomado: si se
+  pide una fecha futura, el lote llega hasta el corte real y la línea JSON lo
+  indica en `detalle`. Un `--desde`/`--hasta` invertido o sin zona sale con
+  código `2` (validación), no con `3`.
+- `--lote` admite letras, números, `.`, `_` y `-`; no puede contener `/` ni
+  `..` (evita escribir fuera de `lotes/`). `auto` o vacío usan el identificador
+  determinista del corte.
+- El punto de control avanza al máximo real leído, no al `--hasta` pedido.
+- Para una prueba aislada, fija **las tres** rutas: `ETL_RAW_DIR`,
+  `ETL_WAREHOUSE_DIR` y `ETL_ESTADO_DIR`. El Compose fija la última en
+  `/data/warehouse/_estado`; si solo cambias el warehouse, el checkpoint se
+  escribe en el volumen compartido.
 
 ## 7. Límites y lo no verificado
 

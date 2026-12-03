@@ -35,7 +35,8 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   pacientes, notas ni usuarios. Prueba `TestE2_10_RolEtlLeeSoloLoAnalitico`.
 - **Extractor por lotes** (`etapa2/jobs/`): esquema explícito sin PII, candado `SHARE` +
   `clock_timestamp`, ventana por keyset `(actualizadoEn, id)`, lote con manifiesto atómico,
-  punto de control que solo avanza tras verificar. Pruebas `test_extraccion.py`.
+  punto de control que solo avanza tras verificar. CLI `--lote auto`, `--desde` y `--hasta`
+  (acotado al reloj de la base), nombres de lote validados. Pruebas `test_extraccion.py`.
 - Contratos E0 en [`docs/etapa2/contratos.md`](../etapa2/contratos.md); reparto por frentes
   en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md).
 - DAG `etl_medicitas` (MA-6): cadena CLI E0-4 en `etapa2/airflow/dags/`; prueba estructural
@@ -163,3 +164,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-03 | EL-5: datos sintéticos verificados | E2-10, §4 | `scripts/etapa2-datos.sh` (3 clínicas, 4 periodos, 12 PAC-*) | (este commit) |
 | 2026-12-03 | EL-7/E2-12: poda de particiones medida | E2-12 | `scripts/etapa2-bench.sh`, 5M hechos, 5 corridas, 448→169 ms | (este commit) |
 | 2026-12-03 | EL-6: regresión con la pila OLAP arriba | CA8 | gate Go (vet+unit+integración) + smoke 125/125 + suite Spark 96 OK | (este commit) |
+| 2026-12-03 | E0-4/E2-2: `--hasta` y `--lote auto` en el extractor | E2-2, E2-3 | `test_extraccion` 38 OK + extracción real de 269 citas con manifiesto | (este commit) |

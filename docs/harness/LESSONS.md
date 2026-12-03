@@ -167,3 +167,9 @@ Síntoma: los 3 tests de `test_infraestructura` que abren `/var/run/docker.sock`
 Causa: SELinux (Enforcing) y el mapeo de UID del contenedor: el root del contenedor no es el root del host y el socket es `root:docker 660`.
 Arreglo: rerun focalizado con `docker run --security-opt label=disable --group-add <gid del socket> -u 0:<gid>`, la red de Compose, los volúmenes y el socket montado. El resto de la suite no usa el socket.
 Guard: si `etapa2-test` reporta exactamente 3 errores en `test_infraestructura`, revisar el socket antes de declarar rojo el pipeline.
+
+## 2026-12-03 — Extracción de prueba escribe el checkpoint compartido
+Síntoma: una prueba con `ETL_RAW_DIR=/tmp` y `ETL_WAREHOUSE_DIR=/tmp` dejó el checkpoint en `mc_warehouse/_estado` y un lote que no existía en `mc_raw`.
+Causa: el servicio Compose fija `ETL_ESTADO_DIR=/data/warehouse/_estado`; `Rutas` lo usa aunque el warehouse sea temporal.
+Arreglo: al aislar una prueba, fijar también `ETL_ESTADO_DIR` (p. ej. `/tmp/.../_estado`); se borró el checkpoint huérfano y se repitió la extracción con las tres rutas aisladas.
+Guard: no correr `extraer` real contra los volúmenes compartidos sin aislar `ETL_RAW_DIR`, `ETL_WAREHOUSE_DIR` y `ETL_ESTADO_DIR`.

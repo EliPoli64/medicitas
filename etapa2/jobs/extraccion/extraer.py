@@ -7,16 +7,19 @@ cuando el lote está verificado en disco.
 Uso (desde ``etapa2/`` o con ``PYTHONPATH=etapa2``)::
 
     ETL_DB_DSN=postgres://medicitas_etl:...@db:5432/medicitas \
-    python -m jobs.extraccion.extraer [--lote <id>] [--desde <iso>]
+    python -m jobs.extraccion.extraer [--lote <id|auto>] [--desde <iso>] [--hasta <iso>]
 
-``--desde`` sirve para reprocesar una ventana a mano; sin él se usa el punto de
-control. El extremo superior lo pone la base con el candado tomado.
+``--desde`` y ``--hasta`` sirven para reprocesar una ventana a mano; sin ellos se
+usa el punto de control y el reloj de la base. ``--lote auto`` (o omitirlo) usa el
+identificador determinista del corte. El extremo superior efectivo nunca pasa del
+reloj tomado con el candado.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -34,6 +37,8 @@ UUID_TOPE = "ffffffff-ffff-ffff-ffff-ffffffffffff"
 #: Id por debajo de cualquier uuid real: usado por ``--desde <iso>``.
 UUID_PISO = "00000000-0000-0000-0000-000000000000"
 
+_NOMBRE_LOTE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
 
 def hasta_por_candado(marca: datetime) -> corte.Cursor:
     return corte.Cursor(marca, UUID_TOPE)
@@ -44,6 +49,38 @@ def _desde_iso(texto: str) -> corte.Cursor:
     if marca.tzinfo is None:
         raise corte.CorteInvalido("--desde necesita zona horaria (p. ej. 2026-11-01T00:00:00Z)")
     return corte.Cursor(marca, UUID_PISO)
+
+
+def _hasta_iso(texto: str) -> corte.Cursor:
+    marca = datetime.fromisoformat(texto.replace("Z", "+00:00"))
+    if marca.tzinfo is None:
+        raise corte.CorteInvalido("--hasta necesita zona horaria (p. ej. 2026-11-30T00:00:00Z)")
+    return hasta_por_candado(marca)
+
+
+def _nombre_lote(valor: str | None) -> str | None:
+    """Normaliza ``--lote``: None/auto deja que el corte elija el id."""
+    if valor is None:
+        return None
+    limpio = valor.strip()
+    if not limpio or limpio.lower() == "auto":
+        return None
+    if not _NOMBRE_LOTE.fullmatch(limpio):
+        raise corte.CorteInvalido(
+            f"--lote inválido: {valor!r} (usa letras, números, '.', '_' o '-')"
+        )
+    return limpio
+
+
+def hasta_efectivo(
+    manual: corte.Cursor | None, reloj_base: corte.Cursor
+) -> tuple[corte.Cursor, bool]:
+    """Acota ``--hasta`` al reloj de la base; devuelve (hasta, fue_acotado)."""
+    if manual is None:
+        return reloj_base, False
+    if manual > reloj_base:
+        return reloj_base, True
+    return manual, False
 
 
 def _ultimo_cursor(df) -> corte.Cursor | None:
@@ -63,16 +100,18 @@ def extraer(
     rutas: Rutas,
     dsn: str,
     desde: corte.Cursor | None = None,
+    hasta: corte.Cursor | None = None,
     nombre_lote: str | None = None,
     sesion=None,
 ) -> salida.Resultado:
     """Lee la ventana, escribe el lote y avanza el punto de control."""
+    nombre_lote = _nombre_lote(nombre_lote)
     spark = spark_comun.sesion() if sesion is None else sesion
     conexion = candado.conexion_jdbc(spark, dsn)
     lote_id = ""
     try:
         with candado.CandadoCitas(conexion) as lectura:
-            hasta = hasta_por_candado(lectura.hasta)
+            hasta, acotado = hasta_efectivo(hasta, hasta_por_candado(lectura.hasta))
             corte.validar_ventana(desde, hasta)
 
             citas = spark_comun.leer_jdbc(
@@ -91,16 +130,20 @@ def extraer(
             punto.avanzar(rutas.punto_control, ultimo, lote_id)
 
             leidas = int(datos["filas"]["citas"])
+        detalle = "hasta acotado al reloj de la base" if acotado else ""
     finally:
         conexion.cerrar()
 
-    return salida.Resultado(unidad=UNIDAD, lote=lote_id, leidas=leidas, validas=leidas)
+    return salida.Resultado(
+        unidad=UNIDAD, lote=lote_id, leidas=leidas, validas=leidas, detalle=detalle
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="jobs.extraccion.extraer", description=__doc__)
-    parser.add_argument("--lote", default=None, help="nombre del lote (por defecto, el del corte)")
+    parser.add_argument("--lote", default=None, help="nombre del lote o 'auto' (por defecto, el del corte)")
     parser.add_argument("--desde", default=None, help="corte inferior ISO 8601; por defecto, el punto de control")
+    parser.add_argument("--hasta", default=None, help="corte superior ISO 8601; por defecto, el reloj de la base")
     parser.add_argument("--dsn", default=os.environ.get("ETL_DB_DSN", ""), help="DSN del OLTP")
     args = parser.parse_args(argv)
 
@@ -113,7 +156,12 @@ def main(argv: list[str] | None = None) -> int:
             resultado.imprimir()
             return resultado.codigo()
         desde = _desde_iso(args.desde) if args.desde else punto.cursor(rutas.punto_control)
-        resultado = extraer(rutas, args.dsn, desde=desde, nombre_lote=args.lote)
+        hasta = _hasta_iso(args.hasta) if args.hasta else None
+        resultado = extraer(
+            rutas, args.dsn, desde=desde, hasta=hasta, nombre_lote=args.lote
+        )
+    except (corte.CorteInvalido, ValueError) as exc:
+        resultado = salida.error(UNIDAD, f"{type(exc).__name__}: {exc}", estado="validacion")
     except Exception as exc:  # noqa: BLE001 - el código de salida es el contrato
         print(f"{UNIDAD}: {type(exc).__name__}: {exc}", file=sys.stderr)
         resultado = salida.error(UNIDAD, f"{type(exc).__name__}: {exc}")

@@ -171,6 +171,59 @@ class CandadoDeLectura(unittest.TestCase):
         self.assertEqual(credenciales(dsn), ("medicitas_etl", "s@creta"))
 
 
+class CliDelExtractor(unittest.TestCase):
+    """E0-4 / E2-2: ``--lote auto``, nombres seguros y ``--hasta`` acotado."""
+
+    def test_E0_4_auto_deja_que_el_corte_elija_el_lote(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        self.assertIsNone(extraer_mod._nombre_lote(None))
+        self.assertIsNone(extraer_mod._nombre_lote("auto"))
+        self.assertIsNone(extraer_mod._nombre_lote("AUTO"))
+        self.assertIsNone(extraer_mod._nombre_lote("  "))
+
+    def test_E0_4_un_lote_explicito_se_respeta(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        self.assertEqual(
+            extraer_mod._nombre_lote("20261130T100000Z-c05"),
+            "20261130T100000Z-c05",
+        )
+
+    def test_E0_4_un_nombre_de_lote_no_puede_salir_de_lotes(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        for invalido in ("../fuera", "a/b", "con espacio", "-empieza-mal"):
+            with self.subTest(invalido=invalido):
+                with self.assertRaises(corte.CorteInvalido):
+                    extraer_mod._nombre_lote(invalido)
+
+    def test_E2_2_el_hasta_manual_se_acota_al_reloj_de_la_base(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        reloj = corte.Cursor(T0, candado_uuid())
+        antes = corte.Cursor(T0 - timedelta(minutes=1), candado_uuid())
+        self.assertEqual(extraer_mod.hasta_efectivo(antes, reloj), (antes, False))
+        self.assertEqual(extraer_mod.hasta_efectivo(reloj, reloj), (reloj, False))
+
+        futuro = corte.Cursor(T0 + timedelta(minutes=1), candado_uuid())
+        hasta, acotado = extraer_mod.hasta_efectivo(futuro, reloj)
+        self.assertEqual(hasta, reloj)
+        self.assertTrue(acotado)
+
+    def test_E2_2_los_extremos_iso_exigen_zona_y_el_hasta_incluye_todos_los_ids(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        with self.assertRaises(corte.CorteInvalido):
+            extraer_mod._desde_iso("2026-11-30T10:00:00")
+        with self.assertRaises(corte.CorteInvalido):
+            extraer_mod._hasta_iso("2026-11-30T10:00:00")
+
+        hasta = extraer_mod._hasta_iso("2026-11-30T10:00:00Z")
+        self.assertEqual(hasta.cita_id, candado_uuid())
+        self.assertEqual(hasta.actualizado_en, T0)
+
+
 class ManifiestoDelLote(unittest.TestCase):
     """E0-2 / E2-3: un lote a medias no existe para el pipeline."""
 

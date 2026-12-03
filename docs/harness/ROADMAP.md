@@ -125,7 +125,8 @@ publique hechos reales.
 del frente CR; hoy solo `extraer` está verificado en Airflow real (1597 leídas).
 
 **Pendientes abiertos (sin maquillar):** confirmar con Cristian que `validar` =
-`publicar --dry-run`; `params.hasta` sin uso en CLI; pedir Compose oficial del docente
+`publicar --dry-run`; el CLI `extraer` ya acepta `--hasta` (y `--lote auto`), pero
+el DAG todavía no pasa `params.hasta` (MA-6); pedir Compose oficial del docente
 en Discord.
 
 ### Decisiones de diseño (cerradas)
