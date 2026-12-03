@@ -44,8 +44,8 @@ if ((Invoke-DockerCompose compose --profile etl build spark) -ne 0) { exit $LAST
 Write-Host '== build superset =='
 if ((Invoke-DockerCompose compose build superset) -ne 0) { exit $LASTEXITCODE }
 
-Write-Host '== metastore, thrift, superset y airflow (E2-11, E2-7, E2-6) =='
-if ((Invoke-DockerCompose compose up -d --wait metastore-db hive-metastore spark-thrift superset airflow) -ne 0) { exit $LASTEXITCODE }
+Write-Host '== metastore, thrift, superset, airflow y API (E2-11, E2-7, E2-6, CA2) =='
+if ((Invoke-DockerCompose compose up -d --wait db keycloak api metastore-db hive-metastore spark-thrift superset airflow) -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '== control publicado por el pipeline real (I-3: procesar/publicar/registrar) =='
 if ((Invoke-DockerCompose compose --profile etl run --rm --no-deps -e E2_INFRA=1 -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_6_corrida_completa_concilia_y_publica -v) -ne 0) { exit $LASTEXITCODE }
@@ -55,4 +55,7 @@ if ((Invoke-DockerCompose compose --profile etl run --rm --no-deps -e E2_INFRA=1
 
 Write-Host '== etapa final: corrida DAG real con lote OLTP (E2_DAG_REAL=1) =='
 if ((Invoke-DockerCompose compose --profile etl run --rm --no-deps -e E2_INFRA=1 -e E2_DAG_REAL=1 -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_6_corrida_dag_real_lote_oltp -v) -ne 0) { exit $LASTEXITCODE }
+
+Write-Host '== etapa final: CA2 recorrido API -> DAG -> warehouse (E2_CA2=1) =='
+if ((Invoke-DockerCompose compose --profile etl run --rm --no-deps -e E2_INFRA=1 -e E2_CA2=1 -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_CA2_recorrido_api_a_warehouse -v) -ne 0) { exit $LASTEXITCODE }
 exit 0

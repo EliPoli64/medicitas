@@ -35,8 +35,8 @@ docker compose --profile etl build spark
 echo "== build superset =="
 docker compose build superset
 
-echo "== metastore, thrift, superset y airflow (E2-11, E2-7, E2-6) =="
-docker compose up -d --wait metastore-db hive-metastore spark-thrift superset airflow
+echo "== metastore, thrift, superset, airflow y API (E2-11, E2-7, E2-6, CA2) =="
+docker compose up -d --wait db keycloak api metastore-db hive-metastore spark-thrift superset airflow
 
 echo "== control publicado por el pipeline real (I-3: procesar/publicar/registrar) =="
 docker compose --profile etl run --rm --no-deps \
@@ -68,3 +68,11 @@ docker compose --profile etl run --rm --no-deps \
   -v /var/run/docker.sock:/var/run/docker.sock \
   spark \
   python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_6_corrida_dag_real_lote_oltp -v
+
+echo "== etapa final: CA2 recorrido API -> DAG -> warehouse (E2_CA2=1) =="
+docker compose --profile etl run --rm --no-deps \
+  -e E2_INFRA=1 \
+  -e E2_CA2=1 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  spark \
+  python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_CA2_recorrido_api_a_warehouse -v
