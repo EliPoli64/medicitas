@@ -565,19 +565,32 @@ class CorridaCompletaE26(unittest.TestCase):
             detalle = ((proc.stderr or "") + (proc.stdout or "")).strip()
             self.fail(f"subproceso {accion} salió {proc.returncode}: {detalle[-2000:]}")
 
-    def test_E2_6_corrida_completa_concilia_y_publica(self):
-        thrift = self._thrift()
-        _esperar(lambda: _Docker().sano("spark-thrift"), 180, "spark-thrift no quedó sano")
-        for tabla in _TABLAS_ANALITICA:
-            thrift._sql(f"DROP TABLE IF EXISTS analitica.{tabla}")
-        # Directorios vacíos (sonda de catálogo I-1) no son Parquet legible:
-        # fuera solo si no tienen archivos; los reales los crea publicar.
+    def _reset_universo(self, thrift: ThriftE27) -> None:
+        """Warehouse vacío: control y OLTP son universos incompatibles en un
+        mismo warehouse (cada lote trae el snapshot de SU origen y publicar
+        valida los hechos ya publicados contra esas dimensiones)."""
         import shutil
 
         for tabla in _TABLAS_ANALITICA:
-            carpeta = Path(f"/data/warehouse/{tabla}")
-            if carpeta.is_dir() and not any(carpeta.rglob("*.parquet")):
+            thrift._sql(f"DROP TABLE IF EXISTS analitica.{tabla}")
+        for nombre in (*_TABLAS_ANALITICA, "_publicacion"):
+            carpeta = Path(f"/data/warehouse/{nombre}")
+            if carpeta.is_dir():
                 shutil.rmtree(carpeta)
+        estado_dir = Path("/data/warehouse/_estado")
+        if estado_dir.is_dir():
+            for hijo in estado_dir.iterdir():
+                if hijo.name == "punto_control.json":
+                    continue
+                if hijo.is_dir():
+                    shutil.rmtree(hijo)
+                else:
+                    hijo.unlink()
+
+    def test_E2_6_corrida_completa_concilia_y_publica(self):
+        thrift = self._thrift()
+        _esperar(lambda: _Docker().sano("spark-thrift"), 180, "spark-thrift no quedó sano")
+        self._reset_universo(thrift)
         self._subproceso("lotes-control")
         for lote in ("historico", "incremental"):
             self.assertEqual(_job("jobs.transformacion.procesar", "--lote", lote)["estado"], "ok")
@@ -608,28 +621,10 @@ class CorridaCompletaE26(unittest.TestCase):
         "omitido: la corrida DAG real es la etapa final de etapa2-test (E2_DAG_REAL=1)",
     )
     def test_E2_6_corrida_dag_real_lote_oltp(self):
-        # Universo OLTP desde warehouse vacío: mezclarlo con el del control
-        # rompe la validación de referencias de publicar (cada lote trae el
-        # snapshot completo de SU origen). Al terminar, la siguiente corrida
-        # de etapa2-test vuelve a publicar el control desde cero.
-        thrift0 = self._thrift()
-        for tabla in _TABLAS_ANALITICA:
-            thrift0._sql(f"DROP TABLE IF EXISTS analitica.{tabla}")
-        import shutil
-
-        for nombre in (*_TABLAS_ANALITICA, "_publicacion"):
-            carpeta = Path(f"/data/warehouse/{nombre}")
-            if carpeta.is_dir():
-                shutil.rmtree(carpeta)
-        estado_dir = Path("/data/warehouse/_estado")
-        if estado_dir.is_dir():
-            for hijo in estado_dir.iterdir():
-                if hijo.name == "punto_control.json":
-                    continue
-                if hijo.is_dir():
-                    shutil.rmtree(hijo)
-                else:
-                    hijo.unlink()
+        # Universo OLTP desde warehouse vacío (ver _reset_universo). Al
+        # terminar, la siguiente corrida de etapa2-test vuelve a publicar el
+        # control desde cero.
+        self._reset_universo(self._thrift())
         docker = _Docker()
         _esperar(lambda: docker.sano("airflow"), 240, "airflow no quedó sano")
         # Airflow crea los DAG en pausa; el arranque ya despausa, esto cubre

@@ -38,8 +38,12 @@ docker compose build superset
 echo "== metastore, thrift, superset y airflow (E2-11, E2-7, E2-6) =="
 docker compose up -d --wait metastore-db hive-metastore spark-thrift superset airflow
 
-echo "== fixture analitica en Metastore (E2-7; idempotente; tras etapa2-up o solo test) =="
-docker compose --profile etl run --rm spark python -m jobs.indicadores.publicar_fixture
+echo "== control publicado por el pipeline real (I-3: procesar/publicar/registrar) =="
+docker compose --profile etl run --rm --no-deps \
+  -e E2_INFRA=1 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  spark \
+  python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_6_corrida_completa_concilia_y_publica -v
 
 echo "== unittest en contenedor (infra, dashboard, aislamiento con E2_INFRA=1) =="
 docker compose --profile etl run --rm --no-deps \
