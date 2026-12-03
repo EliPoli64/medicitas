@@ -99,24 +99,23 @@ Medido sobre los IDs de [`plan-trabajo.md`](../etapa2/plan-trabajo.md) (cerrada 
 | Persona | Cerradas | Parcial | Sin empezar | Aprox. |
 |---------|----------|---------|-------------|--------|
 | Elías (EL) | 4 | 1 | 2 | ≈64 % |
-| Cristian (CR) | 8 | 0 | 0 | 100 % (CR-1…CR-8 cerrados; integración con infraestructura MA pendiente) |
-| Matías (MA) | 6 | 2 | 0 | ≈75 % |
+| Cristian (CR) | 8 | 0 | 0 | 100 % (CR-1…CR-8 cerrados e integrados con la infraestructura MA) |
+| Matías (MA) | 7 | 1 | 0 | ≈88 % (solo MA-8 parcial: video/defensa) |
 
-**Avance (Matías):** MA-1 (Compose mínimo + Thrift + Airflow), MA-2 (Superset 4.1.4),
-MA-5/MA-7 (dashboard e RLS sobre **fixture provisional**), MA-8 parcial (scripts
-`etapa2-up` / `etapa2-test`, CA1 en proyecto aparte). Ver
+**Avance (Matías):** MA-1…MA-7 cerrados. La integración con CR está hecha
+(I-1…I-4): catálogo compartido, corrida completa del DAG en dos modos,
+dashboard/RLS revalidados sobre hechos del pipeline (la fixture quedó como
+ayuda de pruebas) y CA2 por la API. Ver
 [`matriz-requisito-prueba.md`](../etapa2/matriz-requisito-prueba.md).
 
-**Siguiente bloque (Matías):** el plan local MA-1…MA-8 sobre fixture ya está cerrado;
-lo que sigue es alinear con el Compose del docente y sustituir el fixture cuando CR
-publique hechos reales.
+**Siguiente bloque (Matías):** documento de decisiones técnicas (I-6), auditoría
+contra la spec y MA-8 (video/defensa).
 
-**Bloqueo:** la corrida completa del DAG (`transformar` → `publicar`) sigue dependiendo
-del frente CR; hoy solo `extraer` está verificado en Airflow real (1597 leídas).
+**Bloqueo:** ninguno entre frentes. La corrida completa del DAG está verificada
+(`test_E2_6_*`); `extraer` real leyó 1634 en la última corrida.
 
-**Pendientes abiertos (sin maquillar):** confirmar con Cristian que `validar` =
-`publicar --dry-run`; `params.hasta` sin uso en CLI; pedir Compose oficial del docente
-en Discord.
+**Pendientes abiertos (sin maquillar):** Compose oficial del docente (externo);
+E2-12 y EL-5 son de Elías; inspección visual del dashboard no verificada.
 
 ### Decisiones de diseño (cerradas)
 
@@ -138,18 +137,21 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-1 | Esquema de extracción y versión por cita | `TestE2_1_*` (fuente y versión hechas) | parcial: versión (mig. 08) y esquema E0-1 listos |
 | E2-2 | Incremental con punto de control | Corte con empates y confirmación tardía | parcial: corte y punto de control probados sin Spark |
 | E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | parcial: manifiesto y dedup entre ejecuciones probados; falta publicación |
-| E2-4 | Carga histórica e incremental sin huecos | `test_E2_4_historica_mas_incremental_sin_huecos_ni_duplicados` con dos lotes reales del extractor | parcial: preparado verificado; falta publicación visible |
-| E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | parcial: CR-1+CR-2 verificados, CR-6 integra cuarentena/dedup y CR-7 concilia los indicadores; falta corrida Airflow real |
-| E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | parcial: DAG + test estructural; falta worker en Compose y corrida real |
-| E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva; `test_E2_7_claves_estables_entre_reconstrucciones`, `test_SCD2_*`, `test_E2_8_*` y `test_E2_7_consulta_en_sesion_nueva_tras_reiniciar` | parcial: fixture `analitica.*` en Metastore/Superset (MA) y CR-3…CR-8 verificados con Parquet/DDL/Derby; falta integrar los hechos publicados con el catálogo compartido |
-| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` y `test_publicacion.py` | parcial: CR-5 hecho/particiones, CR-6 solape y CR-7 idempotencia, corte, bloqueo y reintento verificados; falta corrida Airflow real |
-| E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | parcial (fixture + `test_E2_9_*`; visual no verificada) |
+| E2-4 | Carga histórica e incremental sin huecos | `test_E2_4_historica_mas_incremental_sin_huecos_ni_duplicados` con dos lotes reales del extractor | hecho (preparado y publicación visible en las corridas I-2) |
+| E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | hecho (CR-1…CR-7 + corrida Airflow real) |
+| E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | hecho: corrida completa en dos modos + CA2 (`test_E2_6_corrida_*`); el DAG se despausa al arrancar |
+| E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva; `test_E2_7_claves_estables_entre_reconstrucciones`, `test_SCD2_*`, `test_E2_8_*` y `test_E2_7_catalogo_compartido_tras_reiniciar` | hecho: hechos publicados por CR registrados en el Metastore compartido (ubicación `/data/warehouse/<tabla>`) |
+| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` y `test_publicacion.py` | hecho (CR-5…CR-7 + `version_aplicada` verificada en CA2) |
+| E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | hecho sobre hechos del pipeline (`test_E2_9_*`); inspección visual **no verificada** |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
 | E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `etapa2/README.md`; job `spark` en perfil `etl`) |
-| E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente |
-| SCD2 (R7) | Profesional con historia | Cinco `test_SCD2_*` y asociación del hecho CR-5 contra el esperado del control | parcial: historia e integración de hechos verificadas como DataFrames; faltan publicación y Parquet/Metastore |
+| E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente (Elías, EL-7) |
+| SCD2 (R7) | Profesional con historia | Cinco `test_SCD2_*` y asociación del hecho CR-5 contra el esperado del control | hecho (historia publicada y consultable por Thrift tras la corrida A) |
 
-**E2-6 — pendientes de prueba** (detalle en [`docs/etapa2/airflow.md`](../etapa2/airflow.md#pendientes-de-prueba)): **hecho** gate completo (2026-12-01) y DAG en Airflow real con `extraer` OK (1597 leídas); **sigue parcial**: falta corrida completa del DAG (transformar/publicar, Cristian); confirmar `validar` = `publicar --dry-run`; `params.hasta` sin CLI.
+**E2-6 — cerrado (I-2, 2026-12-03):** corrida completa verificada en dos modos
+y CA2 recorrido por la API; `validar` = `publicar --dry-run` confirmado en
+código; `params.hasta` retirado (decisión D5). Detalle en
+[`docs/etapa2/airflow.md`](../etapa2/airflow.md).
 
 Ya existe: `etapa2/control/` (datos y esperados), `etapa2/tests/test_control.py`
 (oráculo, 20 pruebas) y `origen_etl_integration_test.go` (`TestE2_1_*`,
@@ -158,12 +160,12 @@ Ya existe: `etapa2/control/` (datos y esperados), `etapa2/tests/test_control.py`
 ### Aceptación (CA1–CA8)
 
 CA1 instalación y persistencia (checklist firmado en `etapa2/README.md`) · CA2 API → pipeline
-y reprogramación · CA3 duplicados y lote repetido · CA4 cortes en extracción, tarea y
-publicación · CA5 cuarentena y versión atrasada · CA6 indicadores contra el control
-(parcial, fixture) · CA7 aislamiento (pruebas `test_E2_10_*`) · CA8 regresiones de Etapa 1
-y optimización. CA6/CA7 parciales en fixture; CA3/CA5 parciales: CR-1+CR-2 están verificados
-en funciones Spark, pero no de punta a punta mientras falten `procesar` y publicación;
-CA8 (Etapa 1) hoy en verde vía gate/smoke.
+y reprogramación (`test_CA2_recorrido_api_a_warehouse`) · CA3 duplicados y lote repetido ·
+CA4 cortes en extracción, tarea y publicación · CA5 cuarentena y versión atrasada ·
+CA6 indicadores contra el control (hechos del pipeline, `test_E2_6_corrida_completa_*`) ·
+CA7 aislamiento (pruebas `test_E2_10_*`) · CA8 regresiones de Etapa 1 y optimización.
+CA3/CA4/CA5 con evidencia de funciones y de corrida integrada; CA8 (Etapa 1) hoy en
+verde vía gate/smoke; la optimización de CA8 es E2-12 (Elías).
 
 ## 6. Trade-offs conscientes y pendientes menores
 
