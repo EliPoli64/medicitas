@@ -69,6 +69,9 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - MA-2/MA-5/MA-7 (sobre **fixture provisional** `analitica.*`): Superset 4.1.4, dashboard
   `indicadores`, RLS por clínica (caché apagada). Matriz:
   [`docs/etapa2/matriz-requisito-prueba.md`](../etapa2/matriz-requisito-prueba.md).
+- Integración I-1…I-4: hechos de CR en el Metastore compartido, DAG completo en
+  dos modos, dashboard/RLS revalidados sin tocar datasets y CA2 por la API.
+  Decisiones y trade-offs: [`docs/etapa2/decisiones.md`](../etapa2/decisiones.md).
 - MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
   `test_indicadores.py`. Verificación Spark: `./scripts/etapa2-test.sh` (en el host
   Windows los tests siguen en skip a propósito).

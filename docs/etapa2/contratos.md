@@ -3,6 +3,7 @@
 Interfaces congeladas entre frentes de la Etapa 2. **Cambiar un contrato exige
 acuerdo de los tres** y un commit que actualice este archivo y el código en el
 mismo movimiento. Plan y dueños: [`plan-trabajo.md`](plan-trabajo.md).
+El porqué de cada elección y sus trade-offs: [`decisiones.md`](decisiones.md).
 
 | ID | Contrato | Dueño | Estado |
 |----|----------|-------|--------|

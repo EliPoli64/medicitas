@@ -198,6 +198,7 @@ En `skills/` (formato `SKILL.md`, enlazados desde `.claude/skills/` y
 | `docs/harness/*.md` | Harness: qué existe, qué falta, lecciones, pruebas |
 | `docs/informe-pruebas.md` | Trazabilidad RF/I ↔ pruebas |
 | `docs/division-trabajo.md` | Reparto de responsabilidades |
+| `docs/etapa2/decisiones.md` | Decisiones técnicas (ADR) de la Etapa 2 y sus trade-offs |
 | `SETUP.md` | Instalación y puesta en marcha paso a paso |
 | `spec.md` | Enunciado de la Etapa 2 (OLAP) |
 | `docs/enunciado-etapa1.md` | Enunciado de la Etapa 1 (OLTP) |
