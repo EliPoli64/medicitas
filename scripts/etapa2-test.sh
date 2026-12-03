@@ -35,8 +35,8 @@ docker compose --profile etl build spark
 echo "== build superset =="
 docker compose build superset
 
-echo "== metastore, thrift y superset (E2-11, E2-7) =="
-docker compose up -d --wait metastore-db hive-metastore spark-thrift superset
+echo "== metastore, thrift, superset y airflow (E2-11, E2-7, E2-6) =="
+docker compose up -d --wait metastore-db hive-metastore spark-thrift superset airflow
 
 echo "== fixture analitica en Metastore (E2-7; idempotente; tras etapa2-up o solo test) =="
 docker compose --profile etl run --rm spark python -m jobs.indicadores.publicar_fixture
@@ -56,3 +56,11 @@ docker compose --profile etl run --rm --no-deps \
   -v /var/run/docker.sock:/var/run/docker.sock \
   spark \
   python -m unittest discover -s tests -v
+
+echo "== etapa final: corrida DAG real con lote OLTP (E2_DAG_REAL=1) =="
+docker compose --profile etl run --rm --no-deps \
+  -e E2_INFRA=1 \
+  -e E2_DAG_REAL=1 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  spark \
+  python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_6_corrida_dag_real_lote_oltp -v

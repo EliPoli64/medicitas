@@ -61,12 +61,24 @@ Ejemplo de disparo manual (cuando exista la UI o la CLI de Airflow): `lote="2026
 
 ### Pendientes de prueba
 
-1. **Corrida completa del DAG** (unidad I-2): los CLI de transformación,
-   publicación y catálogo ya existen; falta la corrida de punta a punta.
+**Corrida completa verificada (I-2, 2026-12-03)** en dos modos, porque son dos
+evidencias distintas (decisión D7):
+
+- **Conciliación (CA6):** lotes del control (`historico` + `incremental`)
+  procesados, validados, publicados y registrados por la cadena de CLI del DAG;
+  `verificar --warehouse` concilia contra `esperado.json` y el conteo por
+  Thrift coincide con el oráculo (`test_E2_6_corrida_completa_concilia_y_publica`).
+- **Real (OLTP):** el DAG disparado en Airflow con `desde=2020-01-01` y
+  `conciliar=false` corre las seis tareas en verde y deja `ultima_carga` con el
+  lote real (`test_E2_6_corrida_dag_real_lote_oltp`, etapa final de
+  `etapa2-test`). Corre desde warehouse vacío: mezclar el universo del control
+  con el del OLTP rompe la validación de referencias de `publicar`, porque cada
+  lote trae el snapshot completo de **su** origen.
 
 Resueltos: `validar` = `publicar --dry-run` está confirmado en el código E0-4
 (`publicar.py`: valida el preparado y no aplica nada); `params.hasta` se retiró
-(decisión D5).
+(decisión D5); el DAG se despausa solo al arrancar el servicio (Airflow los
+crea en pausa) y trae healthcheck.
 
 ## Ejecución en Compose
 

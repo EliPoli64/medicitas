@@ -75,11 +75,34 @@ def _escribir_sonda() -> None:
         spark.stop()
 
 
+def _lotes_control() -> None:
+    """Lotes crudos del control con el mismo mecanismo que test_procesar."""
+    tests = Path(__file__).resolve().parent
+    for ruta in (str(tests.parent), str(tests)):
+        if ruta not in sys.path:
+            sys.path.insert(0, ruta)
+    import test_procesar as tp
+
+    from jobs.comun.spark import sesion
+    from jobs.comun.volumenes import Rutas
+
+    rutas = Rutas.desde_entorno()
+    rutas.preparar()
+    spark = sesion("e2-6-lotes-control")
+    try:
+        tp._escribir_dos_lotes(spark, rutas)
+    finally:
+        spark.stop()
+
+
 def _cli(accion: str) -> None:
     # Derby embebido caería en el cwd; /tmp no es el repo montado.
     os.chdir("/tmp")
     if accion == "datos":
         _escribir_sonda()
+        return
+    if accion == "lotes-control":
+        _lotes_control()
         return
     spark = _sesion()
     try:
@@ -511,8 +534,145 @@ class SupersetE211(unittest.TestCase):
         self.assertEqual(prueba.get("message"), "OK")
 
 
+def _job(*args: str) -> dict:
+    """Corre un CLI E0-4 y devuelve su línea JSON final (o falla el test)."""
+    proc = subprocess.run(
+        [sys.executable, "-m", *args],
+        check=False, capture_output=True, text=True, cwd="/opt/etapa2",
+    )
+    salida = (proc.stdout or "").strip()
+    if proc.returncode != 0:
+        detalle = ((proc.stderr or "") + salida).strip()
+        raise AssertionError(f"{args} salió {proc.returncode}: {detalle[-2000:]}")
+    return json.loads(salida.splitlines()[-1])
+
+
+@unittest.skipUnless(_INFRA, "omitido: E2_INFRA no está (lo fija scripts/etapa2-test)")
+class CorridaCompletaE26(unittest.TestCase):
+    """Req: E2-6/I-2 — pipeline completo: control que concilia y DAG real."""
+
+    def _thrift(self) -> ThriftE27:
+        return ThriftE27(
+            methodName="test_E2_7_thrift_consulta_por_nombre_en_sesion_nueva"
+        )
+
+    def _subproceso(self, accion: str) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve()), accion],
+            check=False, capture_output=True, text=True,
+        )
+        if proc.returncode != 0:
+            detalle = ((proc.stderr or "") + (proc.stdout or "")).strip()
+            self.fail(f"subproceso {accion} salió {proc.returncode}: {detalle[-2000:]}")
+
+    def test_E2_6_corrida_completa_concilia_y_publica(self):
+        thrift = self._thrift()
+        _esperar(lambda: _Docker().sano("spark-thrift"), 180, "spark-thrift no quedó sano")
+        for tabla in _TABLAS_ANALITICA:
+            thrift._sql(f"DROP TABLE IF EXISTS analitica.{tabla}")
+        # Directorios vacíos (sonda de catálogo I-1) no son Parquet legible:
+        # fuera solo si no tienen archivos; los reales los crea publicar.
+        import shutil
+
+        for tabla in _TABLAS_ANALITICA:
+            carpeta = Path(f"/data/warehouse/{tabla}")
+            if carpeta.is_dir() and not any(carpeta.rglob("*.parquet")):
+                shutil.rmtree(carpeta)
+        self._subproceso("lotes-control")
+        for lote in ("historico", "incremental"):
+            self.assertEqual(_job("jobs.transformacion.procesar", "--lote", lote)["estado"], "ok")
+            self.assertEqual(
+                _job("jobs.publicacion.publicar", "--lote", lote, "--dry-run")["estado"], "ok"
+            )
+            self.assertEqual(_job("jobs.publicacion.publicar", "--lote", lote)["estado"], "ok")
+        self.assertEqual(_job("jobs.catalogo.registrar")["estado"], "ok")
+        verificado = _job(
+            "jobs.indicadores.verificar",
+            "--esperado", "control/esperado.json",
+            "--warehouse", "/data/warehouse",
+        )
+        self.assertEqual(verificado["estado"], "ok", verificado)
+        tests = Path(__file__).resolve().parent
+        if str(tests) not in sys.path:
+            sys.path.insert(0, str(tests))
+        import oraculo
+
+        esperados = len(oraculo.procesar()["hechos"])
+        conteo = thrift._sql("SELECT COUNT(*) FROM analitica.hecho_cita")
+        self.assertTrue(_campo(conteo, str(esperados)), conteo)
+        ultima = thrift._sql("SELECT lote_id FROM analitica.ultima_carga")
+        self.assertIn("incremental", ultima)
+
+    @unittest.skipUnless(
+        os.environ.get("E2_DAG_REAL") == "1",
+        "omitido: la corrida DAG real es la etapa final de etapa2-test (E2_DAG_REAL=1)",
+    )
+    def test_E2_6_corrida_dag_real_lote_oltp(self):
+        # Universo OLTP desde warehouse vacío: mezclarlo con el del control
+        # rompe la validación de referencias de publicar (cada lote trae el
+        # snapshot completo de SU origen). Al terminar, la siguiente corrida
+        # de etapa2-test vuelve a publicar el control desde cero.
+        thrift0 = self._thrift()
+        for tabla in _TABLAS_ANALITICA:
+            thrift0._sql(f"DROP TABLE IF EXISTS analitica.{tabla}")
+        import shutil
+
+        for nombre in (*_TABLAS_ANALITICA, "_publicacion"):
+            carpeta = Path(f"/data/warehouse/{nombre}")
+            if carpeta.is_dir():
+                shutil.rmtree(carpeta)
+        estado_dir = Path("/data/warehouse/_estado")
+        if estado_dir.is_dir():
+            for hijo in estado_dir.iterdir():
+                if hijo.name == "punto_control.json":
+                    continue
+                if hijo.is_dir():
+                    shutil.rmtree(hijo)
+                else:
+                    hijo.unlink()
+        docker = _Docker()
+        _esperar(lambda: docker.sano("airflow"), 240, "airflow no quedó sano")
+        # Airflow crea los DAG en pausa; el arranque ya despausa, esto cubre
+        # volúmenes mc_airflow creados antes de ese arreglo.
+        docker.ejecutar("airflow", ["airflow", "dags", "unpause", "etl_medicitas"], 120)
+        run_id = f"e2_6_real_{int(time.time())}"
+        conf = json.dumps({"desde": "2020-01-01T00:00:00Z", "conciliar": False})
+        codigo, salida = docker.ejecutar(
+            "airflow",
+            ["airflow", "dags", "trigger", "--conf", conf, "-r", run_id, "etl_medicitas"],
+            180,
+        )
+        self.assertEqual(codigo, 0, salida[-2000:])
+        consulta = (
+            "import sqlite3;"
+            "c=sqlite3.connect('/data/airflow/airflow.db');"
+            f"r=c.execute(\"SELECT state FROM dag_run WHERE run_id='{run_id}'\").fetchone();"
+            "print(r[0] if r else 'sin-run')"
+        )
+        fin = time.time() + 1500
+
+        def estado() -> str:
+            _, texto = docker.ejecutar("airflow", ["python3", "-c", consulta], 60)
+            for candidato in ("success", "failed", "running", "queued", "sin-run"):
+                if candidato in texto:
+                    return candidato
+            return "sin-run"
+
+        ultimo = "sin-run"
+        while time.time() < fin:
+            ultimo = estado()
+            if ultimo in ("success", "failed"):
+                break
+            time.sleep(15)
+        self.assertEqual(ultimo, "success", f"corrida {run_id} quedó {ultimo}")
+        thrift = self._thrift()
+        ultima = thrift._sql("SELECT lote_id FROM analitica.ultima_carga")
+        self.assertNotIn("incremental", ultima)
+        self.assertNotIn("fixture-control", ultima)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) == 2 and sys.argv[1] in ("crear", "existe", "datos"):
+    if len(sys.argv) == 2 and sys.argv[1] in ("crear", "existe", "datos", "lotes-control"):
         _cli(sys.argv[1])
     else:
         unittest.main()

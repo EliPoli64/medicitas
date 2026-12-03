@@ -20,9 +20,11 @@ from datetime import datetime, timedelta, timezone
 from airflow import DAG
 from airflow.operators.bash import BashOperator
 
+# El JSON de XCom va entre comillas simples: con comillas dobles, las del
+# propio JSON cortaban el argumento y el lote llegaba vacío (lección I-2).
 _LOTE_DESDE_XCOM = (
-    "$(python3 -c \"import json,sys; print(json.loads(sys.argv[1])['lote'])\" "
-    "\"{{ ti.xcom_pull(task_ids='extraer') }}\")"
+    "$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])[\"lote\"])' "
+    "'{{ ti.xcom_pull(task_ids='extraer') }}')"
 )
 
 _LOTE_O_PARAM = (
@@ -37,7 +39,7 @@ with DAG(
     catchup=False,
     max_active_runs=1,
     start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
-    params={"lote": None, "desde": None},
+    params={"lote": None, "desde": None, "conciliar": False},
     default_args={
         "retries": 2,
         "retry_delay": timedelta(minutes=5),
@@ -49,8 +51,8 @@ with DAG(
         dag=dag,
         do_xcom_push=True,
         bash_command=(
-            "python -m jobs.extraccion.extraer "
-            "--lote {{ params.lote or 'auto' }}"
+            "python -m jobs.extraccion.extraer"
+            "{% if params.lote %} --lote {{ params.lote }}{% endif %}"
             "{% if params.desde %} --desde {{ params.desde }}{% endif %}"
         ),
     )
@@ -89,7 +91,16 @@ with DAG(
         task_id="verificar",
         dag=dag,
         do_xcom_push=True,
-        bash_command="python -m jobs.indicadores.verificar --esperado control/esperado.json",
+        # D7: conciliar contra esperado.json solo tiene sentido con el lote
+        # del control; un lote real del OLTP no tiene esperado en ese archivo.
+        bash_command=(
+            "{% if params.conciliar %}"
+            "python -m jobs.indicadores.verificar --esperado control/esperado.json"
+            "{% else %}"
+            "echo '{\"unidad\": \"indicadores\", \"estado\": \"omitido\", "
+            "\"detalle\": \"lote sin esperado de control\"}'"
+            "{% endif %}"
+        ),
     )
 
     extraer >> transformar >> validar >> publicar >> registrar >> verificar

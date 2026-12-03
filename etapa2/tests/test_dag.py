@@ -159,7 +159,13 @@ class EtlMedicitasDagEstructura(unittest.TestCase):
 
     def test_E2_6_params_reproceso(self) -> None:
         # Sin "hasta": ningún CLI lo consume; reproceso = lote/desde (D5).
-        self.assertEqual(set(self.dag.params.keys()), {"lote", "desde"})
+        # conciliar (D7): verificar solo concilia lotes del control.
+        self.assertEqual(set(self.dag.params.keys()), {"lote", "desde", "conciliar"})
+
+    def test_E2_6_verificar_solo_concilia_si_se_pide(self) -> None:
+        cmd = self.ops["verificar"].bash_command
+        self.assertIn("params.conciliar", cmd)
+        self.assertIn("omitido", cmd)
 
     def test_E2_6_default_args_reintentos(self) -> None:
         self.assertEqual(self.dag.default_args.get("retries"), 2)
@@ -184,7 +190,9 @@ class EtlMedicitasDagEstructura(unittest.TestCase):
         cmd = self.ops["extraer"].bash_command
         self.assertIn("jobs.extraccion.extraer", cmd)
         self.assertIn("params.lote", cmd)
-        self.assertIn("auto", cmd)
+        # Sin lote literal "auto": el extractor genera el id desde el corte;
+        # un id fijo haría que publicar aplicara el lote una sola vez.
+        self.assertNotIn("'auto'", cmd)
         self.assertIn("params.desde", cmd)
 
     def test_E2_6_lote_desde_xcom_o_param(self) -> None:
