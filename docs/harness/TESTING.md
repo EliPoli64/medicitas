@@ -42,6 +42,14 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   Correr con
   `./scripts/etapa2-test.sh` (o el equivalente Compose). Un `skip` en Windows **no** cierra
   E2-5/E2-9.
+- **Datos sintéticos y optimización** (EL-5, E2-12): `./scripts/etapa2-datos.sh` ejecuta el
+  seed y falla si no hay ≥3 clínicas, ≥3 especialidades, ≥2 meses con citas o datos
+  sintéticos (`PAC-*`, `@example.*`). `./scripts/etapa2-bench.sh --filas 5000000
+  --repeticiones 5 --regenerar` mide la consulta `a.sql` contra su variante con poda de
+  particiones, exige el mismo resultado y deja la tabla y los planes en
+  `docs/etapa2/rendimiento-{mediciones.md,planes.txt}`. El informe es
+  [`docs/etapa2/rendimiento.md`](../etapa2/rendimiento.md); se corre en el contenedor
+  `spark`, no en el host.
 - **Infra Etapa 2 con pila** (`E2_INFRA=1`, solo vía `scripts/etapa2-test.*` tras
   `etapa2-up` o con la pila ya arriba):
   - `test_infraestructura.py`: metastore persistente (E2-11), Thrift por nombre (E2-7),
@@ -52,6 +60,12 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   - `test_indicadores.test_E2_7_fixture_en_metastore_en_sesion_nueva`: catálogo `analitica.*`.
   El gate del host (`unittest` sin Docker) **no** ejecuta estos casos; cuenta solo el oráculo
   y extracción sin Spark.
+- **Regresión con la pila de Etapa 2 (EL-6, 2026-12-03):** `./scripts/gate.sh` (Go vet +
+  unitarias + integración) y `./scripts/e2e-smoke.sh` (125/125) con el OLTP y los servicios
+  de Etapa 2 arriba. La suite Spark reportó 96 pruebas OK; los 3 casos de
+  `test_infraestructura` que usan `/var/run/docker.sock` fallan en Fedora con SELinux
+  (`PermissionError`) y se rerun con `--security-opt label=disable`, el GID del socket y
+  `-u 0:<gid>`: 3 OK. En Windows/Git Bash no aplica.
 - **Regla del esperado:** el resultado esperado nunca sale del mismo cálculo que se evalúa. Los
   esperados viven en `etapa2/control/esperado.json`.
 - Una prueba nueva se nombra con su requisito: `TestE2_8_...`, `test_E2_9_b_...`, `TestIntegrationRF9...`.
@@ -77,7 +91,9 @@ SETUP.md §7 y `skills/pruebas`.
 ## Lo que las pruebas no muestran
 
 Inspección **visual** del tablero Superset (filtros, layout, gráficos a ojo), caché
-rehabilitada en producción y consumo de **hardware** (E2-12). Se reportan como "no verificado".
+rehabilitada en producción y rendimiento en el Compose del docente u otro hardware
+(E2-12 se midió en Docker local; ver [`rendimiento.md`](../etapa2/rendimiento.md)).
+Se reportan como "no verificado".
 
 ## Trampas de herramientas (Windows)
 
@@ -88,3 +104,7 @@ rehabilitada en producción y consumo de **hardware** (E2-12). Se reportan como 
   (LESSONS 2026-12-01). `derby.log` / `metastore_db/` en la raíz son residuos de una sesión local.
 - En **PowerShell**, `./scripts/etapa2-*.sh` no ejecuta Bash: Windows abre el `.sh` en el
   editor. Usar `.\scripts\etapa2-up.ps1` / `etapa2-test.ps1`, o Git Bash con los `.sh`.
+- **Fedora/SELinux:** los 3 tests de `test_infraestructura` que abren
+  `/var/run/docker.sock` fallan con `PermissionError` dentro del contenedor `spark`. Para
+  rerun: `docker run --security-opt label=disable --group-add "$(stat -c %g /var/run/docker.sock)" -u "0:$(stat -c %g /var/run/docker.sock)" ...` con la red y volúmenes
+  de Compose. El resto de la suite no usa el socket.

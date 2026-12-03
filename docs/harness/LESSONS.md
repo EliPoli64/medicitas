@@ -155,3 +155,15 @@ Síntoma: el bloque MA-1 se cerró bien, pero con gasto de tokens desproporciona
 Causa: se delegó también lo mecánico (1–2 archivos, sin riesgo) y cada corrida completa de `etapa2-test` tarda ~12 min y escupe cientos de líneas; el coordinador además repitió contexto en cada briefing.
 Arreglo: pstack/subagente **solo si** la unidad es difícil de verdad (compatibilidad de versiones, RLS/seguridad, concurrencia, un bug raro) o tiene >2 pasos con archivos disjuntos. Lo mecánico lo hace el chat principal con lectura estrecha (`rg -n`, rangos).
 Guard: antes de delegar, responder en una línea «¿esto necesita pstack? sí/no y por qué criterio». Iterar con la **prueba única nombrada** (`-k test_E2_…` o el archivo), no la suite; gate + `etapa2-test` completos **una vez al cierre del bloque**, con salida a archivo y solo el `tail` a la vista. Reportes de subagente ≤10 líneas, sin logs pegados.
+
+## 2026-12-03 — El smoke deja residuos que parecen datos de la demo
+Síntoma: EL-5 falló con 287 pacientes ajenos a `PAC-*` y 12 contactos `@example.com` en el OLTP.
+Causa: `e2e-smoke` e integración crean clínicas/pacientes de prueba (`id-*`, `DISPO-*`, `RF9-*`) en el mismo volumen; la semilla `demo-v1` ya estaba aplicada y no se reejecuta.
+Arreglo: la comprobación cuenta los datos que aporta la semilla (`PAC-*`, `@example.*`), no exige que toda la base esté limpia; el ETL nunca lee `Paciente`/`ContactoPaciente`.
+Guard: para una demo limpia, `down -v` y volver a sembrar; no interpretar un conteo global como "datos de la semilla".
+
+## 2026-12-03 — Docker socket + SELinux en Fedora
+Síntoma: los 3 tests de `test_infraestructura` que abren `/var/run/docker.sock` fallan con `PermissionError` dentro de `spark`, aunque el host esté en el grupo `docker`.
+Causa: SELinux (Enforcing) y el mapeo de UID del contenedor: el root del contenedor no es el root del host y el socket es `root:docker 660`.
+Arreglo: rerun focalizado con `docker run --security-opt label=disable --group-add <gid del socket> -u 0:<gid>`, la red de Compose, los volúmenes y el socket montado. El resto de la suite no usa el socket.
+Guard: si `etapa2-test` reporta exactamente 3 errores en `test_infraestructura`, revisar el socket antes de declarar rojo el pipeline.

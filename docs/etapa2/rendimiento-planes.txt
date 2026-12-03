@@ -1,0 +1,360 @@
+### base
+
+== Physical Plan ==
+AdaptiveSparkPlan (29)
++- Sort (28)
+   +- Exchange (27)
+      +- HashAggregate (26)
+         +- Exchange (25)
+            +- HashAggregate (24)
+               +- Project (23)
+                  +- BroadcastHashJoin Inner BuildRight (22)
+                     :- Project (18)
+                     :  +- BroadcastHashJoin Inner BuildRight (17)
+                     :     :- Project (13)
+                     :     :  +- BroadcastHashJoin Inner BuildRight (12)
+                     :     :     :- Project (8)
+                     :     :     :  +- BroadcastHashJoin Inner BuildRight (7)
+                     :     :     :     :- Project (3)
+                     :     :     :     :  +- Filter (2)
+                     :     :     :     :     +- Scan parquet  (1)
+                     :     :     :     +- BroadcastExchange (6)
+                     :     :     :        +- Filter (5)
+                     :     :     :           +- Scan parquet  (4)
+                     :     :     +- BroadcastExchange (11)
+                     :     :        +- Filter (10)
+                     :     :           +- Scan parquet  (9)
+                     :     +- BroadcastExchange (16)
+                     :        +- Filter (15)
+                     :           +- Scan parquet  (14)
+                     +- BroadcastExchange (21)
+                        +- Filter (20)
+                           +- Scan parquet  (19)
+
+
+(1) Scan parquet
+Output [7]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, anio#154, mes#155]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/hecho_cita]
+PushedFilters: [IsNotNull(clinica_sk), IsNotNull(fecha_atencion_sk), IsNotNull(profesional_sk), IsNotNull(servicio_sk)]
+ReadSchema: struct<clinica_sk:string,profesional_sk:string,servicio_sk:string,fecha_atencion_sk:int,estado:string>
+
+(2) Filter
+Input [7]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, anio#154, mes#155]
+Condition : (((isnotnull(clinica_sk#141) AND isnotnull(fecha_atencion_sk#145)) AND isnotnull(profesional_sk#142)) AND isnotnull(servicio_sk#143))
+
+(3) Project
+Output [5]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147]
+Input [7]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, anio#154, mes#155]
+
+(4) Scan parquet
+Output [2]: [clinica_sk#188, identificador#190]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/dim_clinica]
+PushedFilters: [IsNotNull(identificador), EqualTo(identificador,clinica-norte), IsNotNull(clinica_sk)]
+ReadSchema: struct<clinica_sk:string,identificador:string>
+
+(5) Filter
+Input [2]: [clinica_sk#188, identificador#190]
+Condition : ((isnotnull(identificador#190) AND (identificador#190 = clinica-norte)) AND isnotnull(clinica_sk#188))
+
+(6) BroadcastExchange
+Input [2]: [clinica_sk#188, identificador#190]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=262]
+
+(7) BroadcastHashJoin
+Left keys [1]: [clinica_sk#141]
+Right keys [1]: [clinica_sk#188]
+Join type: Inner
+Join condition: None
+
+(8) Project
+Output [5]: [profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, identificador#190]
+Input [7]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, clinica_sk#188, identificador#190]
+
+(9) Scan parquet
+Output [3]: [fecha_sk#174, anio#176, mes#177]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/dim_fecha]
+PushedFilters: [IsNotNull(anio), IsNotNull(mes), EqualTo(anio,2026), EqualTo(mes,7), IsNotNull(fecha_sk)]
+ReadSchema: struct<fecha_sk:int,anio:int,mes:int>
+
+(10) Filter
+Input [3]: [fecha_sk#174, anio#176, mes#177]
+Condition : ((((isnotnull(anio#176) AND isnotnull(mes#177)) AND (anio#176 = 2026)) AND (mes#177 = 7)) AND isnotnull(fecha_sk#174))
+
+(11) BroadcastExchange
+Input [3]: [fecha_sk#174, anio#176, mes#177]
+Arguments: HashedRelationBroadcastMode(List(cast(input[0, int, false] as bigint)),false), [plan_id=266]
+
+(12) BroadcastHashJoin
+Left keys [1]: [fecha_atencion_sk#145]
+Right keys [1]: [fecha_sk#174]
+Join type: Inner
+Join condition: None
+
+(13) Project
+Output [6]: [profesional_sk#142, servicio_sk#143, estado#147, identificador#190, anio#176, mes#177]
+Input [8]: [profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, identificador#190, fecha_sk#174, anio#176, mes#177]
+
+(14) Scan parquet
+Output [2]: [profesional_sk#208, profesional_id#209]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/dim_profesional]
+PushedFilters: [IsNotNull(profesional_sk)]
+ReadSchema: struct<profesional_sk:string,profesional_id:string>
+
+(15) Filter
+Input [2]: [profesional_sk#208, profesional_id#209]
+Condition : isnotnull(profesional_sk#208)
+
+(16) BroadcastExchange
+Input [2]: [profesional_sk#208, profesional_id#209]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=270]
+
+(17) BroadcastHashJoin
+Left keys [1]: [profesional_sk#142]
+Right keys [1]: [profesional_sk#208]
+Join type: Inner
+Join condition: None
+
+(18) Project
+Output [6]: [servicio_sk#143, estado#147, identificador#190, anio#176, mes#177, profesional_id#209]
+Input [8]: [profesional_sk#142, servicio_sk#143, estado#147, identificador#190, anio#176, mes#177, profesional_sk#208, profesional_id#209]
+
+(19) Scan parquet
+Output [2]: [servicio_sk#196, servicio_id#197]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/dim_servicio]
+PushedFilters: [IsNotNull(servicio_sk)]
+ReadSchema: struct<servicio_sk:string,servicio_id:string>
+
+(20) Filter
+Input [2]: [servicio_sk#196, servicio_id#197]
+Condition : isnotnull(servicio_sk#196)
+
+(21) BroadcastExchange
+Input [2]: [servicio_sk#196, servicio_id#197]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=274]
+
+(22) BroadcastHashJoin
+Left keys [1]: [servicio_sk#143]
+Right keys [1]: [servicio_sk#196]
+Join type: Inner
+Join condition: None
+
+(23) Project
+Output [6]: [estado#147, identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197]
+Input [8]: [servicio_sk#143, estado#147, identificador#190, anio#176, mes#177, profesional_id#209, servicio_sk#196, servicio_id#197]
+
+(24) HashAggregate
+Input [6]: [estado#147, identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197]
+Keys [5]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197]
+Functions [5]: [partial_sum(CASE WHEN (estado#147 = reservada) THEN 1 ELSE 0 END), partial_sum(CASE WHEN (estado#147 = atendida) THEN 1 ELSE 0 END), partial_sum(CASE WHEN (estado#147 = ausente) THEN 1 ELSE 0 END), partial_sum(CASE WHEN (estado#147 = cancelada) THEN 1 ELSE 0 END), partial_sum(CASE WHEN (estado#147 = reprogramada) THEN 1 ELSE 0 END)]
+Aggregate Attributes [5]: [sum#243L, sum#244L, sum#245L, sum#246L, sum#247L]
+Results [10]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197, sum#248L, sum#249L, sum#250L, sum#251L, sum#252L]
+
+(25) Exchange
+Input [10]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197, sum#248L, sum#249L, sum#250L, sum#251L, sum#252L]
+Arguments: hashpartitioning(identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197, 8), ENSURE_REQUIREMENTS, [plan_id=279]
+
+(26) HashAggregate
+Input [10]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197, sum#248L, sum#249L, sum#250L, sum#251L, sum#252L]
+Keys [5]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197]
+Functions [5]: [sum(CASE WHEN (estado#147 = reservada) THEN 1 ELSE 0 END), sum(CASE WHEN (estado#147 = atendida) THEN 1 ELSE 0 END), sum(CASE WHEN (estado#147 = ausente) THEN 1 ELSE 0 END), sum(CASE WHEN (estado#147 = cancelada) THEN 1 ELSE 0 END), sum(CASE WHEN (estado#147 = reprogramada) THEN 1 ELSE 0 END)]
+Aggregate Attributes [5]: [sum(CASE WHEN (estado#147 = reservada) THEN 1 ELSE 0 END)#238L, sum(CASE WHEN (estado#147 = atendida) THEN 1 ELSE 0 END)#239L, sum(CASE WHEN (estado#147 = ausente) THEN 1 ELSE 0 END)#240L, sum(CASE WHEN (estado#147 = cancelada) THEN 1 ELSE 0 END)#241L, sum(CASE WHEN (estado#147 = reprogramada) THEN 1 ELSE 0 END)#242L]
+Results [10]: [identificador#190 AS clinica_id#227, anio#176, mes#177, profesional_id#209, servicio_id#197, sum(CASE WHEN (estado#147 = reservada) THEN 1 ELSE 0 END)#238L AS reservada#228L, sum(CASE WHEN (estado#147 = atendida) THEN 1 ELSE 0 END)#239L AS atendida#229L, sum(CASE WHEN (estado#147 = ausente) THEN 1 ELSE 0 END)#240L AS ausente#230L, sum(CASE WHEN (estado#147 = cancelada) THEN 1 ELSE 0 END)#241L AS cancelada#231L, sum(CASE WHEN (estado#147 = reprogramada) THEN 1 ELSE 0 END)#242L AS reprogramada#232L]
+
+(27) Exchange
+Input [10]: [clinica_id#227, anio#176, mes#177, profesional_id#209, servicio_id#197, reservada#228L, atendida#229L, ausente#230L, cancelada#231L, reprogramada#232L]
+Arguments: rangepartitioning(profesional_id#209 ASC NULLS FIRST, servicio_id#197 ASC NULLS FIRST, 8), ENSURE_REQUIREMENTS, [plan_id=282]
+
+(28) Sort
+Input [10]: [clinica_id#227, anio#176, mes#177, profesional_id#209, servicio_id#197, reservada#228L, atendida#229L, ausente#230L, cancelada#231L, reprogramada#232L]
+Arguments: [profesional_id#209 ASC NULLS FIRST, servicio_id#197 ASC NULLS FIRST], true, 0
+
+(29) AdaptiveSparkPlan
+Output [10]: [clinica_id#227, anio#176, mes#177, profesional_id#209, servicio_id#197, reservada#228L, atendida#229L, ausente#230L, cancelada#231L, reprogramada#232L]
+Arguments: isFinalPlan=false
+
+
+
+### poda
+
+== Physical Plan ==
+AdaptiveSparkPlan (29)
++- Sort (28)
+   +- Exchange (27)
+      +- HashAggregate (26)
+         +- Exchange (25)
+            +- HashAggregate (24)
+               +- Project (23)
+                  +- BroadcastHashJoin Inner BuildRight (22)
+                     :- Project (18)
+                     :  +- BroadcastHashJoin Inner BuildRight (17)
+                     :     :- Project (13)
+                     :     :  +- BroadcastHashJoin Inner BuildRight (12)
+                     :     :     :- Project (8)
+                     :     :     :  +- BroadcastHashJoin Inner BuildRight (7)
+                     :     :     :     :- Project (3)
+                     :     :     :     :  +- Filter (2)
+                     :     :     :     :     +- Scan parquet  (1)
+                     :     :     :     +- BroadcastExchange (6)
+                     :     :     :        +- Filter (5)
+                     :     :     :           +- Scan parquet  (4)
+                     :     :     +- BroadcastExchange (11)
+                     :     :        +- Filter (10)
+                     :     :           +- Scan parquet  (9)
+                     :     +- BroadcastExchange (16)
+                     :        +- Filter (15)
+                     :           +- Scan parquet  (14)
+                     +- BroadcastExchange (21)
+                        +- Filter (20)
+                           +- Scan parquet  (19)
+
+
+(1) Scan parquet
+Output [7]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, anio#154, mes#155]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/hecho_cita]
+PartitionFilters: [isnotnull(anio#154), isnotnull(mes#155), (anio#154 = 2026), (mes#155 = 7)]
+PushedFilters: [IsNotNull(clinica_sk), IsNotNull(fecha_atencion_sk), IsNotNull(profesional_sk), IsNotNull(servicio_sk)]
+ReadSchema: struct<clinica_sk:string,profesional_sk:string,servicio_sk:string,fecha_atencion_sk:int,estado:string>
+
+(2) Filter
+Input [7]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, anio#154, mes#155]
+Condition : (((isnotnull(clinica_sk#141) AND isnotnull(fecha_atencion_sk#145)) AND isnotnull(profesional_sk#142)) AND isnotnull(servicio_sk#143))
+
+(3) Project
+Output [5]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147]
+Input [7]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, anio#154, mes#155]
+
+(4) Scan parquet
+Output [2]: [clinica_sk#188, identificador#190]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/dim_clinica]
+PushedFilters: [IsNotNull(identificador), EqualTo(identificador,clinica-norte), IsNotNull(clinica_sk)]
+ReadSchema: struct<clinica_sk:string,identificador:string>
+
+(5) Filter
+Input [2]: [clinica_sk#188, identificador#190]
+Condition : ((isnotnull(identificador#190) AND (identificador#190 = clinica-norte)) AND isnotnull(clinica_sk#188))
+
+(6) BroadcastExchange
+Input [2]: [clinica_sk#188, identificador#190]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=384]
+
+(7) BroadcastHashJoin
+Left keys [1]: [clinica_sk#141]
+Right keys [1]: [clinica_sk#188]
+Join type: Inner
+Join condition: None
+
+(8) Project
+Output [5]: [profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, identificador#190]
+Input [7]: [clinica_sk#141, profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, clinica_sk#188, identificador#190]
+
+(9) Scan parquet
+Output [3]: [fecha_sk#174, anio#176, mes#177]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/dim_fecha]
+PushedFilters: [IsNotNull(anio), IsNotNull(mes), EqualTo(anio,2026), EqualTo(mes,7), IsNotNull(fecha_sk)]
+ReadSchema: struct<fecha_sk:int,anio:int,mes:int>
+
+(10) Filter
+Input [3]: [fecha_sk#174, anio#176, mes#177]
+Condition : ((((isnotnull(anio#176) AND isnotnull(mes#177)) AND (anio#176 = 2026)) AND (mes#177 = 7)) AND isnotnull(fecha_sk#174))
+
+(11) BroadcastExchange
+Input [3]: [fecha_sk#174, anio#176, mes#177]
+Arguments: HashedRelationBroadcastMode(List(cast(input[0, int, false] as bigint)),false), [plan_id=388]
+
+(12) BroadcastHashJoin
+Left keys [1]: [fecha_atencion_sk#145]
+Right keys [1]: [fecha_sk#174]
+Join type: Inner
+Join condition: None
+
+(13) Project
+Output [6]: [profesional_sk#142, servicio_sk#143, estado#147, identificador#190, anio#176, mes#177]
+Input [8]: [profesional_sk#142, servicio_sk#143, fecha_atencion_sk#145, estado#147, identificador#190, fecha_sk#174, anio#176, mes#177]
+
+(14) Scan parquet
+Output [2]: [profesional_sk#208, profesional_id#209]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/dim_profesional]
+PushedFilters: [IsNotNull(profesional_sk)]
+ReadSchema: struct<profesional_sk:string,profesional_id:string>
+
+(15) Filter
+Input [2]: [profesional_sk#208, profesional_id#209]
+Condition : isnotnull(profesional_sk#208)
+
+(16) BroadcastExchange
+Input [2]: [profesional_sk#208, profesional_id#209]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=392]
+
+(17) BroadcastHashJoin
+Left keys [1]: [profesional_sk#142]
+Right keys [1]: [profesional_sk#208]
+Join type: Inner
+Join condition: None
+
+(18) Project
+Output [6]: [servicio_sk#143, estado#147, identificador#190, anio#176, mes#177, profesional_id#209]
+Input [8]: [profesional_sk#142, servicio_sk#143, estado#147, identificador#190, anio#176, mes#177, profesional_sk#208, profesional_id#209]
+
+(19) Scan parquet
+Output [2]: [servicio_sk#196, servicio_id#197]
+Batched: true
+Location: InMemoryFileIndex [file:/tmp/medicitas-bench/dim_servicio]
+PushedFilters: [IsNotNull(servicio_sk)]
+ReadSchema: struct<servicio_sk:string,servicio_id:string>
+
+(20) Filter
+Input [2]: [servicio_sk#196, servicio_id#197]
+Condition : isnotnull(servicio_sk#196)
+
+(21) BroadcastExchange
+Input [2]: [servicio_sk#196, servicio_id#197]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=396]
+
+(22) BroadcastHashJoin
+Left keys [1]: [servicio_sk#143]
+Right keys [1]: [servicio_sk#196]
+Join type: Inner
+Join condition: None
+
+(23) Project
+Output [6]: [estado#147, identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197]
+Input [8]: [servicio_sk#143, estado#147, identificador#190, anio#176, mes#177, profesional_id#209, servicio_sk#196, servicio_id#197]
+
+(24) HashAggregate
+Input [6]: [estado#147, identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197]
+Keys [5]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197]
+Functions [5]: [partial_sum(CASE WHEN (estado#147 = reservada) THEN 1 ELSE 0 END), partial_sum(CASE WHEN (estado#147 = atendida) THEN 1 ELSE 0 END), partial_sum(CASE WHEN (estado#147 = ausente) THEN 1 ELSE 0 END), partial_sum(CASE WHEN (estado#147 = cancelada) THEN 1 ELSE 0 END), partial_sum(CASE WHEN (estado#147 = reprogramada) THEN 1 ELSE 0 END)]
+Aggregate Attributes [5]: [sum#269L, sum#270L, sum#271L, sum#272L, sum#273L]
+Results [10]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197, sum#274L, sum#275L, sum#276L, sum#277L, sum#278L]
+
+(25) Exchange
+Input [10]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197, sum#274L, sum#275L, sum#276L, sum#277L, sum#278L]
+Arguments: hashpartitioning(identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197, 8), ENSURE_REQUIREMENTS, [plan_id=401]
+
+(26) HashAggregate
+Input [10]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197, sum#274L, sum#275L, sum#276L, sum#277L, sum#278L]
+Keys [5]: [identificador#190, anio#176, mes#177, profesional_id#209, servicio_id#197]
+Functions [5]: [sum(CASE WHEN (estado#147 = reservada) THEN 1 ELSE 0 END), sum(CASE WHEN (estado#147 = atendida) THEN 1 ELSE 0 END), sum(CASE WHEN (estado#147 = ausente) THEN 1 ELSE 0 END), sum(CASE WHEN (estado#147 = cancelada) THEN 1 ELSE 0 END), sum(CASE WHEN (estado#147 = reprogramada) THEN 1 ELSE 0 END)]
+Aggregate Attributes [5]: [sum(CASE WHEN (estado#147 = reservada) THEN 1 ELSE 0 END)#264L, sum(CASE WHEN (estado#147 = atendida) THEN 1 ELSE 0 END)#265L, sum(CASE WHEN (estado#147 = ausente) THEN 1 ELSE 0 END)#266L, sum(CASE WHEN (estado#147 = cancelada) THEN 1 ELSE 0 END)#267L, sum(CASE WHEN (estado#147 = reprogramada) THEN 1 ELSE 0 END)#268L]
+Results [10]: [identificador#190 AS clinica_id#253, anio#176, mes#177, profesional_id#209, servicio_id#197, sum(CASE WHEN (estado#147 = reservada) THEN 1 ELSE 0 END)#264L AS reservada#254L, sum(CASE WHEN (estado#147 = atendida) THEN 1 ELSE 0 END)#265L AS atendida#255L, sum(CASE WHEN (estado#147 = ausente) THEN 1 ELSE 0 END)#266L AS ausente#256L, sum(CASE WHEN (estado#147 = cancelada) THEN 1 ELSE 0 END)#267L AS cancelada#257L, sum(CASE WHEN (estado#147 = reprogramada) THEN 1 ELSE 0 END)#268L AS reprogramada#258L]
+
+(27) Exchange
+Input [10]: [clinica_id#253, anio#176, mes#177, profesional_id#209, servicio_id#197, reservada#254L, atendida#255L, ausente#256L, cancelada#257L, reprogramada#258L]
+Arguments: rangepartitioning(profesional_id#209 ASC NULLS FIRST, servicio_id#197 ASC NULLS FIRST, 8), ENSURE_REQUIREMENTS, [plan_id=404]
+
+(28) Sort
+Input [10]: [clinica_id#253, anio#176, mes#177, profesional_id#209, servicio_id#197, reservada#254L, atendida#255L, ausente#256L, cancelada#257L, reprogramada#258L]
+Arguments: [profesional_id#209 ASC NULLS FIRST, servicio_id#197 ASC NULLS FIRST], true, 0
+
+(29) AdaptiveSparkPlan
+Output [10]: [clinica_id#253, anio#176, mes#177, profesional_id#209, servicio_id#197, reservada#254L, atendida#255L, ausente#256L, cancelada#257L, reprogramada#258L]
+Arguments: isFinalPlan=false
