@@ -149,3 +149,9 @@ Síntoma: `enableHiveSupport()` fallaba con `XJ041` al abrir el metastore embebi
 Causa: la sesión creaba con `mkdir` el directorio que Derby usa como base de datos.
 Arreglo: crear solo el padre y dejar que Derby cree el directorio; `ETL_METASTORE_DIR` queda documentado.
 Guard: no hacer `mkdir` del directorio de la base Derby; en producción usar el Metastore compartido.
+
+## 2026-12-03 — Delegar todo a subagentes (pstack) dispara el costo
+Síntoma: el bloque MA-1 se cerró bien, pero con gasto de tokens desproporcionado: 7 subagentes, cada uno releyendo AGENTS/skills y corriendo gate + suite en contenedor por unidad.
+Causa: se delegó también lo mecánico (1–2 archivos, sin riesgo) y cada corrida completa de `etapa2-test` tarda ~12 min y escupe cientos de líneas; el coordinador además repitió contexto en cada briefing.
+Arreglo: pstack/subagente **solo si** la unidad es difícil de verdad (compatibilidad de versiones, RLS/seguridad, concurrencia, un bug raro) o tiene >2 pasos con archivos disjuntos. Lo mecánico lo hace el chat principal con lectura estrecha (`rg -n`, rangos).
+Guard: antes de delegar, responder en una línea «¿esto necesita pstack? sí/no y por qué criterio». Iterar con la **prueba única nombrada** (`-k test_E2_…` o el archivo), no la suite; gate + `etapa2-test` completos **una vez al cierre del bloque**, con salida a archivo y solo el `tail` a la vista. Reportes de subagente ≤10 líneas, sin logs pegados.
