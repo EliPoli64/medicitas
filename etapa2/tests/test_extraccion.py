@@ -10,6 +10,8 @@ Ejecutar: python -m unittest discover -s etapa2/tests -v
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import sys
@@ -310,6 +312,32 @@ class SesionPorDefecto(unittest.TestCase):
 
         mock_sesion.assert_called_once()
         mock_conexion_jdbc.assert_called_once_with(centinela_spark, "postgres://u:p@h/d")
+
+
+class CliSalida(unittest.TestCase):
+    """E0-4: una ventana inválida es rechazo de validación, no error de infra."""
+
+    def test_E0_4_ventana_invalida_imprime_json_y_sale_con_2(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        salida_json = io.StringIO()
+        with (
+            patch.object(extraer_mod.Rutas, "desde_entorno", return_value=MagicMock()),
+            patch.object(
+                extraer_mod,
+                "extraer",
+                side_effect=corte.CorteInvalido("ventana invertida"),
+            ),
+            contextlib.redirect_stdout(salida_json),
+        ):
+            codigo = extraer_mod.main(
+                ["--dsn", "postgres://u:p@h/d", "--desde", "2026-11-01T00:00:00Z"]
+            )
+
+        self.assertEqual(codigo, 2)
+        linea = json.loads(salida_json.getvalue().strip())
+        self.assertEqual(linea["estado"], "validacion")
+        self.assertIn("ventana invertida", linea["detalle"])
 
 
 class ExtraccionNoAvanza(unittest.TestCase):

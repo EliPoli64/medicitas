@@ -109,11 +109,36 @@ python -m jobs.extraccion.extraer --lote auto
 
 ## 7. Límites y lo no verificado
 
-- **No verificado sin la pila de Etapa 2 (E0-5):** escribir los Parquet con
-  Spark, el candado JDBC real y la lectura con el driver. La lógica que decide
-  qué leer, qué escribir y cuándo avanzar está probada sin Spark (32 pruebas).
+- **Verificado con la pila (2026-12-03):** escritura de Parquet con Spark, candado
+  JDBC real, lectura con el driver y manifiesto completo; la extracción real leyó
+  269 citas y quedó como `test_E2_3_extraccion_real_*` (con `E2_INFRA=1`). La
+  lógica sin Spark está probada en `test_extraccion.py`.
+- Lo que sigue sin verificar es la corrida completa del DAG con transformación y
+  publicación (CR-6/CR-7 + MA-6), fuera del tramo de Elías.
 - La pausa de escritura dura lo que tarde la lectura de las cuatro fuentes; con
   volúmenes grandes conviene acotar la ventana (`--desde`) o extraer por tramos.
 - No hay CDC en caliente ni outbox: es extracción por lotes, como pide la spec.
 - La carga histórica usa el mismo camino con `corteDesde = null`; el corte
   inicial/incremental lo documenta B en `warehouse.md` (E2-4).
+
+## 8. Recorrido de un registro (R8)
+
+Ejemplo con una cita que la API crea y después cancela:
+
+1. La API escribe en `"Cita"` dentro de una transacción; la migración 08 sube
+   `"version"` (1 → 2) y `"actualizadoEn"` cambia.
+2. El extractor toma `LOCK TABLE "Cita" IN SHARE MODE`, fija
+   `hasta = clock_timestamp()` y pide la ventana
+   `(actualizadoEn, id) > cursor AND (actualizadoEn, id) <= (hasta, ffff…)`.
+   La cancelación entra en el lote aunque haya confirmado tarde.
+3. La fila queda en `citas.parquet`; el lote se cierra con `_MANIFEST.json`
+   (`filas`, `sha256`, `corteDesde/Hasta`) y el checkpoint avanza al máximo real
+   leído, no al `hasta` pedido.
+4. Cristian valida y deduplica por `(clinica_id, cita_id, version)`, publica
+   `hecho_cita` con `version_aplicada = 2`; Matías cuenta ese estado en el
+   indicador. El recorrido se explica leyendo solo este documento y los
+   contratos E0; no hace falta tocar sus módulos.
+
+Lo que defiende Elías: el corte no pierde confirmaciones tardías, el manifiesto
+es el contrato del lote y el checkpoint es independiente del estado de
+publicación.
