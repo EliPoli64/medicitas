@@ -76,8 +76,11 @@ class CatalogoHiveSpark(unittest.TestCase):
             finally:
                 datos.stop()
 
+            # Catálogo local: sin esto, HIVE_METASTORE_URI (I-1) gana y la
+            # sesión cae en el Metastore compartido, no en el Derby temporal.
             with mock.patch.dict(
-                os.environ, {"ETL_METASTORE_DIR": str(raiz / "metastore")}
+                os.environ,
+                {"ETL_METASTORE_DIR": str(raiz / "metastore"), "HIVE_METASTORE_URI": ""},
             ):
                 primera = spark_comun.sesion_desde_warehouse(
                     rutas.warehouse, "catalogo-1"
