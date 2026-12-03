@@ -22,8 +22,9 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   versión por cita de la migración 08 (`TestE2_1_*`) y el rol de extracción (`TestE2_10_*`).
 - **Control de Etapa 2** (`etapa2/tests/`, `unittest` de la biblioteca estándar): datos fijos,
   esperados hechos a mano y un oráculo en Python puro. Sin dependencias. `test_extraccion.py`
-  cubre corte, manifiesto y punto de control sin Spark. El gate del host solo exige este bloque;
-  no demuestra el pipeline Spark.
+  cubre corte, manifiesto y punto de control sin Spark; su caso `ExtraccionReal` (con
+  `E2_INFRA=1`) ejecuta una extracción real contra el OLTP y verifica manifiesto y checkpoint.
+  El gate del host solo exige este bloque; no demuestra el pipeline Spark.
 - **Pipeline PySpark** (en Docker, no en el host): lógica en funciones puras sobre DataFrames;
   sesión Spark del servicio Compose (Linux). Casos de bajo costo y alto riesgo: ventana y empates
   del corte, orden por versión, deduplicación entre corridas, reescritura de una partición, las

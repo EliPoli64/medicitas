@@ -10,7 +10,7 @@ y `api/internal/platform/postgres/origen_etl_integration_test.go`.
 |-----|----------|--------|
 | E2-1 | Cada cambio de negocio sube `"Cita"."version"` en la misma transacción; ninguna columna clínica sale del OLTP | `TestE2_1_VersionAvanzaConCadaCambio`, `TestE2_1_VersionNoSeInventaAlInsertar`, `test_E2_10_ninguna_columna_es_de_paciente_ni_de_nota` |
 | E2-2 | La ventana se pide por `(actualizadoEn, id)` con el corte tomado bajo candado; no pierde cambios ni repite filas | `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo`, `test_E2_2_empate_de_marca_no_pierde_la_segunda_fila` |
-| E2-3 | Un lote a medias no se lee; el punto de control avanza solo tras verificar el lote | `test_E2_3_*` |
+| E2-3 | Un lote a medias no se lee; el punto de control avanza solo tras verificar el lote; la extracción real deja manifiesto completo | `test_E2_3_*` |
 
 ## 2. Por qué este corte
 

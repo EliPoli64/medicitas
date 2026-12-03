@@ -11,6 +11,7 @@ Ejecutar: python -m unittest discover -s etapa2/tests -v
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -309,6 +310,46 @@ class SesionPorDefecto(unittest.TestCase):
 
         mock_sesion.assert_called_once()
         mock_conexion_jdbc.assert_called_once_with(centinela_spark, "postgres://u:p@h/d")
+
+
+@unittest.skipUnless(os.environ.get("E2_INFRA") == "1", "omitido: E2_INFRA (scripts/etapa2-test)")
+class ExtraccionReal(unittest.TestCase):
+    """Req: E2-3 — un lote real del OLTP, con manifiesto y checkpoint."""
+
+    def test_E2_3_extraccion_real_escribe_lote_y_avanza_checkpoint(self):
+        from jobs.comun.spark import sesion
+        from jobs.extraccion import extraer as extraer_mod
+
+        dsn = os.environ.get("ETL_DB_DSN", "")
+        if not dsn:
+            self.skipTest("falta ETL_DB_DSN")
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp)
+            rutas = Rutas(
+                raw=raiz / "raw",
+                warehouse=raiz / "wh",
+                estado=raiz / "wh" / "_estado",
+            )
+            rutas.preparar()
+            spark = sesion("extraccion-real-e2-3")
+            try:
+                resultado = extraer_mod.extraer(
+                    rutas,
+                    dsn,
+                    desde=extraer_mod._desde_iso("2000-01-01T00:00:00Z"),
+                    nombre_lote="auto",
+                    sesion=spark,
+                )
+            finally:
+                spark.stop()
+
+            self.assertEqual(resultado.estado, "ok")
+            self.assertGreaterEqual(resultado.leidas, 1)
+            datos = manifiesto.verificar(rutas.lote(resultado.lote))
+            self.assertEqual(datos["estado"], "completo")
+            self.assertEqual(datos["loteId"], resultado.lote)
+            self.assertGreaterEqual(datos["filas"]["citas"], 1)
+            self.assertIsNotNone(punto.cursor(rutas.punto_control))
 
 
 class PuntoDeControl(unittest.TestCase):
