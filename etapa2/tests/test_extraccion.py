@@ -312,6 +312,43 @@ class SesionPorDefecto(unittest.TestCase):
         mock_conexion_jdbc.assert_called_once_with(centinela_spark, "postgres://u:p@h/d")
 
 
+class ExtraccionNoAvanza(unittest.TestCase):
+    """E2-3: si el lote no verifica, el punto de control queda intacto."""
+
+    def test_E2_3_no_avanza_si_el_manifiesto_no_verifica(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        candado_mock = MagicMock()
+        candado_mock.__enter__.return_value.hasta = T0
+        conexion = MagicMock()
+        rutas = Rutas(raw=Path("/tmp/raw"), warehouse=Path("/tmp/wh"), estado=Path("/tmp/wh/_estado"))
+
+        with (
+            patch.object(extraer_mod.candado, "CandadoCitas", return_value=candado_mock),
+            patch.object(extraer_mod.candado, "conexion_jdbc", return_value=conexion),
+            patch.object(extraer_mod.spark_comun, "sesion", return_value=object()),
+            patch.object(extraer_mod.spark_comun, "leer_jdbc", return_value=MagicMock()),
+            patch.object(
+                extraer_mod.lote,
+                "escribir_lote",
+                return_value={"filas": {"citas": 2}},
+            ),
+            patch.object(
+                extraer_mod.manifiesto,
+                "verificar",
+                side_effect=manifiesto.LoteIncompleto("a medias"),
+            ),
+            patch.object(extraer_mod.punto, "avanzar") as avanzar,
+        ):
+            with self.assertRaises(manifiesto.LoteIncompleto):
+                extraer_mod.extraer(
+                    rutas, "postgres://u:p@h/d", nombre_lote="lote-1", sesion=object()
+                )
+
+        avanzar.assert_not_called()
+        conexion.cerrar.assert_called_once()
+
+
 @unittest.skipUnless(os.environ.get("E2_INFRA") == "1", "omitido: E2_INFRA (scripts/etapa2-test)")
 class ExtraccionReal(unittest.TestCase):
     """Req: E2-3 — un lote real del OLTP, con manifiesto y checkpoint."""
