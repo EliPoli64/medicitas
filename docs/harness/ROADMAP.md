@@ -3,7 +3,7 @@
 Fuente única del estado para futuros chats: qué está hecho, cómo se verificó,
 qué decisiones siguen abiertas y qué falta. Al terminar algo de "Falta" se
 mueve a "Hecho" (y a `FEATURES.md` si es comportamiento). Actualizado:
-2026-12-02, rama `olap-dev`. Enunciados: [`docs/enunciado-etapa1.md`](../enunciado-etapa1.md)
+2026-12-03, rama `olap-dev`. Enunciados: [`docs/enunciado-etapa1.md`](../enunciado-etapa1.md)
 y [`spec.md`](../../spec.md). Este archivo es la excepción al presupuesto de
 líneas: concentra el estado a propósito.
 
@@ -75,7 +75,8 @@ prueba de arquitectura (`3bfa546`), skills y harness (`bf3626b`, `7ea9f7c`,
 | Chequeo | Resultado |
 |---------|-----------|
 | `./scripts/gate.sh` (vet + unitarias + integración + Etapa 2) | verde sobre el código final |
-| `scripts/e2e-smoke.sh` | 125/125 en Windows (Git Bash) |
+| `scripts/e2e-smoke.sh` | 125/125 con la pila OLAP arriba (2026-12-03) |
+| Etapa 2 Spark (`etapa2-test`) | 96 OK; 3 tests de socket rerun con SELinux deshabilitado (Fedora) |
 | Instalación en clon limpio (`down -v`, proyecto Compose aparte, puertos alternos) | OK tras corregir la mig. 07 (no era reaplicable); seed OK y smoke 125/125 en el clon |
 | Superset a ojo, hardware | no verificado (no es automático) |
 
@@ -98,9 +99,18 @@ Medido sobre los IDs de [`plan-trabajo.md`](../etapa2/plan-trabajo.md) (cerrada 
 
 | Persona | Cerradas | Parcial | Sin empezar | Aprox. |
 |---------|----------|---------|-------------|--------|
-| Elías (EL) | 4 | 1 | 2 | ≈64 % |
+| Elías (EL) | 7 | 0 | 0 | 100 % |
 | Cristian (CR) | 8 | 0 | 0 | 100 % (CR-1…CR-8 cerrados e integrados con la infraestructura MA) |
 | Matías (MA) | 7 | 1 | 0 | ≈88 % (solo MA-8 parcial: video/defensa) |
+
+**Avance (Elías):** EL-1…EL-7 cerrados. EL-5 deja
+`scripts/etapa2-datos.sh` (seed + invariantes: 3 clínicas, 4 especialidades,
+2+ periodos, pacientes `PAC-*`). EL-7/E2-12 queda medido en
+[`rendimiento.md`](../etapa2/rendimiento.md): 5 000 000 de hechos, 5 corridas,
+mediana 448 ms → 169 ms con poda de particiones. EL-6 cerró con la pila OLAP
+arriba: `gate.sh` (vet + unitarias + integración) y `e2e-smoke.sh` 125/125; la
+suite Spark dio 96 OK y los 3 casos de socket se rerun con SELinux deshabilitado
+(ver [`TESTING.md`](TESTING.md)).
 
 **Avance (Matías):** MA-1…MA-7 cerrados. La integración con CR está hecha
 (I-1…I-4): catálogo compartido, corrida completa del DAG en dos modos,
@@ -108,14 +118,15 @@ dashboard/RLS revalidados sobre hechos del pipeline (la fixture quedó como
 ayuda de pruebas) y CA2 por la API. Ver
 [`matriz-requisito-prueba.md`](../etapa2/matriz-requisito-prueba.md).
 
-**Siguiente bloque (Matías):** documento de decisiones técnicas (I-6), auditoría
-contra la spec y MA-8 (video/defensa).
+**Siguiente bloque (Matías):** MA-8 (video/defensa). El documento de
+decisiones (I-6) está en [`docs/etapa2/decisiones.md`](../etapa2/decisiones.md)
+y la auditoría contra la spec se presentó el 2026-12-03.
 
 **Bloqueo:** ninguno entre frentes. La corrida completa del DAG está verificada
 (`test_E2_6_*`); `extraer` real leyó 1634 en la última corrida.
 
 **Pendientes abiertos (sin maquillar):** Compose oficial del docente (externo);
-E2-12 y EL-5 son de Elías; inspección visual del dashboard no verificada.
+inspección visual del dashboard no verificada; MA-8 (video/defensa).
 
 ### Decisiones de diseño (cerradas)
 
@@ -134,9 +145,9 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 
 | Req. | Qué | Prueba que lo demuestra | Estado |
 |------|-----|-------------------------|--------|
-| E2-1 | Esquema de extracción y versión por cita | `TestE2_1_*` (fuente y versión hechas) | parcial: versión (mig. 08) y esquema E0-1 listos |
-| E2-2 | Incremental con punto de control | Corte con empates y confirmación tardía | parcial: corte y punto de control probados sin Spark |
-| E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | parcial: manifiesto y dedup entre ejecuciones probados; falta publicación |
+| E2-1 | Esquema de extracción y versión por cita | `TestE2_1_*` (fuente y versión hechas) | hecho (versión mig. 08, esquema E0-1, EL cerrado 7/7) |
+| E2-2 | Incremental con punto de control | Corte con empates y confirmación tardía | hecho (corte, desempate y punto de control probados) |
+| E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | hecho (manifiesto, dedup entre ejecuciones y publicación en las corridas I-2) |
 | E2-4 | Carga histórica e incremental sin huecos | `test_E2_4_historica_mas_incremental_sin_huecos_ni_duplicados` con dos lotes reales del extractor | hecho (preparado y publicación visible en las corridas I-2) |
 | E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | hecho (CR-1…CR-7 + corrida Airflow real) |
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | hecho: corrida completa en dos modos + CA2 (`test_E2_6_corrida_*`); el DAG se despausa al arrancar |
@@ -145,7 +156,7 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | hecho sobre hechos del pipeline (`test_E2_9_*`); inspección visual **no verificada** |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
 | E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `etapa2/README.md`; job `spark` en perfil `etl`) |
-| E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | pendiente (Elías, EL-7) |
+| E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | hecho: `scripts/etapa2-bench.sh`, 5M hechos, 5 corridas, 448→169 ms; [`rendimiento.md`](../etapa2/rendimiento.md) |
 | SCD2 (R7) | Profesional con historia | Cinco `test_SCD2_*` y asociación del hecho CR-5 contra el esperado del control | hecho (historia publicada y consultable por Thrift tras la corrida A) |
 
 **E2-6 — cerrado (I-2, 2026-12-03):** corrida completa verificada en dos modos
@@ -164,8 +175,8 @@ y reprogramación (`test_CA2_recorrido_api_a_warehouse`) · CA3 duplicados y lot
 CA4 cortes en extracción, tarea y publicación · CA5 cuarentena y versión atrasada ·
 CA6 indicadores contra el control (hechos del pipeline, `test_E2_6_corrida_completa_*`) ·
 CA7 aislamiento (pruebas `test_E2_10_*`) · CA8 regresiones de Etapa 1 y optimización.
-CA3/CA4/CA5 con evidencia de funciones y de corrida integrada; CA8 (Etapa 1) hoy en
-verde vía gate/smoke; la optimización de CA8 es E2-12 (Elías).
+CA3/CA4/CA5 con evidencia de funciones y de corrida integrada; CA8 (Etapa 1) en
+verde vía gate/smoke con la pila OLAP arriba (EL-6) y benchmark E2-12 hecho.
 
 ## 6. Trade-offs conscientes y pendientes menores
 
@@ -179,5 +190,5 @@ verde vía gate/smoke; la optimización de CA8 es E2-12 (Elías).
 
 1. Leer `AGENTS.md`, `LESSONS.md`, este archivo y `FEATURES.md`; correr `git status` y `git log --oneline -15`.
 2. Hay commits locales sin push (`d4827a9..a8fe4c2` y los de docs): no hacer push hasta que el equipo lo pida.
-3. Siguiente trabajo útil: cerrar las 3 decisiones de la sección 5 con Matías, conseguir el Compose del docente y empezar por E2-1 (versión por cita) en TDD.
+3. Siguiente trabajo útil: la corrida real del DAG `extraer → transformar → publicar → verificar` con Airflow y, después, sustituir el fixture de Superset por hechos publicados. Para datos: `./scripts/etapa2-datos.sh`; para el experimento: `./scripts/etapa2-bench.sh`.
 4. Gate antes de cada commit: `./scripts/gate.sh`.

@@ -161,3 +161,15 @@ Síntoma: al disparar `etl_medicitas` completo, `transformar` fallaba siempre; l
 Causa: cuatro fallos apilados, ninguno visible sin corrida real: (1) Airflow crea los DAG en pausa y el arranque no despausaba; (2) el XCom de `extraer` traía la barra de progreso de Spark pegada al JSON (stdout E0-4 sucio) y las comillas dobles del JSON, sustituidas por Jinja dentro de `"…"`, cortaban el argumento `--lote`; (3) el DAG pasaba `--lote auto` literal: id fijo que `publicar` aplica una sola vez; (4) el lote nacía con `duracion_minutos int` (JDBC) contra el `bigint` de E0-1.
 Arreglo: despausar en el arranque + healthcheck de airflow; `spark.ui.showConsoleProgress=false` en `jobs/comun/spark.py`; JSON de XCom entre comillas simples; sin `--lote` si no hay `params.lote` (el extractor genera el id del corte); `lote.escribir_lote` ajusta cada DataFrame a `esquema.schema_spark` antes de escribir.
 Guard: `test_E2_6_corrida_dag_real_lote_oltp` y `test_E2_6_corrida_completa_concilia_y_publica`; un DAG que solo "carga sin errores" no está probado.
+
+## 2026-12-03 — El smoke deja residuos que parecen datos de la demo
+Síntoma: EL-5 falló con 287 pacientes ajenos a `PAC-*` y 12 contactos `@example.com` en el OLTP.
+Causa: `e2e-smoke` e integración crean clínicas/pacientes de prueba (`id-*`, `DISPO-*`, `RF9-*`) en el mismo volumen; la semilla `demo-v1` ya estaba aplicada y no se reejecuta.
+Arreglo: la comprobación cuenta los datos que aporta la semilla (`PAC-*`, `@example.*`), no exige que toda la base esté limpia; el ETL nunca lee `Paciente`/`ContactoPaciente`.
+Guard: para una demo limpia, `down -v` y volver a sembrar; no interpretar un conteo global como "datos de la semilla".
+
+## 2026-12-03 — Docker socket + SELinux en Fedora
+Síntoma: los 3 tests de `test_infraestructura` que abren `/var/run/docker.sock` fallan con `PermissionError` dentro de `spark`, aunque el host esté en el grupo `docker`.
+Causa: SELinux (Enforcing) y el mapeo de UID del contenedor: el root del contenedor no es el root del host y el socket es `root:docker 660`.
+Arreglo: rerun focalizado con `docker run --security-opt label=disable --group-add <gid del socket> -u 0:<gid>`, la red de Compose, los volúmenes y el socket montado. El resto de la suite no usa el socket.
+Guard: si `etapa2-test` reporta exactamente 3 errores en `test_infraestructura`, revisar el socket antes de declarar rojo el pipeline.

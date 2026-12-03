@@ -109,6 +109,19 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   `HIVE_METASTORE_URI` o un Derby embebido y expone CLI E0-4. `test_catalogo.py`
   (2 tests) publica dos lotes, consulta por nombre y reinicia la sesión.
   E2-7/CA1 parciales hasta Metastore compartido y Superset (MA-1/MA-2).
+- EL-5: `scripts/etapa2-datos.sh` ejecuta el seed de forma idempotente y
+  comprueba que hay ≥3 clínicas, ≥3 especialidades, ≥2 meses con citas y
+  pacientes/contactos sintéticos (`PAC-*`, `@example.*`). El extractor no lee
+  `Paciente`/`ContactoPaciente`; el contrato E0-1 lo prueba `test_extraccion.py`.
+- EL-7/E2-12: `scripts/etapa2-bench.sh` + `jobs/indicadores/benchmark.py`
+  generan 5 000 000 de hechos sintéticos, comparan `a.sql` base contra la
+  variante con poda de particiones, verifican que el resultado es idéntico y
+  miden 5 corridas tras calentar. Informe y planes en
+  [`docs/etapa2/rendimiento.md`](../etapa2/rendimiento.md).
+- EL-6: regresión de Etapa 1 con la pila de Etapa 2 arriba: `gate.sh` (Go vet +
+  unitarias + integración) y `e2e-smoke.sh` 125/125 el 2026-12-03; la suite Spark
+  quedó en 96 OK y los 3 casos de socket se rerun con SELinux deshabilitado
+  (ver [`TESTING.md`](TESTING.md)).
 
 ## Bitácora
 
@@ -150,3 +163,6 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-02 | CR-7: publicación recuperable por partición | E2-8, CA4 (parciales) | `test_publicacion.py` 4 OK; suite Spark 84 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
 | 2026-12-02 | CR-8: DDL y catálogo Hive | E2-7, CA1 (parciales) | `test_catalogo.py` 2 OK; suite Spark 86 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
 | 2026-12-02 | Correcciones CR-5…CR-8: recuperación, no-op y sincronización | E2-4, E2-7, E2-8 (parciales) | 4 pruebas focalizadas OK; suite Spark 87 OK (contenedor, 0 skips); gate en contenedor Go | (este commit) |
+| 2026-12-03 | EL-5: datos sintéticos verificados | E2-10, §4 | `scripts/etapa2-datos.sh` (3 clínicas, 4 periodos, 12 PAC-*) | (este commit) |
+| 2026-12-03 | EL-7/E2-12: poda de particiones medida | E2-12 | `scripts/etapa2-bench.sh`, 5M hechos, 5 corridas, 448→169 ms | (este commit) |
+| 2026-12-03 | EL-6: regresión con la pila OLAP arriba | CA8 | gate Go (vet+unit+integración) + smoke 125/125 + suite Spark 96 OK | (este commit) |
