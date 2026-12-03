@@ -17,9 +17,28 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..comun import manifiesto
+from ..comun import esquema, manifiesto
 from ..comun.volumenes import Rutas
 from .corte import Cursor
+
+
+def _con_esquema(nombre: str, df):
+    """Ajusta el DataFrame al esquema E0-1 antes de escribir el Parquet.
+
+    JDBC devuelve `int` para un `integer` de Postgres, pero el contrato del
+    lote declara `bigint`: sin este ajuste, el Parquet nace fuera de contrato
+    y la transformación lo rechaza (pasó con `duracion_minutos`).
+    """
+    if nombre not in esquema.POR_NOMBRE:
+        return df
+    from pyspark.sql import functions as F  # noqa: PLC0415 - requiere Spark
+
+    return df.select(
+        [
+            F.col(campo.name).cast(campo.dataType).alias(campo.name)
+            for campo in esquema.schema_spark(nombre)
+        ]
+    )
 
 
 def id_lote(hasta: Cursor) -> str:
@@ -62,6 +81,7 @@ def escribir_lote(
 
     filas: dict[str, int] = {}
     for nombre, df in tablas.items():
+        df = _con_esquema(nombre, df)
         # Un archivo por fuente: el lote es pequeño y así el hash es del todo.
         df.coalesce(1).write.mode("overwrite").parquet(str(destino / nombre))
         filas[nombre] = int(df.count())
