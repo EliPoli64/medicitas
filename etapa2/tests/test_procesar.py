@@ -56,7 +56,9 @@ def _escribir_lote_real(
             spark, "servicios", base._servicios_control()
         ),
     }
-    lote_extractor.escribir_lote(rutas, nombre, desde, hasta, tablas)
+    lote_extractor.escribir_lote(
+        rutas, nombre, desde, hasta, tablas, reemplazar=True
+    )
 
 
 def _escribir_dos_lotes(spark, rutas: Rutas) -> tuple[str, str]:

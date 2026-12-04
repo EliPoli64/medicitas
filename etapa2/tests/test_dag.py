@@ -70,11 +70,13 @@ class FakeBashOperator:
         do_xcom_push: bool = False,
         dag: FakeDAG | None = None,
         retries: int | None = None,
+        trigger_rule: str = "all_success",
         **_,
     ) -> None:
         self.task_id = task_id
         self.bash_command = bash_command
         self.do_xcom_push = do_xcom_push
+        self.trigger_rule = trigger_rule
         self.dag = dag
         if retries is not None:
             self.retries = retries
@@ -187,6 +189,13 @@ class EtlMedicitasDagEstructura(unittest.TestCase):
         self.assertIn("--dry-run", validar)
         self.assertNotIn("--dry-run", publicar)
         self.assertIn("control/esperado.json", self.ops["verificar"].bash_command)
+        self.assertIn("--warehouse", self.ops["verificar"].bash_command)
+
+    def test_E2_6_un_fallo_no_deja_dependientes_en_exito(self) -> None:
+        # BashOperator hereda trigger_rule all_success: si una tarea falla,
+        # las siguientes no se ejecutan (la prueba de runtime es manual).
+        for task_id, op in self.ops.items():
+            self.assertEqual(op.trigger_rule, "all_success", task_id)
 
     def test_E2_6_extraer_lote_y_desde_parametrizados(self) -> None:
         cmd = self.ops["extraer"].bash_command

@@ -10,7 +10,10 @@ Ejecutar: python -m unittest discover -s etapa2/tests -v
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -159,7 +162,9 @@ class CandadoDeLectura(unittest.TestCase):
         with candado.CandadoCitas(conexion) as lectura:
             self.assertEqual(lectura.hasta, T0)
             self.assertFalse(conexion.autocommit)
-            self.assertIn('LOCK TABLE "Cita" IN SHARE MODE', conexion.ejecutados)
+            self.assertIn('LOCK TABLE "Cita"', conexion.ejecutados[0])
+            self.assertIn('"Profesional"', conexion.ejecutados[0])
+            self.assertIn('"Clinica"', conexion.ejecutados[0])
             self.assertIn("clock_timestamp", conexion.ejecutados[-1])
         self.assertEqual(conexion.rollbacks, 1)
 
@@ -169,6 +174,59 @@ class CandadoDeLectura(unittest.TestCase):
         dsn = "postgres://medicitas_etl:s%40creta@db:5432/medicitas?sslmode=disable"
         self.assertEqual(jdbc_url(dsn), "jdbc:postgresql://db:5432/medicitas")
         self.assertEqual(credenciales(dsn), ("medicitas_etl", "s@creta"))
+
+
+class CliDelExtractor(unittest.TestCase):
+    """E0-4 / E2-2: ``--lote auto``, nombres seguros y ``--hasta`` acotado."""
+
+    def test_E0_4_auto_deja_que_el_corte_elija_el_lote(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        self.assertIsNone(extraer_mod._nombre_lote(None))
+        self.assertIsNone(extraer_mod._nombre_lote("auto"))
+        self.assertIsNone(extraer_mod._nombre_lote("AUTO"))
+        self.assertIsNone(extraer_mod._nombre_lote("  "))
+
+    def test_E0_4_un_lote_explicito_se_respeta(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        self.assertEqual(
+            extraer_mod._nombre_lote("20261130T100000Z-c05"),
+            "20261130T100000Z-c05",
+        )
+
+    def test_E0_4_un_nombre_de_lote_no_puede_salir_de_lotes(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        for invalido in ("../fuera", "a/b", "con espacio", "-empieza-mal"):
+            with self.subTest(invalido=invalido):
+                with self.assertRaises(corte.CorteInvalido):
+                    extraer_mod._nombre_lote(invalido)
+
+    def test_E2_2_el_hasta_manual_se_acota_al_reloj_de_la_base(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        reloj = corte.Cursor(T0, candado_uuid())
+        antes = corte.Cursor(T0 - timedelta(minutes=1), candado_uuid())
+        self.assertEqual(extraer_mod.hasta_efectivo(antes, reloj), (antes, False))
+        self.assertEqual(extraer_mod.hasta_efectivo(reloj, reloj), (reloj, False))
+
+        futuro = corte.Cursor(T0 + timedelta(minutes=1), candado_uuid())
+        hasta, acotado = extraer_mod.hasta_efectivo(futuro, reloj)
+        self.assertEqual(hasta, reloj)
+        self.assertTrue(acotado)
+
+    def test_E2_2_los_extremos_iso_exigen_zona_y_el_hasta_incluye_todos_los_ids(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        with self.assertRaises(corte.CorteInvalido):
+            extraer_mod._desde_iso("2026-11-30T10:00:00")
+        with self.assertRaises(corte.CorteInvalido):
+            extraer_mod._hasta_iso("2026-11-30T10:00:00")
+
+        hasta = extraer_mod._hasta_iso("2026-11-30T10:00:00Z")
+        self.assertEqual(hasta.cita_id, candado_uuid())
+        self.assertEqual(hasta.actualizado_en, T0)
 
 
 class ManifiestoDelLote(unittest.TestCase):
@@ -197,6 +255,53 @@ class ManifiestoDelLote(unittest.TestCase):
         self.assertFalse(manifiesto.lote_listo(carpeta))
         with self.assertRaises(manifiesto.LoteIncompleto):
             manifiesto.verificar(carpeta)
+
+    def test_E2_3_un_lote_completo_no_se_pisa_por_accidente(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        carpeta = lote_completo(self.raiz / "lotes")
+        rutas = Rutas(
+            raw=self.raiz,
+            warehouse=self.raiz / "warehouse",
+            estado=self.raiz / "estado",
+        )
+        self.assertEqual(
+            extraer_mod._lote_completo(rutas, carpeta.name)["loteId"], carpeta.name
+        )
+        with self.assertRaises(manifiesto.LoteIncompleto):
+            lote.escribir_lote(
+                rutas,
+                carpeta.name,
+                None,
+                corte.Cursor(T0, candado_uuid()),
+                {"citas": MagicMock()},
+            )
+
+    def test_E2_3_un_lote_pendiente_se_aplica_antes_de_extraer(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        carpeta = lote_completo(self.raiz / "lotes")
+        rutas = Rutas(
+            raw=self.raiz,
+            warehouse=self.raiz / "warehouse",
+            estado=self.raiz / "estado",
+        )
+        pendiente = extraer_mod._lote_pendiente(rutas)
+        self.assertIsNotNone(pendiente)
+        self.assertEqual(pendiente[0].name, carpeta.name)
+
+        punto.escribir(
+            rutas.punto_control,
+            corte.Cursor(T0 + timedelta(minutes=1), candado_uuid()),
+            "posterior",
+        )
+        self.assertIsNone(extraer_mod._lote_pendiente(rutas))
+
+        rutas.estado.mkdir(parents=True, exist_ok=True)
+        (rutas.estado / "lotes_aplicados.jsonl").write_text(
+            json.dumps({"lote_id": carpeta.name}) + "\n", encoding="utf-8"
+        )
+        self.assertIsNone(extraer_mod._lote_pendiente(rutas))
 
     def test_E2_3_un_archivo_alterado_no_cuadra(self):
         carpeta = lote_completo(self.raiz)
@@ -256,6 +361,109 @@ class SesionPorDefecto(unittest.TestCase):
 
         mock_sesion.assert_called_once()
         mock_conexion_jdbc.assert_called_once_with(centinela_spark, "postgres://u:p@h/d")
+
+
+class CliSalida(unittest.TestCase):
+    """E0-4: una ventana inválida es rechazo de validación, no error de infra."""
+
+    def test_E0_4_ventana_invalida_imprime_json_y_sale_con_2(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        salida_json = io.StringIO()
+        with (
+            patch.object(extraer_mod.Rutas, "desde_entorno", return_value=MagicMock()),
+            patch.object(
+                extraer_mod,
+                "extraer",
+                side_effect=corte.CorteInvalido("ventana invertida"),
+            ),
+            contextlib.redirect_stdout(salida_json),
+        ):
+            codigo = extraer_mod.main(
+                ["--dsn", "postgres://u:p@h/d", "--desde", "2026-11-01T00:00:00Z"]
+            )
+
+        self.assertEqual(codigo, 2)
+        linea = json.loads(salida_json.getvalue().strip())
+        self.assertEqual(linea["estado"], "validacion")
+        self.assertIn("ventana invertida", linea["detalle"])
+
+
+class ExtraccionNoAvanza(unittest.TestCase):
+    """E2-3: si el lote no verifica, el punto de control queda intacto."""
+
+    def test_E2_3_no_avanza_si_el_manifiesto_no_verifica(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        candado_mock = MagicMock()
+        candado_mock.__enter__.return_value.hasta = T0
+        conexion = MagicMock()
+        rutas = Rutas(raw=Path("/tmp/raw"), warehouse=Path("/tmp/wh"), estado=Path("/tmp/wh/_estado"))
+
+        with (
+            patch.object(extraer_mod.candado, "CandadoCitas", return_value=candado_mock),
+            patch.object(extraer_mod.candado, "conexion_jdbc", return_value=conexion),
+            patch.object(extraer_mod.spark_comun, "sesion", return_value=object()),
+            patch.object(extraer_mod.spark_comun, "leer_jdbc", return_value=MagicMock()),
+            patch.object(
+                extraer_mod.lote,
+                "escribir_lote",
+                return_value={"filas": {"citas": 2}},
+            ),
+            patch.object(
+                extraer_mod.manifiesto,
+                "verificar",
+                side_effect=manifiesto.LoteIncompleto("a medias"),
+            ),
+            patch.object(extraer_mod.punto, "avanzar") as avanzar,
+        ):
+            with self.assertRaises(manifiesto.LoteIncompleto):
+                extraer_mod.extraer(
+                    rutas, "postgres://u:p@h/d", nombre_lote="lote-1", sesion=object()
+                )
+
+        avanzar.assert_not_called()
+        conexion.cerrar.assert_called_once()
+
+
+@unittest.skipUnless(os.environ.get("E2_INFRA") == "1", "omitido: E2_INFRA (scripts/etapa2-test)")
+class ExtraccionReal(unittest.TestCase):
+    """Req: E2-3 — un lote real del OLTP, con manifiesto y checkpoint."""
+
+    def test_E2_3_extraccion_real_escribe_lote_y_avanza_checkpoint(self):
+        from jobs.comun.spark import sesion
+        from jobs.extraccion import extraer as extraer_mod
+
+        dsn = os.environ.get("ETL_DB_DSN", "")
+        if not dsn:
+            self.skipTest("falta ETL_DB_DSN")
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp)
+            rutas = Rutas(
+                raw=raiz / "raw",
+                warehouse=raiz / "wh",
+                estado=raiz / "wh" / "_estado",
+            )
+            rutas.preparar()
+            spark = sesion("extraccion-real-e2-3")
+            try:
+                resultado = extraer_mod.extraer(
+                    rutas,
+                    dsn,
+                    desde=extraer_mod._desde_iso("2000-01-01T00:00:00Z"),
+                    nombre_lote="auto",
+                    sesion=spark,
+                )
+            finally:
+                spark.stop()
+
+            self.assertEqual(resultado.estado, "ok")
+            self.assertGreaterEqual(resultado.leidas, 1)
+            datos = manifiesto.verificar(rutas.lote(resultado.lote))
+            self.assertEqual(datos["estado"], "completo")
+            self.assertEqual(datos["loteId"], resultado.lote)
+            self.assertGreaterEqual(datos["filas"]["citas"], 1)
+            self.assertIsNotNone(punto.cursor(rutas.punto_control))
 
 
 class PuntoDeControl(unittest.TestCase):

@@ -35,7 +35,8 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   pacientes, notas ni usuarios. Prueba `TestE2_10_RolEtlLeeSoloLoAnalitico`.
 - **Extractor por lotes** (`etapa2/jobs/`): esquema explícito sin PII, candado `SHARE` +
   `clock_timestamp`, ventana por keyset `(actualizadoEn, id)`, lote con manifiesto atómico,
-  punto de control que solo avanza tras verificar. Pruebas `test_extraccion.py`.
+  punto de control que solo avanza tras verificar. CLI `--lote auto`, `--desde` y `--hasta`
+  (acotado al reloj de la base), nombres de lote validados. Pruebas `test_extraccion.py`.
 - Contratos E0 en [`docs/etapa2/contratos.md`](../etapa2/contratos.md); reparto por frentes
   en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md).
 - DAG `etl_medicitas` (MA-6): cadena CLI E0-4 en `etapa2/airflow/dags/`; prueba estructural
@@ -64,11 +65,11 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - Plan de reparto: [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) (frente C = Matías).
 - MA-1: vols `mc_raw`/`mc_warehouse`/`mc_metastore`/`mc_superset`, `etl-init`,
   metastore, `spark-thrift`, `airflow` y `superset` en un solo `docker compose up --build -d`.
-  Flujo: `scripts/etapa2-up.*` → DAG (carga histórica/incremental) → `scripts/etapa2-test.*` (`E2_INFRA=1`).
-  `publicar_fixture` es solo ayuda de pruebas (exige `E2_SOLO_PRUEBAS=1`; B-04).
+  Flujo: `scripts/etapa2-up.*` → carga inicial/DAG → `scripts/etapa2-test.*` (`E2_INFRA=1`).
+  `publicar_fixture` queda como ayuda de pruebas y exige `E2_SOLO_PRUEBAS=1`/`E2_INFRA=1`.
   El job `spark` de extracción sigue en el perfil `etl`.
-- MA-2/MA-5/MA-7 (sobre **fixture provisional** `analitica.*`): Superset 4.1.4, dashboard
-  `indicadores`, RLS por clínica (caché apagada). Matriz:
+- MA-2/MA-5/MA-7 (primero sobre **fixture provisional** `analitica.*`, hoy sobre hechos del
+  pipeline): Superset 4.1.4, dashboard `indicadores`, RLS por clínica (caché apagada). Matriz:
   [`docs/etapa2/matriz-requisito-prueba.md`](../etapa2/matriz-requisito-prueba.md).
 - Integración I-1…I-4: hechos de CR en el Metastore compartido, DAG completo en
   dos modos, dashboard/RLS revalidados sin tocar datasets y CA2 por la API.
@@ -88,8 +89,8 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   contradictorios se rechazan. E2-7/R7 parciales hasta publicación y catálogo.
 - CR-5: `particiones.py` integra el hecho E0-3 con clínica, servicio y profesional
   SCD2, fechas/anticipación en America/Costa_Rica y particiones origen+destino;
-  `test_transformacion.py` (13 tests en Docker). E2-7/E2-8 parciales hasta
-  publicación y catálogo. No hay estrella publicada ni pipeline completo.
+  `test_transformacion.py` (13 tests en Docker). E2-7/E2-8 se completaron con la
+  publicación y el catálogo de CR-7/CR-8 (abajo); no hay estrella sin publicar.
 - CR-6: `procesar.py` verifica manifiesto, fuentes, conteos y esquema E0-1; aplica
   el mismo camino a carga histórica (`corteDesde=null`) e incremental; conserva
   la historia SCD2 en `historial_profesionales`; escribe solo hechos por aplicar
@@ -123,6 +124,15 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   unitarias + integración) y `e2e-smoke.sh` 125/125 el 2026-12-03; la suite Spark
   quedó en 96 OK y los 3 casos de socket se rerun con SELinux deshabilitado
   (ver [`TESTING.md`](TESTING.md)).
+
+- Revisión externa 2026-12-03 (fixes): `verificar --warehouse` califica
+  `analitica.*` y falla si no hay tablas (sin fallback al oráculo); reproceso
+  `--lote` reutiliza el lote completo y una corrida programada aplica antes los
+  lotes huérfanos; `registrar` corrige `LOCATION`; clave ETL
+  con privilegios por columna (migración 11); `estado_publicacion` + filtro
+  `estado='completo'` en los datasets de Superset; consolas en loopback; deadlock
+  `40P01`/`40001` → 409; `--semilla` en el benchmark; matriz E2/SCD2/CA completa
+  y ADR de EL/CR. `gate.sh` marca NO DEMOSTRADO si omite integración/Spark.
 
 ## Bitácora
 
@@ -167,3 +177,5 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-03 | EL-5: datos sintéticos verificados | E2-10, §4 | `scripts/etapa2-datos.sh` (3 clínicas, 4 periodos, 12 PAC-*) | (este commit) |
 | 2026-12-03 | EL-7/E2-12: poda de particiones medida | E2-12 | `scripts/etapa2-bench.sh`, 5M hechos, 5 corridas, 448→169 ms | (este commit) |
 | 2026-12-03 | EL-6: regresión con la pila OLAP arriba | CA8 | gate Go (vet+unit+integración) + smoke 125/125 + suite Spark 96 OK | (este commit) |
+| 2026-12-03 | E0-4/E2-2: `--hasta` y `--lote auto` en el extractor | E2-2, E2-3 | `test_extraccion` 38 OK + extracción real de 269 citas con manifiesto | (este commit) |
+| 2026-12-03 | Revisión externa: conciliación real, barrera de publicación y seguridad | E2-8, E2-9, E2-10, CA4, CA6 | `test_E2_9_warehouse_*`, `test_E2_8_publicacion_interrumpida_*`, privilegios por columna, `test_dag`, gate | (este commit) |

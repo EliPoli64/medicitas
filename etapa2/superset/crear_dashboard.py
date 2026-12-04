@@ -74,6 +74,8 @@ INNER JOIN analitica.dim_clinica dc ON h.clinica_sk = dc.clinica_sk
 INNER JOIN analitica.dim_fecha df ON h.fecha_atencion_sk = df.fecha_sk
 INNER JOIN analitica.dim_profesional dp ON h.profesional_sk = dp.profesional_sk
 INNER JOIN analitica.dim_servicio ds ON h.servicio_sk = ds.servicio_sk
+CROSS JOIN analitica.estado_publicacion ep
+WHERE ep.estado = 'completo'
 GROUP BY dc.identificador, df.anio, df.mes, dp.profesional_id, ds.servicio_id
 """.strip()
 
@@ -144,7 +146,7 @@ SELECT
 """.strip(),
     "ultima": """
 SELECT
-  c.clinica_id AS clinica_id,
+  dc.identificador AS clinica_id,
   u.lote_id,
   u.completado_en,
   u.leidas,
@@ -152,7 +154,9 @@ SELECT
   u.rechazadas,
   u.aplicadas
 FROM analitica.ultima_carga u
-CROSS JOIN analitica.dim_clinica c
+CROSS JOIN analitica.dim_clinica dc
+CROSS JOIN analitica.estado_publicacion ep
+WHERE ep.estado = 'completo'
 """.strip(),
 }
 
@@ -456,9 +460,11 @@ def _registrar() -> None:
         dash.dashboard_title = TITULO
         dash.published = True
         dash.description = (
-            "Indicadores E2-9 del fixture analitica. Filtros de clínica, año y mes. "
+            "Indicadores E2-9 del warehouse analitico. Filtros de clínica, año y mes. "
             "Cada gráfico desglosa por profesional y servicio; el total de clínica/mes "
-            "es la misma agregación que jobs.indicadores.verificar."
+            "es la misma agregación que jobs.indicadores.verificar. "
+            "La tarjeta de última carga y los indicadores no se sirven durante una "
+            "publicación pendiente."
         )
         dash.slices = list(slices.values())
         dash.owners = [dueno]

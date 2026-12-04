@@ -18,8 +18,8 @@ Fuentes:
 
 | Métrica | Valor | Cómo se verifica |
 |---------|-------|------------------|
-| Funciones `Test` en `api/` | **319** | `rg -c "^func Test" api --glob "*_test.go"` (suma por archivo) |
-| Migraciones SQL | **7** | `db/migrations/*.sql` |
+| Funciones `Test` en `api/` | **326** | `grep -rh '^func Test' api --include='*_test.go' \| wc -l` |
+| Migraciones SQL | **11** | `db/migrations/*.sql` |
 | Rutas en OpenAPI | **32** | `api/openapi/openapi.yaml` |
 | Operaciones HTTP documentadas | **40** | verbos `get`/`post`/`put`/`patch`/`delete` en el mismo archivo |
 

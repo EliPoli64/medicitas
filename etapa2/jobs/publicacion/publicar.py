@@ -145,6 +145,7 @@ def _publicar(
         },
     )
 
+    staging.aplicar_estado_publicacion(rutas, spark, "pendiente", publicacion_id, 0)
     staging.aplicar_dimensiones(rutas, dims)
     staging.aplicar_particiones(
         raiz_staging,
@@ -208,6 +209,7 @@ def _publicar(
             "generacion": numero,
         },
     )
+    staging.aplicar_estado_publicacion(rutas, spark, "completo", publicacion_id, numero)
     registro.borrar_pendiente(rutas)
     staging.limpiar_staging(raiz_staging)
     return salida.Resultado(

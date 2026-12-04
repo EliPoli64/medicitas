@@ -72,10 +72,19 @@ def escribir_lote(
     desde: Cursor | None,
     hasta: Cursor,
     tablas: dict,
+    reemplazar: bool = False,
 ) -> dict:
-    """Escribe los Parquet del lote y su manifiesto. Requiere Spark."""
+    """Escribe los Parquet del lote y su manifiesto. Requiere Spark.
+
+    Un lote completo no se pisa salvo con ``reemplazar=True``: los lotes
+    completos se conservan para auditoría y el reproceso los reutiliza.
+    """
     destino = rutas.lote(lote_id)
     if destino.exists():
+        if manifiesto.lote_listo(destino) and not reemplazar:
+            raise manifiesto.LoteIncompleto(
+                f"{destino}: lote completo; use --rehacer para reescribirlo"
+            )
         shutil.rmtree(destino)
     destino.mkdir(parents=True)
 

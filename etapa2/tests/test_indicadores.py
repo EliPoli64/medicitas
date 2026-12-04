@@ -279,5 +279,45 @@ class VerificadorCli(unittest.TestCase):
                 self.assertEqual(ex.code, 0)
 
 
+@unittest.skipIf(_PYSPARK is None, "omitido: pyspark no instalado")
+class VerificadorWarehouse(unittest.TestCase):
+    """B-01: con --warehouse nunca se concilia contra las vistas del oráculo."""
+
+    def test_E2_9_warehouse_sin_tablas_falla_y_no_cae_al_control(self):
+        from jobs.indicadores import verificar
+
+        falso = unittest.mock.MagicMock()
+        falso.sql.side_effect = Exception("TABLE_OR_VIEW_NOT_FOUND: analitica.hecho_cita")
+        with tempfile.TemporaryDirectory() as temporal:
+            with unittest.mock.patch.object(
+                verificar, "_spark_desde_warehouse", return_value=falso
+            ), unittest.mock.patch.object(verificar, "publicar_control") as oraculo, \
+                unittest.mock.patch("shutil.which", return_value="/usr/bin/java"), \
+                unittest.mock.patch(
+                    "jobs.comun.spark.hadoop_listo", return_value=True
+                ), contextlib.redirect_stdout(io.StringIO()) as salida:
+                with self.assertRaises(SystemExit) as fallo:
+                    verificar.main(
+                        [
+                            "--warehouse",
+                            temporal,
+                            "--esperado",
+                            str(ETAPA2 / "control" / "esperado.json"),
+                        ]
+                    )
+        self.assertEqual(fallo.exception.code, 3)
+        oraculo.assert_not_called()
+        self.assertIn("no se concilia contra el oráculo", salida.getvalue())
+
+    def test_E2_9_las_consultas_califican_analitica_contra_el_warehouse(self):
+        from jobs.indicadores import consultas
+
+        sql = consultas._calificar(consultas.cargar("a"), "analitica")
+        self.assertIn("FROM analitica.hecho_cita", sql)
+        self.assertIn("JOIN analitica.dim_clinica", sql)
+        self.assertNotIn("FROM hecho_cita", sql)
+        self.assertIn("FROM hecho_cita", consultas._calificar(consultas.cargar("a"), ""))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -35,9 +35,10 @@ viene, se parsea el JSON devuelto por `extraer` vía plantilla Jinja + `python3 
 | `lote` | ID fijo; si es `null`, `extraer` usa `auto`. Sobrescribe el lote tomado del XCom de `extraer` en tareas posteriores. |
 | `desde` | ISO opcional solo en `extraer` (`--desde`). Reproceso / backfill sin editar el DAG. |
 
-Sin `params.hasta` (decisión D5): ningún CLI lo consumía y un parámetro que no
-hace nada es una promesa falsa en la UI; el reproceso de un periodo se hace con
-`lote`/`desde`, no con un flag nuevo en el extractor.
+Sin `params.hasta` en el DAG (decisión D5): la UI mantiene `lote`/`desde` para
+el reproceso. El CLI `extraer` sí acepta `--hasta` para reprocesos manuales
+(fuera del DAG), acotado al reloj de la base; si se quiere exponer en Airflow,
+es un cambio de una línea y D5 se revisa.
 
 Ejemplo de disparo manual (cuando exista la UI o la CLI de Airflow): `lote="2026-01-15T00:00:00Z_auto"`, `desde="2026-01-14T00:00:00Z"`.
 
@@ -77,8 +78,9 @@ evidencias distintas (decisión D7):
 
 Resueltos: `validar` = `publicar --dry-run` está confirmado en el código E0-4
 (`publicar.py`: valida el preparado y no aplica nada); `params.hasta` se retiró
-(decisión D5); el DAG se despausa solo al arrancar el servicio (Airflow los
-crea en pausa) y trae healthcheck.
+del DAG (decisión D5), pero el CLI `extraer` sí lo soporta para reproceso manual;
+el DAG se despausa solo al arrancar el servicio (Airflow los crea en pausa) y
+trae healthcheck.
 
 ## Ejecución en Compose
 

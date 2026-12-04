@@ -236,8 +236,12 @@ partición. `verificar` exige las seis tablas; el CLI es
 `HIVE_METASTORE_URI` tiene prioridad. Sin esa variable ni `ETL_METASTORE_DIR`, la
 sesión usa `thrift://$E2_METASTORE_HOST:9083` (host `hive-metastore` por defecto),
 el mismo catálogo que Spark Thrift/Superset de MA. Para pruebas sin ese servicio,
-definir `ETL_METASTORE_DIR` activa un Derby embebido en ese directorio. La
-integración de los hechos publicados con el catálogo compartido sigue pendiente.
+definir `ETL_METASTORE_DIR` activa un Derby embebido en ese directorio.
+
+La integración con el catálogo compartido está hecha (I-1): el DAG publica con
+CR-7 y registra con CR-8 sobre `thrift://hive-metastore:9083`. Si una tabla
+existe con otra `LOCATION` (p. ej. el layout antiguo de la fixture),
+`registrar._corregir_ubicaciones` la recrea antes de aplicar el DDL.
 
 `test_catalogo.py` publica dos lotes reales, aplica el DDL, consulta las tablas
 por nombre y repite la consulta en una segunda sesión Spark, sin vistas
@@ -247,8 +251,9 @@ temporales ni `spark.read.parquet` en el cliente.
 
 CR-6, CR-7 y CR-8 están verificados con dos lotes escritos por
 `jobs.extraccion.lote`, Parquet publicados localmente y un Metastore Derby
-embebido; no se probó contra el OLTP real ni con Airflow ejecutando
-`transformar`/`publicar`. El Metastore compartido, Spark Thrift y Superset
-siguen pendientes de MA-1/MA-2, igual que una corrida real del DAG. Por eso
-E2-7/E2-8 y CA1/CA4 no se declaran completos, y no se afirma un pipeline de
-punta a punta.
+embebido; además, la integración I-1…I-4 corrió el DAG real contra el OLTP y el
+Metastore compartido (`test_E2_6_corrida_dag_real_lote_oltp`). Lo que no está
+resuelto: la interrupción **física** de una tarea de Airflow (se prueba el
+corte en publicación con un fallo inyectado) y el cambio de especialidad
+originado por la API (no hay endpoint; SCD2 se prueba con snapshots y con un
+`UPDATE` SQL fuera de la API).

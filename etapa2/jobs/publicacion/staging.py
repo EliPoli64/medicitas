@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import uuid
+from datetime import datetime, timezone
 from functools import reduce
 from pathlib import Path
 
@@ -104,6 +105,14 @@ ESQUEMA_ULTIMA_CARGA = StructType(
         StructField("validas", LongType()),
         StructField("rechazadas", LongType()),
         StructField("aplicadas", LongType()),
+    ]
+)
+ESQUEMA_ESTADO_PUBLICACION = StructType(
+    [
+        StructField("estado", StringType()),
+        StructField("publicacion_id", StringType()),
+        StructField("generacion", LongType()),
+        StructField("actualizado_en", TimestampType()),
     ]
 )
 ESQUEMAS = {
@@ -421,6 +430,35 @@ def aplicar_ultima_carga(rutas: Rutas, spark: SparkSession, fila: tuple) -> None
     destino = rutas.warehouse / "ultima_carga"
     temporal = destino.with_name(f".ultima_carga.nuevo-{uuid.uuid4().hex}")
     spark.createDataFrame([fila], schema=ESQUEMA_ULTIMA_CARGA).write.mode(
+        "overwrite"
+    ).parquet(str(temporal))
+    _sustituir_directorio(temporal, destino)
+
+
+def aplicar_estado_publicacion(
+    rutas: Rutas,
+    spark: SparkSession,
+    estado: str,
+    publicacion_id: str,
+    generacion: int,
+) -> None:
+    """Req: E2-8/CA4 — barrera visible para Superset durante la publicación.
+
+    ``pendiente`` se escribe antes de tocar dimensiones o particiones y
+    ``completo`` al final. Los datasets virtuales del tablero exigen
+    ``completo``; así una publicación interrumpida no sirve mezclas.
+    """
+    if estado not in ("pendiente", "completo"):
+        raise ValueError(f"estado de publicación inválido: {estado!r}")
+    destino = rutas.warehouse / "estado_publicacion"
+    temporal = destino.with_name(f".estado_publicacion.nuevo-{uuid.uuid4().hex}")
+    fila = (
+        estado,
+        publicacion_id,
+        int(generacion),
+        datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    spark.createDataFrame([fila], schema=ESQUEMA_ESTADO_PUBLICACION).write.mode(
         "overwrite"
     ).parquet(str(temporal))
     _sustituir_directorio(temporal, destino)

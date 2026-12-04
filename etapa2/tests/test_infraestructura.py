@@ -470,6 +470,7 @@ _TABLAS_ANALITICA = (
     "dim_servicio",
     "dim_profesional",
     "ultima_carga",
+    "estado_publicacion",
 )
 
 
@@ -495,11 +496,8 @@ class CatalogoCompartidoE27(unittest.TestCase):
     def test_E2_7_catalogo_compartido_tras_reiniciar(self):
         thrift = ThriftE27(methodName="test_E2_7_thrift_consulta_por_nombre_en_sesion_nueva")
         _esperar(lambda: _Docker().sano("spark-thrift"), 180, "spark-thrift no quedó sano")
-        # D2: fuera las tablas fixture (otra LOCATION); el DDL usa IF NOT EXISTS.
-        for tabla in _TABLAS_ANALITICA:
-            thrift._sql(f"DROP TABLE IF EXISTS analitica.{tabla}")
-        # Como hace publicar en el DAG: los directorios ya existen cuando el
-        # metastore (uid 1000) valida la LOCATION; no puede crearlos él.
+        # I-02: las tablas fixture ya existen con otra LOCATION. registrar
+        # debe corregirlas sin un DROP manual previo.
         for tabla in _TABLAS_ANALITICA:
             Path(f"/data/warehouse/{tabla}").mkdir(parents=True, exist_ok=True)
         _registrar_catalogo()

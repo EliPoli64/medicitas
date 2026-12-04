@@ -179,3 +179,21 @@ Síntoma: `test_CA2_recorrido_api_a_warehouse` falló con «1 not greater than o
 Causa: cada corrida de CA2 cancela una cita y reprograma otra del seed; el seed trae 4 y es versionado (no se reaplica). Entre la corrida de I-4 y la de la revisión crítica, el pozo se secó. Además, descubrir el paciente por JDBC es imposible a propósito: el rol ETL no tiene SELECT sobre `Paciente` (E2-10).
 Arreglo: CA2 crea sus dos citas por la API al inicio (`POST /citas` probando agenda), descubre el paciente con `GET /pacientes` y solo usa JDBC para profesional/servicio (tablas que el ETL sí lee).
 Guard: ninguna prueba de recorrido depende de filas mutables del seed; lo que la prueba muta, la prueba lo crea.
+
+## 2026-12-03 — Extracción de prueba escribe el checkpoint compartido
+Síntoma: una prueba con `ETL_RAW_DIR=/tmp` y `ETL_WAREHOUSE_DIR=/tmp` dejó el checkpoint en `mc_warehouse/_estado` y un lote que no existía en `mc_raw`.
+Causa: el servicio Compose fija `ETL_ESTADO_DIR=/data/warehouse/_estado`; `Rutas` lo usa aunque el warehouse sea temporal.
+Arreglo: al aislar una prueba, fijar también `ETL_ESTADO_DIR` (p. ej. `/tmp/.../_estado`); se borró el checkpoint huérfano y se repitió la extracción con las tres rutas aisladas.
+Guard: no correr `extraer` real contra los volúmenes compartidos sin aislar `ETL_RAW_DIR`, `ETL_WAREHOUSE_DIR` y `ETL_ESTADO_DIR`.
+
+## 2026-12-03 — `verificar --warehouse` conciliaba el oráculo, no el warehouse
+Síntoma: el comando devolvía `estado: ok` sobre un warehouse con datos distintos del control.
+Causa: las consultas usaban `FROM hecho_cita` sin calificar; la sesión quedaba en la base `default` y, al no encontrar tablas, `verificar` publicaba las vistas temporales del oráculo. La prueba “del pipeline” solo miraba el oráculo contra sí mismo.
+Arreglo: `consultas.ejecutar(..., base="analitica")` califica las tablas; con `--warehouse` el CLI falla si falta `analitica.hecho_cita` y no cae al control. El modo sin `--warehouse` es explícito para las pruebas.
+Guard: una conciliación debe poder fallar con datos distintos; probar la dirección negativa, no solo el `ok`.
+
+## 2026-12-03 — `assert_true` no sirve como filtro en Spark SQL
+Síntoma: `WHERE assert_true(cond)` falla con `DATATYPE_MISMATCH.FILTER_NOT_BOOLEAN`; el tipo es `VOID`.
+Causa: `assert_true` es una expresión de acción, no un booleano; `WHERE` exige boolean.
+Arreglo: la barrera de publicación filtra `estado = 'completo'` (devuelve vacío durante `pendiente`) en vez de intentar lanzar una excepción desde el dataset.
+Guard: probar la consulta en Thrift, no solo en el SparkSession local.

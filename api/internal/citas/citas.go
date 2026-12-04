@@ -261,10 +261,8 @@ func mapCitaMutacionError(err error, op string) error {
 	if postgres.IsExclusionViolation(err) {
 		return fmt.Errorf("%w: %s", errCitaConflicto, exclusionConstraintHint(err))
 	}
-	// Deadlock o serialización: el motor abortó la mutación por concurrencia;
-	// el cliente puede reintentar (409), no es un 500.
-	if postgres.IsDeadlock(err) || postgres.IsSerializationFailure(err) {
-		return fmt.Errorf("%w: %s", errCitaConflicto, "conflicto de concurrencia")
+	if postgres.IsTransientConflict(err) {
+		return fmt.Errorf("%w: la agenda está ocupada; reintente", errCitaConflicto)
 	}
 	if postgres.IsForeignKeyViolation(err) {
 		return errCitaRecursoFuera

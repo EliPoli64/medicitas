@@ -21,20 +21,27 @@ def _casi_igual(esperado, obtenido, lugares: int = 9) -> bool:
     return abs(float(esperado) - float(obtenido)) < 10 ** (-lugares)
 
 
-def conciliar(spark, esperado: dict) -> tuple[int, list[str]]:
-    """Req: E2-9 — compara indicadores agregados con el JSON de control."""
-    fallos: list[str] = []
+def conciliar(spark, esperado: dict, base: str = "") -> tuple[int, list[tuple[str, str, str]]]:
+    """Req: E2-9 — compara indicadores agregados con el JSON de control.
+
+    Devuelve fallos como ``(clínica, mes, detalle)`` para contar periodos
+    distintos y no descontar dos veces el mismo periodo (m-08). ``base`` es
+    ``analitica`` cuando se lee el warehouse y vacío para vistas del control.
+    """
+    fallos: list[tuple[str, str, str]] = []
     for bloque in esperado.get("indicadores", []):
         clinica = bloque["clinica"]
         mes = bloque["mes"]
-        fa = agregar.filas_a_dicts(consultas.ejecutar(spark, "a", clinica, mes))
-        fb = agregar.filas_a_dicts(consultas.ejecutar(spark, "b", clinica, mes))
-        fc = agregar.filas_a_dicts(consultas.ejecutar(spark, "c", clinica, mes))
-        fd = agregar.filas_a_dicts(consultas.ejecutar(spark, "d", clinica, mes))
+        fa = agregar.filas_a_dicts(consultas.ejecutar(spark, "a", clinica, mes, base))
+        fb = agregar.filas_a_dicts(consultas.ejecutar(spark, "b", clinica, mes, base))
+        fc = agregar.filas_a_dicts(consultas.ejecutar(spark, "c", clinica, mes, base))
+        fd = agregar.filas_a_dicts(consultas.ejecutar(spark, "d", clinica, mes, base))
 
         conteo = agregar.agregar_conteo(fa)
         if conteo != bloque["conteo"]:
-            fallos.append(f"{clinica} {mes} conteo {conteo} != {bloque['conteo']}")
+            fallos.append(
+                (clinica, mes, f"{clinica} {mes} conteo {conteo} != {bloque['conteo']}")
+            )
 
         for campo, filas, fn in (
             ("ausentismo", fb, agregar.agregar_ausentismo),
@@ -43,7 +50,13 @@ def conciliar(spark, esperado: dict) -> tuple[int, list[str]]:
         ):
             valor = fn(filas)
             if not _casi_igual(bloque[campo], valor):
-                fallos.append(f"{clinica} {mes} {campo} {valor} != {bloque[campo]}")
+                fallos.append(
+                    (
+                        clinica,
+                        mes,
+                        f"{clinica} {mes} {campo} {valor} != {bloque[campo]}",
+                    )
+                )
 
     discrepancias = len(fallos)
     ok = discrepancias == 0
@@ -69,7 +82,7 @@ def _spark_local():
 
 def _tablas_listas(spark) -> bool:
     try:
-        spark.sql("SELECT 1 FROM hecho_cita LIMIT 1")
+        spark.sql("SELECT 1 FROM analitica.hecho_cita LIMIT 1")
         return True
     except Exception:
         return False
@@ -86,9 +99,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--warehouse",
         default=None,
-        help="Warehouse Parquet a conciliar contra el catálogo analitica.* "
-        "(falla si no hay tablas; nunca cae al oráculo). Si falta, valida "
-        "las consultas contra el control local, sin tocar el warehouse",
+        help="Directorio warehouse Parquet (ETL_WAREHOUSE_DIR); si falta, usa control",
     )
     args = parser.parse_args(argv)
 
@@ -132,11 +143,8 @@ def main(argv: list[str] | None = None) -> None:
 
     spark = None
     try:
-        if args.warehouse:
-            # Modo warehouse (CA6): se concilia el catálogo Hive real. Si el
-            # directorio o las tablas no están, es error de infraestructura:
-            # caer a las vistas del oráculo devolvería un ok falso (B-01).
-            warehouse = Path(args.warehouse)
+        warehouse = Path(args.warehouse) if args.warehouse else None
+        if warehouse is not None:
             if not warehouse.is_dir():
                 salida.imprimir(
                     {
@@ -147,35 +155,35 @@ def main(argv: list[str] | None = None) -> None:
                 )
                 salida.terminar(salida.EXIT_INFRA)
             spark = _spark_desde_warehouse(warehouse)
-            spark.sql("USE analitica")
             if not _tablas_listas(spark):
                 salida.imprimir(
                     {
                         "unidad": "indicadores",
                         "estado": "error",
-                        "detalle": f"warehouse sin tablas analitica.*: {warehouse}",
+                        "detalle": (
+                            "el warehouse no tiene analitica.hecho_cita; "
+                            "no se concilia contra el oráculo"
+                        ),
                     }
                 )
                 salida.terminar(salida.EXIT_INFRA)
+            base = "analitica"
         else:
-            # Modo control local: valida las consultas Spark SQL contra el
-            # oráculo. No es evidencia del warehouse; para eso, --warehouse.
+            # Modo control explícito (sin --warehouse): vistas del oráculo.
             spark = _spark_local()
-            if not _tablas_listas(spark):
-                publicar_control(spark)
+            publicar_control(spark)
+            base = ""
 
-        codigo, fallos = conciliar(spark, esperado)
-        detalle = "; ".join(fallos[:5])
+        codigo, fallos = conciliar(spark, esperado, base)
+        detalle = "; ".join(fallo[2] for fallo in fallos[:5])
         if len(fallos) > 5:
             detalle += f" (+{len(fallos) - 5} más)"
-        # Cada fallo empieza por «clinica mes …»: los periodos conciliados se
-        # cuentan por periodo distinto, no por fallo suelto (m-08).
-        periodos_fallidos = len({tuple(f.split(" ")[:2]) for f in fallos})
+        periodos_fallidos = {(clinica, mes) for clinica, mes, _ in fallos}
         salida.imprimir(
             {
                 "unidad": "indicadores",
                 "periodos": n_periodos,
-                "conciliados": n_periodos - periodos_fallidos,
+                "conciliados": n_periodos - len(periodos_fallidos),
                 "discrepancias": len(fallos),
                 "estado": "ok" if codigo == 0 else "discrepancia",
                 "detalle": detalle,

@@ -157,6 +157,54 @@ class CatalogoHiveSpark(unittest.TestCase):
                 finally:
                     segunda.stop()
 
+    def test_E2_7_ddl_corrige_location_previa_de_fixture(self):
+        """I-02: `CREATE IF NOT EXISTS` no basta si la tabla apunta a otra ruta."""
+        from jobs.publicacion import publicar
+        from jobs.transformacion import procesar
+
+        with tempfile.TemporaryDirectory(dir=ETAPA2) as temporal:
+            raiz = Path(temporal)
+            rutas = Rutas(
+                raw=raiz / "raw",
+                warehouse=raiz / "warehouse",
+                estado=raiz / "estado",
+            )
+            datos = spark_comun.sesion_prueba("catalogo-location")
+            try:
+                historico, _ = proc._escribir_dos_lotes(datos, rutas)
+                procesar.procesar_lote(historico, rutas, datos)
+                publicar.publicar_lote(historico, rutas, datos)
+            finally:
+                datos.stop()
+
+            with mock.patch.dict(
+                os.environ,
+                {"ETL_METASTORE_DIR": str(raiz / "metastore"), "HIVE_METASTORE_URI": ""},
+            ):
+                spark = spark_comun.sesion_desde_warehouse(
+                    rutas.warehouse, "catalogo-location-1"
+                )
+                try:
+                    ajeno = Rutas(
+                        raw=raiz / "raw",
+                        warehouse=raiz / "layout-fixture",
+                        estado=raiz / "estado",
+                    )
+                    for tabla in registrar.TABLAS:
+                        (ajeno.warehouse / tabla).mkdir(parents=True, exist_ok=True)
+                    registrar.aplicar_ddl(spark, ajeno)
+                    self.assertIn(
+                        str(ajeno.warehouse / "hecho_cita"),
+                        spark.sql("SHOW CREATE TABLE analitica.hecho_cita").first()[0],
+                    )
+
+                    registrar.registrar(rutas, spark)
+                    ddl = spark.sql("SHOW CREATE TABLE analitica.hecho_cita").first()[0]
+                    self.assertIn(str(rutas.warehouse / "hecho_cita"), ddl)
+                    self.assertNotIn(str(ajeno.warehouse / "hecho_cita"), ddl)
+                finally:
+                    spark.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

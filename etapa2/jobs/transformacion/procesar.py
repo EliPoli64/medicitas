@@ -166,6 +166,15 @@ def _guardar_preparado(
 
 
 def procesar_lote(lote_id: str, rutas: Rutas, spark: SparkSession) -> salida.Resultado:
+    """Req: E2-4/E2-5/E2-8 — prepara un lote validado, deduplicado y con dimensiones.
+
+    No lee un warehouse con publicación pendiente: dos CLI en paralelo no deben
+    preparar contra una capa a medio publicar (m-05).
+    """
+    if spark_comun.publicacion_pendiente(rutas.warehouse):
+        raise RuntimeError(
+            "warehouse bloqueado: hay una publicación pendiente; reintente publicar"
+        )
     """Req: E2-4 — aplica el mismo camino a carga histórica e incremental."""
     tablas = _leer_fuentes(lote_id, rutas, spark)
     citas = tablas["citas"]

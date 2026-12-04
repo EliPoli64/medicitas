@@ -1,0 +1,15 @@
+{
+  "rol": "clinica_centro",
+  "clinica_id": "clinica-centro",
+  "reglas": [
+    {"dataset": "hecho_cita", "clause": "clinica_id='clinica-centro'", "acceso": false},
+    {"dataset": "dim_clinica", "clause": "clinica_id='clinica-centro'", "acceso": false},
+    {"dataset": "dim_servicio", "clause": "clinica_id='clinica-centro'", "acceso": false},
+    {"dataset": "dim_profesional", "clause": "clinica_id='clinica-centro'", "acceso": false},
+    {"dataset": "ind_conteo", "clause": "clinica_id='clinica-centro'", "acceso": true},
+    {"dataset": "ind_ausentismo", "clause": "clinica_id='clinica-centro'", "acceso": true},
+    {"dataset": "ind_cancelacion", "clause": "clinica_id='clinica-centro'", "acceso": true},
+    {"dataset": "ind_anticipacion", "clause": "clinica_id='clinica-centro'", "acceso": true},
+    {"dataset": "ind_ultima_carga", "clause": "clinica_id='clinica-centro'", "acceso": true}
+  ]
+}

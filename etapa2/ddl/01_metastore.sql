@@ -80,3 +80,15 @@ CREATE EXTERNAL TABLE IF NOT EXISTS analitica.ultima_carga (
 )
 STORED AS PARQUET
 LOCATION '${ETL_WAREHOUSE_DIR}/ultima_carga';
+
+-- Barrera de publicación (E2-8/CA4): 'pendiente' mientras se reescriben
+-- dimensiones y particiones; 'completo' al terminar. Los datasets virtuales
+-- de Superset exigen 'completo' y fallan en vez de servir mezclas.
+CREATE EXTERNAL TABLE IF NOT EXISTS analitica.estado_publicacion (
+  estado string,
+  publicacion_id string,
+  generacion bigint,
+  actualizado_en timestamp
+)
+STORED AS PARQUET
+LOCATION '${ETL_WAREHOUSE_DIR}/estado_publicacion';

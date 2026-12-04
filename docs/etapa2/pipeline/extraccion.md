@@ -10,7 +10,7 @@ y `api/internal/platform/postgres/origen_etl_integration_test.go`.
 |-----|----------|--------|
 | E2-1 | Cada cambio de negocio sube `"Cita"."version"` en la misma transacción; ninguna columna clínica sale del OLTP | `TestE2_1_VersionAvanzaConCadaCambio`, `TestE2_1_VersionNoSeInventaAlInsertar`, `test_E2_10_ninguna_columna_es_de_paciente_ni_de_nota` |
 | E2-2 | La ventana se pide por `(actualizadoEn, id)` con el corte tomado bajo candado; no pierde cambios ni repite filas | `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo`, `test_E2_2_empate_de_marca_no_pierde_la_segunda_fila` |
-| E2-3 | Un lote a medias no se lee; el punto de control avanza solo tras verificar el lote | `test_E2_3_*` |
+| E2-3 | Un lote a medias no se lee; el punto de control avanza solo tras verificar el lote; la extracción real deja manifiesto completo | `test_E2_3_*` |
 
 ## 2. Por qué este corte
 
@@ -85,17 +85,65 @@ ETL_DB_DSN=postgres://medicitas_etl:<clave>@localhost:5432/medicitas \
 ETL_RAW_DIR=/tmp/raw ETL_WAREHOUSE_DIR=/tmp/wh \
 python -m jobs.extraccion.extraer
 
-# reprocesar una ventana concreta
+# reprocesar una ventana concreta (extremos ISO 8601 con zona)
 python -m jobs.extraccion.extraer --desde 2026-11-01T00:00:00Z
+python -m jobs.extraccion.extraer \
+  --desde 2026-11-01T00:00:00Z --hasta 2026-12-01T00:00:00Z
+
+# el lote se nombra solo con el corte; "auto" equivale a omitir --lote
+python -m jobs.extraccion.extraer --lote auto
 ```
+
+- `--hasta` se acota al reloj que devuelve la base con el candado tomado: si se
+  pide una fecha futura, el lote llega hasta el corte real y la línea JSON lo
+  indica en `detalle`. Un `--desde`/`--hasta` invertido o sin zona sale con
+  código `2` (validación), no con `3`.
+- `--lote` admite letras, números, `.`, `_` y `-`; no puede contener `/` ni
+  `..` (evita escribir fuera de `lotes/`). `auto` o vacío usan el identificador
+  determinista del corte.
+- El punto de control avanza al máximo real leído, no al `--hasta` pedido.
+- `--lote X` sobre un lote ya completo no vuelve a extraer ni lo borra: el DAG
+  lo reutiliza para reprocesar. `--rehacer` fuerza la relectura.
+- Una corrida programada (sin `--desde`/`--hasta`) primero aplica cualquier lote
+  completo no publicado cuyo corte no esté detrás del punto de control; así un
+  fallo entre extraer y publicar no deja el lote huérfano.
+- Para una prueba aislada, fija **las tres** rutas: `ETL_RAW_DIR`,
+  `ETL_WAREHOUSE_DIR` y `ETL_ESTADO_DIR`. El Compose fija la última en
+  `/data/warehouse/_estado`; si solo cambias el warehouse, el checkpoint se
+  escribe en el volumen compartido.
 
 ## 7. Límites y lo no verificado
 
-- **No verificado sin la pila de Etapa 2 (E0-5):** escribir los Parquet con
-  Spark, el candado JDBC real y la lectura con el driver. La lógica que decide
-  qué leer, qué escribir y cuándo avanzar está probada sin Spark (32 pruebas).
+- **Verificado con la pila (2026-12-03):** escritura de Parquet con Spark, candado
+  JDBC real, lectura con el driver y manifiesto completo; la extracción real leyó
+  269 citas y quedó como `test_E2_3_extraccion_real_*` (con `E2_INFRA=1`). La
+  lógica sin Spark está probada en `test_extraccion.py`.
+- Lo que sigue sin verificar es la corrida completa del DAG con transformación y
+  publicación (CR-6/CR-7 + MA-6), fuera del tramo de Elías.
 - La pausa de escritura dura lo que tarde la lectura de las cuatro fuentes; con
   volúmenes grandes conviene acotar la ventana (`--desde`) o extraer por tramos.
 - No hay CDC en caliente ni outbox: es extracción por lotes, como pide la spec.
 - La carga histórica usa el mismo camino con `corteDesde = null`; el corte
   inicial/incremental lo documenta B en `warehouse.md` (E2-4).
+
+## 8. Recorrido de un registro (R8)
+
+Ejemplo con una cita que la API crea y después cancela:
+
+1. La API escribe en `"Cita"` dentro de una transacción; la migración 08 sube
+   `"version"` (1 → 2) y `"actualizadoEn"` cambia.
+2. El extractor toma `LOCK TABLE "Cita" IN SHARE MODE`, fija
+   `hasta = clock_timestamp()` y pide la ventana
+   `(actualizadoEn, id) > cursor AND (actualizadoEn, id) <= (hasta, ffff…)`.
+   La cancelación entra en el lote aunque haya confirmado tarde.
+3. La fila queda en `citas.parquet`; el lote se cierra con `_MANIFEST.json`
+   (`filas`, `sha256`, `corteDesde/Hasta`) y el checkpoint avanza al máximo real
+   leído, no al `hasta` pedido.
+4. Cristian valida y deduplica por `(clinica_id, cita_id, version)`, publica
+   `hecho_cita` con `version_aplicada = 2`; Matías cuenta ese estado en el
+   indicador. El recorrido se explica leyendo solo este documento y los
+   contratos E0; no hace falta tocar sus módulos.
+
+Lo que defiende Elías: el corte no pierde confirmaciones tardías, el manifiesto
+es el contrato del lote y el checkpoint es independiente del estado de
+publicación.

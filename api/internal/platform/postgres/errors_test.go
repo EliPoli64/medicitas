@@ -1,24 +1,24 @@
 package postgres
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Etapa 1 (concurrencia): un deadlock (40P01) o un fallo de serialización
-// (40001) es un conflicto reintentable, no un error interno.
-func TestConflicto_DeadlockYSerializacionSeReconocen(t *testing.T) {
-	deadlock := fmt.Errorf("insert: %w", &pgconn.PgError{Code: "40P01", Message: "deadlock detected"})
-	if !IsDeadlock(deadlock) {
-		t.Fatal("IsDeadlock(40P01) = false")
+// I-07: un deadlock o un fallo de serialización no puede terminar en 500.
+func TestI07_ConflictoTransitorioSeReconoce(t *testing.T) {
+	for _, codigo := range []string{"40P01", "40001"} {
+		t.Run(codigo, func(t *testing.T) {
+			err := fmt.Errorf("mutación: %w", &pgconn.PgError{Code: codigo})
+			if !IsTransientConflict(err) {
+				t.Fatalf("%s no se reconoció como conflicto transitorio", codigo)
+			}
+		})
 	}
-	serializacion := fmt.Errorf("insert: %w", &pgconn.PgError{Code: "40001", Message: "could not serialize access"})
-	if !IsSerializationFailure(serializacion) {
-		t.Fatal("IsSerializationFailure(40001) = false")
-	}
-	if IsDeadlock(fmt.Errorf("otro")) || IsSerializationFailure(fmt.Errorf("otro")) {
-		t.Fatal("un error sin PgError no es conflicto de concurrencia")
+	if IsTransientConflict(errors.New("otro error")) {
+		t.Fatal("un error común no es conflicto transitorio")
 	}
 }

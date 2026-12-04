@@ -2,10 +2,14 @@
 
 ## Cuatro indicadores (E2-9)
 
-Los gráficos del dashboard consumen las mismas consultas Spark SQL que viven en
-`etapa2/jobs/indicadores/consultas/`. Todos se filtran por **clínica** y **mes
-de la atención programada** (`inicio` en zona `America/Costa_Rica`), con
-desglose opcional por **profesional** y **servicio**.
+Los gráficos del dashboard reutilizan la **misma fórmula** que las consultas
+Spark SQL de `etapa2/jobs/indicadores/consultas/`, pero Superset guarda una
+copia embebida en `crear_dashboard.py` (`VIRTUALES`). No hay generación
+automática: `test_indicadores.py` valida las fórmulas del CLI y
+`test_superset_dashboard.py` los valores del tablero; si una cambia, hay que
+actualizar la otra. Todos se filtran por **clínica** y **mes de la atención
+programada** (`inicio` en zona `America/Costa_Rica`), con desglose opcional por
+**profesional** y **servicio**.
 
 ### a) Conteo por estado
 
@@ -79,12 +83,10 @@ la imagen. Reiniciar el contenedor vuelve a correr el bootstrap.
    `SUPERSET_ADMIN_PASSWORD`; defectos `admin`/`admin` solo en local). Si el
    usuario ya existe, el script **sigue** (idempotente).
 3. `superset init` — roles y permisos por defecto de FAB.
-4. [`crear_conexion.py`](../../../etapa2/superset/crear_conexion.py) — stub de base
-   Hive `analitica` en `/tmp/analitica` solo para que PyHive pueda hacer `USE`
-   en el primer arranque. La base real `analitica` (tablas E0-3 en
-   `/data/warehouse/<tabla>`) la crea y registra el pipeline (DDL + tarea
-   `registrar` del DAG); Superset solo lee por nombre. Conexión Superset
-   `analitica`: `hive://hive@spark-thrift:10000/analitica`.
+4. [`crear_conexion.py`](../../../etapa2/superset/crear_conexion.py) — conexión
+   Superset `analitica`: `hive://hive@spark-thrift:10000/analitica`. El catálogo
+   lo crea el pipeline real (`publicar` + `registrar`); el arranque no publica
+   fixtures (decisión D2).
 5. [`crear_dashboard.py`](../../../etapa2/superset/crear_dashboard.py) — datasets,
    cuatro gráficos, tarjeta de última carga y dashboard `indicadores`. Idempotente.
    Corre dentro del proceso (el gunicorn todavía no escucha), no por API REST.
@@ -127,6 +129,7 @@ dataset apunta al OLTP.
 | `hecho_cita`, `dim_clinica`, `dim_servicio`, `dim_profesional` | Físico | Tabla Hive. Columna `clinica_id` (U6). |
 | `dim_fecha` | Físico | Calendario compartido. **Sin** `clinica_id`: no llevará RLS de clínica. |
 | `ultima_carga` | Físico | Fila global de la carga. **Sin** `clinica_id`. |
+| `estado_publicacion` | Físico | Barrera `pendiente/completo`; los virtuales la exigen, no se expone como dataset. |
 | `ind_conteo`, `ind_ausentismo`, `ind_cancelacion`, `ind_anticipacion` | Virtual | SQL de `consultas/{a,b,c,d}.sql` **sin** `WHERE` de clínica ni mes. Grano profesional/servicio. Exponen `clinica_id`, `anio`, `mes`. |
 | `ind_ultima_carga` | Virtual | `ultima_carga` × `dim_clinica`, para que la tarjeta filtre por clínica y exponga `clinica_id`. |
 
@@ -172,6 +175,6 @@ los datasets se atan al nombre `analitica.*`, no a la ubicación física
 pipeline), no `fixture-control`.
 
 `publicar_fixture` queda solo como objeto de su propia prueba
-(`test_E2_7_fixture_en_metastore_en_sesion_nueva`) y ayuda del control;
-`etapa2-test` ya no lo usa para preparar el entorno: publica el control por el
-pipeline en su etapa de setup.
+(`test_E2_7_fixture_en_metastore_en_sesion_nueva`); exige `E2_SOLO_PRUEBAS=1`
+o `E2_INFRA=1`, y no forma parte de `etapa2-up` ni de los comandos operativos.
+`etapa2-test` publica el control por el pipeline real en su etapa de setup.
