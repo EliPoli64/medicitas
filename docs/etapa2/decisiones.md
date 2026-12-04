@@ -224,6 +224,27 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
   `publicar_fixture` bajo bandera) y verificar contra el warehouse.
 - **Evidencia:** `verificar.py`, `VerificadorCli` (`94f77b7`).
 
+### MA-D20 · Schedule y reintento demostrables sin esperar 24 h (R3)
+
+- **Escenario:** la rúbrica R3 Excelente pide ejecución programada y falla
+  con reintento observados, no solo `schedule="@daily"` y `retries=2` en el
+  archivo del DAG. Esperar el disparo diario real no cabe en la suite.
+- **Opciones:** (a) avanzar el reloj del contenedor; (b) DAG/task de demo
+  aparte; (c) crear un `DagRun` con `run_type=scheduled` sobre el DAG real y
+  una sonda fail-once en `verificar`.
+- **Decisión:** (c). La prueba
+  `test_E2_6_corrida_programada_reintenta_tras_falla` (`E2_AIRFLOW_R3=1`)
+  crea el DagRun programado, deja el upstream en `success` (no re-extrae) y
+  hace fallar `verificar` una vez vía marker
+  `/data/warehouse/_estado/e2_airflow_fail_once` (no-op sin marker).
+  `retry_delay=10s` para que la suite observe el segundo attempt.
+- **Por qué no las otras:** (a) rompe timestamps del OLTP/seed; (b) el
+  enunciado pide el DAG del proyecto, no un demo desvinculado.
+- **Qué da / qué quita:** evidencia ejecutable de `run_type=scheduled` +
+  `try_number>=2` en sqlite; no sustituye mirar 24 h de scheduler en prod.
+- **Evidencia:** `etl_medicitas.py`, `test_dag.py`,
+  `test_E2_6_corrida_programada_reintenta_tras_falla`.
+
 ## Frente EL — extracción (Elías)
 
 ### EL-D1 · Corte por keyset `(actualizadoEn, id)`, no por marca sola

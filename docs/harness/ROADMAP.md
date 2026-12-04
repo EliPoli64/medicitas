@@ -134,9 +134,10 @@ Tags `etapa1-v1.0` / `etapa2-v1.0` creados. Suite `etapa2-test` 2026-12-04:
 pausa en publicar+registrar (B-02); el reproceso `--lote` reutiliza el lote
 completo en vez de borrarlo y la corrida programada aplica antes los lotes
 huérfanos. Kill -9 del publicador y SCD2 desde el OLTP ya están en código
-(`test_E2_8_kill9_*`, `test_E2_5_scd2_desde_el_oltp`). Quedan fuera de código
-o solo configurados: disparo `@daily` observado en reloj real, y cambio de
-especialidad por endpoint de API (la prueba muta la BD).
+(`test_E2_8_kill9_*`, `test_E2_5_scd2_desde_el_oltp`). Schedule + reintento
+Airflow demostrados con DagRun `scheduled` y `try_number>=2`
+(`test_E2_6_corrida_programada_reintenta_tras_falla`, MA-D20). Queda fuera de
+código: cambio de especialidad por endpoint de API (la prueba muta la BD).
 
 ### Decisiones de diseño (cerradas)
 
@@ -160,7 +161,7 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-3 | Lotes crudos con manifiesto | Archivo incompleto no cuenta como lote | hecho (manifiesto, dedup entre ejecuciones y publicación en las corridas I-2) |
 | E2-4 | Carga histórica e incremental sin huecos | `test_E2_4_historica_mas_incremental_sin_huecos_ni_duplicados` con dos lotes reales del extractor | hecho (preparado y publicación visible en las corridas I-2) |
 | E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | hecho (CR-1…CR-7 + corrida Airflow real) |
-| E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | hecho: corrida completa en dos modos + CA2 (`test_E2_6_corrida_*`); el DAG se despausa al arrancar |
+| E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | hecho: corrida completa + CA2 + schedule/retry R3 (`test_E2_6_corrida_programada_reintenta_tras_falla`) |
 | E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva; `test_E2_7_claves_estables_entre_reconstrucciones`, `test_SCD2_*`, `test_E2_8_*` y `test_E2_7_catalogo_compartido_tras_reiniciar` | hecho: hechos publicados por CR registrados en el Metastore compartido (ubicación `/data/warehouse/<tabla>`) |
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` y `test_publicacion.py` | hecho (CR-5…CR-7 + CA2); `estado_publicacion` + pausa de Thrift (B-02/MA-D17); kill -9 real en `test_E2_8_kill9_*` |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | hecho sobre hechos del pipeline (`test_E2_9_*`); inspección visual **no verificada** |

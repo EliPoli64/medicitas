@@ -6,7 +6,9 @@ El código vive en [`etapa2/airflow/dags/etl_medicitas.py`](../../../etapa2/airf
 ## Cadena de tareas
 
 Programación `@daily`, `catchup=False`, `max_active_runs=1`, `retries=2` y
-`retry_delay` de 5 minutos (heredados por `default_args`).
+`retry_delay` de 10 s (heredados por `default_args`; MA-D20: delay corto para
+demostrar el reintento en `etapa2-test` sin esperar minutos). Schedule + retry
+reales: `test_E2_6_corrida_programada_reintenta_tras_falla` (`E2_AIRFLOW_R3=1`).
 
 | Tarea | CLI E0-4 (`python -m …`) |
 |-------|--------------------------|

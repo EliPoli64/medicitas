@@ -209,3 +209,9 @@ Síntoma: aplicar una migración con `Get-Content … | docker compose exec -T d
 Causa: PowerShell maltrata el SQL al tubearlo (comillas/encoding); `psql` recibe basura o nada útil.
 Arreglo: `docker cp archivo.sql medicitas-db-1:/tmp/x.sql` y `psql -f /tmp/x.sql`.
 Guard: nunca pipedear SQL desde PowerShell hacia `psql` del contenedor.
+
+## 2026-12-04 — `python -c` vía docker.sock + TTY rompe comillas SQL
+Síntoma: el poll de un DagRun no veía `success` aunque sqlite ya lo tenía; o parseaba dígitos basura.
+Causa: comillas escapadas en `python -c` dentro del exec por socket; la salida TTY mezcla ruido.
+Arreglo: escribir el script en base64 a `/tmp/*.py` en el contenedor airflow y ejecutarlo; anclar el assert a `TI success N`.
+Guard: para consultas sqlite/Airflow desde `_Docker.ejecutar`, preferir archivo; no pelear comillas en `-c`.
