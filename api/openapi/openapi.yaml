@@ -445,8 +445,13 @@ paths:
   /profesionales/{id}:
     patch:
       tags: [Catalogo]
-      summary: Activar o desactivar profesional (RF4)
-      description: "**Permiso:** solo `adm-clinica` (`GestionCatalogo`)."
+      summary: Actualizar profesional (RF4)
+      description: |
+        **Permiso:** solo `adm-clinica` (`GestionCatalogo`).
+
+        Cambia `activo` y/o `especialidadId`. Al cambiar la especialidad se
+        eliminan las asociaciones a servicios de la especialidad anterior; las
+        citas ya creadas conservan su servicio histórico.
       parameters:
         - $ref: "#/components/parameters/Id"
       requestBody:
@@ -457,6 +462,7 @@ paths:
               type: object
               properties:
                 activo: { type: boolean }
+                especialidadId: { type: string, format: uuid }
       responses:
         "200":
           description: Profesional actualizado
@@ -467,6 +473,8 @@ paths:
                 properties:
                   clinicaIdentificador: { type: string }
                   profesional: { $ref: "#/components/schemas/Profesional" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 

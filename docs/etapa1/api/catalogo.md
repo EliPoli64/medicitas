@@ -81,12 +81,26 @@ Profesionales de la clínica con sus servicios habilitados.
 
 ## `PATCH /profesionales/:id` (RF4)
 
-Cambia `activo` (baja lógica).
+Cambia `activo` (baja lógica) y/o `especialidadId`. Debe venir al menos uno.
+
+**Entrada:**
+
+```json
+{ "activo": true, "especialidadId": "…" }
+```
+
+Al cambiar la especialidad se eliminan las asociaciones a servicios que
+dejaban de corresponder; las que ya coinciden se conservan. Las citas creadas
+antes del cambio mantienen su servicio y su especialidad histórica (SCD2).
 
 | Código | Cuándo |
 |--------|--------|
 | `200` | Profesional actualizado |
+| `400` | Cuerpo vacío, `especialidadId` vacío o especialidad inexistente/inactiva |
 | `404` | El profesional no pertenece a la clínica |
+
+> Un cambio de estado, de especialidad o de servicios habilitados invalida la
+> caché de disponibilidad del profesional (I8).
 
 ## `PUT /profesionales/:id/servicios` (RF4)
 

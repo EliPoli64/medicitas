@@ -127,7 +127,7 @@ REDIS_ADDR=localhost:6379 REDIS_DB=15 \
 
 | Prueba | Tipo | Qué verifica |
 |--------|------|--------------|
-| `TestIntegrationRF2aRF4Catalogo` | Integración | `POST /profesionales`, `PUT /profesionales/:id/servicios`, validación de especialidad |
+| `TestIntegrationRF2aRF4Catalogo` | Integración | `POST /profesionales`, `PATCH /profesionales/:id` (activo y `especialidadId`), `PUT /profesionales/:id/servicios`, validación de especialidad |
 | `TestAgendaVersionRF4CambioEstadoProfesional` | Integración | `AgendaVersion` se incrementa al activar/desactivar un profesional |
 | `TestAgendaVersionRF4CambioServiciosHabilitados` | Integración | `AgendaVersion` se incrementa al cambiar los servicios habilitados |
 | Fase 3 de `e2e-smoke.sh` | E2E | Habilitar servicio en profesional; validación de rol profesional |
