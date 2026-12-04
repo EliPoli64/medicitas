@@ -134,8 +134,11 @@ Tags `etapa1-v1.0` / `etapa2-v1.0` creados. Suite `etapa2-test` 2026-12-04:
 Thrift se pausa en publicar+registrar (B-02); el reproceso `--lote` reutiliza
 el lote completo en vez de borrarlo. Kill -9 del publicador, SCD2 desde el
 OLTP y R3 (scheduler crea `scheduled__*` + `try_number>=2`) están en código.
-Queda fuera de código: cambio de especialidad por endpoint de API (la prueba
-muta la BD); video MA-8 e inspección visual de Superset (humanos).
+El cambio de especialidad ya tiene endpoint (`PATCH /profesionales/:id` con
+`especialidadId`) y prueba de integración en `catalog_integration_test.go`; la
+prueba SCD2 del pipeline aún muta la BD directamente, pero el endpoint ya está
+cubierto por el catálogo. Quedan video MA-8 e inspección visual de Superset
+(humanos).
 
 ### Decisiones de diseño (cerradas)
 

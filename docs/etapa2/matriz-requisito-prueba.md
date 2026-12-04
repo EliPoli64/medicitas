@@ -18,7 +18,7 @@ resultado de `./scripts/gate.sh` / `./scripts/etapa2-test.sh`.
 | E2-10 | Aislamiento y privacidad | `TestE2_10_RolEtlLeeSoloLoAnalitico`, `test_E2_10_*` | RLS Superset, privilegios por columna (migración 11), caché apagada | Hecho; probado sobre control y sobre el pipeline |
 | E2-11 | `docker compose up --build -d` único | `test_E2_11_*`, checklist CA1 | `docker-compose.yml`, `scripts/etapa2-up.sh` | Hecho; CA1 repetido 2026-12-04 con volúmenes `mc_ca1_*` vacíos |
 | E2-12 | Optimización medida | `scripts/etapa2-bench.sh`, `benchmark.py` | `docs/etapa2/rendimiento/informe.md` (5 000 000 hechos, 5 corridas) | Hecho; medición sobre vistas Parquet equivalentes, no sobre el catálogo |
-| SCD2 | Historia de profesional | `test_SCD2_*`, `test_E2_7_*`, `test_E2_5_scd2_desde_el_oltp` | `scd2.py`; cambio real en OLTP vía JDBC + dos corridas del DAG | Hecho (sin endpoint de API; mutación de prueba en BD) |
+| SCD2 | Historia de profesional | `test_SCD2_*`, `test_E2_7_*`, `test_E2_5_scd2_desde_el_oltp` | `scd2.py`; `PATCH /profesionales/:id` con `especialidadId` (`catalog_integration_test.go`) y cambio real en OLTP + dos corridas del DAG | Hecho (endpoint + mutación directa en la prueba del pipeline) |
 | CA1 | Instalación limpia y persistencia | Checklist `docs/etapa2/guia.md` § CA1, `test_E2_11_*` | Proyecto `mc_ca1` 2026-12-04: up limpio, carga, DAG, reinicio, `analitica` + dashboard 200 | Hecho |
 | CA2 | API → DAG → warehouse | `test_CA2_recorrido_api_a_warehouse` | `etapa2-test` (`E2_CA2=1`) | Hecho |
 | CA3 | Lote repetido no duplica | `test_E2_3_lote_repetido_no_duplica`, `test_E2_8_publicacion_completa_repetible_y_conciliada` | `dedup.py`, `publicar.py` | Hecho |

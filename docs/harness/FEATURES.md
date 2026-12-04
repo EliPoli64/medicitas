@@ -11,6 +11,8 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   `docs/etapa1/diccionario-datos.md`, diagramas en `docs/etapa1/diagramas/`.
 - RF17 y ownership «solo propio»: matriz en `permisos` ∩ roles del JWT ∩ `Usuario.rolCodigo`
   (I5: clínica desde BD, no del token).
+- RF4: `PATCH /profesionales/:id` acepta `especialidadId`; limpia los servicios
+  incompatibles y las citas ya creadas conservan su servicio histórico (SCD2).
 - JWT: `azp`/`aud` = `KC_CLIENT_ID`; JWKS en caché expira y falla cerrado si el refresh falla.
 - RF1/RF2: service account `api-admin` (`client_credentials`, solo `manage-users` +
   `view-realm` en `realm-management`); cliente OIDC `api` con URIs explícitas (sin `*` en
@@ -182,3 +184,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-03 | Revisión externa: conciliación real, barrera de publicación y seguridad | E2-8, E2-9, E2-10, CA4, CA6 | `test_E2_9_warehouse_*`, `test_E2_8_publicacion_interrumpida_*`, privilegios por columna, `test_dag`, gate | (este commit) |
 | 2026-12-04 | Cierre revisión: B-02 Thrift, I-05 claves, m-02/m-07, kill-9, SCD2 OLTP, ADR | E2-8, E2-10, CA4, SCD2 | `lectura_externa`, `ClavesEjemploRechazadas`, `TestM07_*`, `test_E2_8_kill9_*`, `test_E2_5_scd2_*` | `37438d2`+docs |
 | 2026-12-04 | R3 Airflow: scheduler crea `scheduled__*` + retry (`try_number>=2`) | E2-6, R3 | `test_E2_6_corrida_programada_reintenta_tras_falla`, MA-D20 | `2f7c0a0`, `f3c5e49` |
+| 2026-12-04 | RF4: cambio de especialidad por `PATCH /profesionales/:id` | RF4, SCD2 | `TestUpdateProfesionalEspecialidad`, `TestUpdateProfesionalSinCampos400`, `TestIntegrationRF2aRF4Catalogo` | (este commit) |
