@@ -127,7 +127,8 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 
 - Revisión externa 2026-12-03 (fixes): `verificar --warehouse` califica
   `analitica.*` y falla si no hay tablas (sin fallback al oráculo); reproceso
-  `--lote` reutiliza el lote completo; `registrar` corrige `LOCATION`; clave ETL
+  `--lote` reutiliza el lote completo y una corrida programada aplica antes los
+  lotes huérfanos; `registrar` corrige `LOCATION`; clave ETL
   con privilegios por columna (migración 11); `estado_publicacion` + filtro
   `estado='completo'` en los datasets de Superset; consolas en loopback; deadlock
   `40P01`/`40001` → 409; `--semilla` en el benchmark; matriz E2/SCD2/CA completa

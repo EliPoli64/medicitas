@@ -131,8 +131,9 @@ instalación limpia con volúmenes nuevos; MA-8 (video/defensa y tags). La
 conciliación (`verificar --warehouse`) ya lee `analitica.*` y falla si no
 existe; la publicación expone `analitica.estado_publicacion` para que los
 datasets de Superset no sirvan mezclas; el reproceso `--lote` reutiliza el lote
-completo en vez de borrarlo. Quedan fuera de código: interrupción real con
-`kill -9`, disparo programado esperado y cambio de especialidad por API.
+completo en vez de borrarlo y la corrida programada aplica antes los lotes
+huérfanos. Quedan fuera de código: interrupción real con `kill -9`, disparo
+programado esperado y cambio de especialidad por API.
 
 ### Decisiones de diseño (cerradas)
 

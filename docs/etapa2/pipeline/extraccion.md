@@ -102,6 +102,11 @@ python -m jobs.extraccion.extraer --lote auto
   `..` (evita escribir fuera de `lotes/`). `auto` o vacío usan el identificador
   determinista del corte.
 - El punto de control avanza al máximo real leído, no al `--hasta` pedido.
+- `--lote X` sobre un lote ya completo no vuelve a extraer ni lo borra: el DAG
+  lo reutiliza para reprocesar. `--rehacer` fuerza la relectura.
+- Una corrida programada (sin `--desde`/`--hasta`) primero aplica cualquier lote
+  completo no publicado cuyo corte no esté detrás del punto de control; así un
+  fallo entre extraer y publicar no deja el lote huérfano.
 - Para una prueba aislada, fija **las tres** rutas: `ETL_RAW_DIR`,
   `ETL_WAREHOUSE_DIR` y `ETL_ESTADO_DIR`. El Compose fija la última en
   `/data/warehouse/_estado`; si solo cambias el warehouse, el checkpoint se
