@@ -43,14 +43,17 @@ Jobs (igual en ambos):
 docker compose --profile etl run --rm spark \
   python -m jobs.extraccion.extraer --lote auto
 docker compose --profile etl run --rm spark \
-  python -m jobs.indicadores.verificar --esperado control/esperado.json
-docker compose --profile etl run --rm spark \
-  python -m jobs.indicadores.publicar_fixture
+  python -m jobs.indicadores.verificar --esperado control/esperado.json \
+  --warehouse /data/warehouse
 ```
 
-`etapa2-up` ejecuta `publicar_fixture` al final (idempotente; dos corridas = mismo
-catálogo). Materializa `analitica.*` en Metastore desde el oráculo del control
-(lote `fixture-control`), con Parquet bajo `/data/warehouse/analitica/`.
+`etapa2-up` solo levanta la pila y espera salud: **no** publica datos. El
+warehouse real se carga con el DAG (carga histórica y luego los incrementales;
+ver «Flujo recomendado»). `jobs.indicadores.publicar_fixture` es una ayuda
+exclusiva de pruebas (materializa el control como `analitica.*` desde el
+oráculo, con DROP de la base): está bloqueado salvo `E2_SOLO_PRUEBAS=1` y
+**nunca** debe correrse tras el DAG, porque reemplazaría los hechos del
+pipeline por el fixture.
 
 Prueba de la tarea `extraer` del DAG (Airflow real, no solo unittest):
 
@@ -98,10 +101,14 @@ las rutas `/data/raw` y `/data/warehouse`.
 
 ## Flujo recomendado (MA-1 / E2-11)
 
-1. `.\scripts\etapa2-up.ps1` (o `./scripts/etapa2-up.sh`): un `docker compose up --build -d`,
-   espera de salud y `publicar_fixture`.
-2. `.\scripts\etapa2-test.ps1`: republica el fixture (idempotente) y corre 76 pruebas con
-   `E2_INFRA=1` (infra, dashboard, aislamiento sin `skip`).
+1. `.\scripts\etapa2-up.ps1` (o `./scripts/etapa2-up.sh`): un `docker compose up --build -d`
+   y espera de salud de cada servicio.
+2. Carga inicial: disparar el DAG `etl_medicitas` (histórico con `desde` y luego
+   las corridas incrementales); comprobación por Thrift (`SHOW TABLES IN analitica`)
+   y dashboard en Superset.
+3. `.\scripts\etapa2-test.ps1`: publica el control **por el pipeline** y corre la
+   suite completa con `E2_INFRA=1` (infra, dashboard, aislamiento sin `skip`),
+   más las etapas de DAG real y CA2.
 
 ## CA1 · Instalación limpia y persistencia (E2-11)
 
@@ -112,9 +119,9 @@ Proyecto Compose **aparte** (`COMPOSE_PROJECT_NAME=mc_ca1`, puertos alternos en 
 |------|------------------------|-----------|
 | 1 | `docker compose --env-file %TEMP%\mc_ca1.env -p mc_ca1 up --build -d` | OK (2026-12-02) |
 | 2 | `curl -fsS http://localhost:8090/health` (Etapa 1) | `{"status":"OK"}` |
-| 3 | `publicar_fixture` + Thrift `SHOW DATABASES` incluye `analitica` | OK |
+| 3 | DAG histórico + Thrift `SHOW DATABASES` incluye `analitica` | OK |
 | 4 | `http://localhost:8089/health` + API dashboard slug `indicadores` | OK (HTTP 200) |
 | 5 | `docker compose -p mc_ca1 restart spark-thrift hive-metastore superset` | OK |
 | 6 | Tras reinicio: `analitica` en metastore + health + dashboard 200 | OK |
 
-**Firmado:** Matías · **2026-12-02** · env temporal `%TEMP%\mc_ca1.env` (puertos 8090/6777/8089/10001/5440/6380/8082); volúmenes `mc_ca1_*`; sin `down -v` sobre `medicitas_*`.
+**Firmado:** Matías · **2026-12-02** · env temporal `%TEMP%\mc_ca1.env` (puertos 8090/6777/8089/10001/5440/6380/8082); volúmenes `mc_ca1_*`; sin `down -v` sobre `medicitas_*`. **Nota (2026-12-03):** el paso 3 original usaba `publicar_fixture`; el procedimiento vigente es el DAG histórico (B-04 de la revisión crítica).

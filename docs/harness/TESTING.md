@@ -54,8 +54,8 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   `etapa2-up` o con la pila ya arriba):
   - `test_infraestructura.py`: metastore persistente (E2-11), Thrift por nombre (E2-7),
     Superset bootstrap y conexión Thrift (E2-11).
-  - `test_superset_dashboard.py`: estructura del dashboard (host) y datos vs control con fixture
-    (E2-9, requiere `publicar_fixture`).
+  - `test_superset_dashboard.py`: estructura del dashboard (host) y datos vs control
+    publicado por el pipeline (E2-9).
   - `test_aislamiento.py`: seis casos E2-10 / CA7 (RLS, parámetros, caché apagada).
   - `test_indicadores.test_E2_7_fixture_en_metastore_en_sesion_nueva`: catálogo `analitica.*`.
   El gate del host (`unittest` sin Docker) **no** ejecuta estos casos; cuenta solo el oráculo

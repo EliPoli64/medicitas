@@ -81,9 +81,10 @@ la imagen. Reiniciar el contenedor vuelve a correr el bootstrap.
 3. `superset init` — roles y permisos por defecto de FAB.
 4. [`crear_conexion.py`](../../../etapa2/superset/crear_conexion.py) — stub de base
    Hive `analitica` en `/tmp/analitica` solo para que PyHive pueda hacer `USE`
-   en el primer arranque. Tras `etapa2-up`, `publicar_fixture` **recrea**
-   `analitica` con `LOCATION` en `/data/warehouse/analitica` y las tablas E0-3.
-   Conexión Superset `analitica`: `hive://hive@spark-thrift:10000/analitica`.
+   en el primer arranque. La base real `analitica` (tablas E0-3 en
+   `/data/warehouse/<tabla>`) la crea y registra el pipeline (DDL + tarea
+   `registrar` del DAG); Superset solo lee por nombre. Conexión Superset
+   `analitica`: `hive://hive@spark-thrift:10000/analitica`.
 5. [`crear_dashboard.py`](../../../etapa2/superset/crear_dashboard.py) — datasets,
    cuatro gráficos, tarjeta de última carga y dashboard `indicadores`. Idempotente.
    Corre dentro del proceso (el gunicorn todavía no escucha), no por API REST.

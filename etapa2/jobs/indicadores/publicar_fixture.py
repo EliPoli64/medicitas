@@ -1,6 +1,12 @@
-"""Materializa el fixture E0-3 en el Metastore (sustituto hasta el DAG real)."""
+"""Materializa el fixture E0-3 en el Metastore (sustituto hasta el DAG real).
+
+Ayuda exclusiva de pruebas: hace DROP DATABASE analitica CASCADE y recrea
+el catálogo desde el oráculo, así que destruiría el warehouse del pipeline
+si se corriera tras el DAG. El CLI exige E2_SOLO_PRUEBAS=1 (B-04).
+"""
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -179,6 +185,16 @@ def publicar(spark: SparkSession, rutas: Rutas) -> salida.Resultado:
 
 
 def main() -> None:
+    if os.environ.get("E2_SOLO_PRUEBAS") != "1":
+        salida.imprimir(
+            {
+                "unidad": "publicacion_fixture",
+                "estado": "error",
+                "detalle": "publicar_fixture es ayuda de pruebas y exige "
+                "E2_SOLO_PRUEBAS=1; el warehouse real se carga con el DAG",
+            }
+        )
+        salida.terminar(salida.EXIT_INFRA)
     rutas = Rutas.desde_entorno()
     rutas.preparar()
     spark = sesion_desde_warehouse(rutas.warehouse, app="medicitas-publicar-fixture")

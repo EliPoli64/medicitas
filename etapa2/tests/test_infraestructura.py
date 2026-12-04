@@ -507,6 +507,7 @@ class CatalogoCompartidoE27(unittest.TestCase):
         proc = subprocess.run(
             [sys.executable, "-m", "jobs.indicadores.publicar_fixture"],
             check=False, capture_output=True, text=True, cwd="/opt/etapa2",
+            env={**os.environ, "E2_SOLO_PRUEBAS": "1"},
         )
         if proc.returncode != 0:
             detalle = ((proc.stderr or "") + (proc.stdout or "")).strip()

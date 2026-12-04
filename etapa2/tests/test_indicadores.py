@@ -238,6 +238,33 @@ class VerificarLeeWarehouseReal(unittest.TestCase):
                 self.assertEqual(self._conciliar(rutas.warehouse), 0)
 
 
+@unittest.skipUnless(not _MOTIVO_SKIP, f"omitido: {', '.join(_MOTIVO_SKIP)}")
+class PublicarFixtureProtegido(unittest.TestCase):
+    """Req: E2-11 — publicar_fixture es ayuda de pruebas, no un paso operativo."""
+
+    def test_E2_11_publicar_fixture_sin_bandera_de_pruebas_se_rechaza(self):
+        from jobs.indicadores import publicar_fixture
+
+        with tempfile.TemporaryDirectory(dir=ETAPA2) as temporal:
+            raiz = Path(temporal)
+            # Todo a temporal: ni el warehouse ni el Metastore compartidos
+            # deben enterarse de esta corrida.
+            entorno = {
+                "E2_SOLO_PRUEBAS": "",
+                "ETL_RAW_DIR": str(raiz / "raw"),
+                "ETL_WAREHOUSE_DIR": str(raiz / "warehouse"),
+                "ETL_ESTADO_DIR": str(raiz / "estado"),
+                "ETL_METASTORE_DIR": str(raiz / "metastore"),
+                "HIVE_METASTORE_URI": "",
+            }
+            with unittest.mock.patch.dict(os.environ, entorno):
+                with contextlib.redirect_stdout(io.StringIO()) as capturada:
+                    with self.assertRaises(SystemExit) as ctx:
+                        publicar_fixture.main()
+        self.assertEqual(ctx.exception.code, 3)
+        self.assertIn("E2_SOLO_PRUEBAS", capturada.getvalue())
+
+
 class VerificadorCli(unittest.TestCase):
     """CLI concilia el control cuando hay Java y pyspark."""
 

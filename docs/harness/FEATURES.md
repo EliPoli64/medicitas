@@ -64,7 +64,8 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - Plan de reparto: [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) (frente C = Matías).
 - MA-1: vols `mc_raw`/`mc_warehouse`/`mc_metastore`/`mc_superset`, `etl-init`,
   metastore, `spark-thrift`, `airflow` y `superset` en un solo `docker compose up --build -d`.
-  Flujo: `scripts/etapa2-up.*` → `publicar_fixture` → `scripts/etapa2-test.*` (`E2_INFRA=1`).
+  Flujo: `scripts/etapa2-up.*` → DAG (carga histórica/incremental) → `scripts/etapa2-test.*` (`E2_INFRA=1`).
+  `publicar_fixture` es solo ayuda de pruebas (exige `E2_SOLO_PRUEBAS=1`; B-04).
   El job `spark` de extracción sigue en el perfil `etl`.
 - MA-2/MA-5/MA-7 (sobre **fixture provisional** `analitica.*`): Superset 4.1.4, dashboard
   `indicadores`, RLS por clínica (caché apagada). Matriz:
