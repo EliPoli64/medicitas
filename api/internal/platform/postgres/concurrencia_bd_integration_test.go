@@ -161,14 +161,18 @@ func TestMigraciones_05a07SeReaplicanSinError(t *testing.T) {
 	}
 }
 
-// Etapa 2: las migraciones 08–10 son idempotentes como 05-07. La 09 revoca
-// todo privilegio del rol; la 10 tiene que correr después para devolver MAINTAIN.
-func TestMigraciones_08a10SeReaplicanSinError(t *testing.T) {
+// Etapa 2: las migraciones 08–11 son idempotentes como 05-07. La 09 revoca
+// todo privilegio del rol; la 10 tiene que correr después para devolver
+// MAINTAIN y la 11 al final para dejar los privilegios por columna: si la
+// cadena se corta en la 10, el rol recupera el SELECT de tabla que la
+// prueba E2-10 prohíbe.
+func TestMigraciones_08a11SeReaplicanSinError(t *testing.T) {
 	db := env.OpenPostgres(t)
 	for _, f := range []string{
 		"08_version_cita.sql",
 		"09_rol_etl.sql",
 		"10_rol_etl_candado.sql",
+		"11_rol_etl_columnas.sql",
 	} {
 		sqlTxt, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "migrations", f))
 		if err != nil {
