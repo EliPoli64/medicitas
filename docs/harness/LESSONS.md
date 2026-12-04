@@ -173,3 +173,9 @@ Síntoma: los 3 tests de `test_infraestructura` que abren `/var/run/docker.sock`
 Causa: SELinux (Enforcing) y el mapeo de UID del contenedor: el root del contenedor no es el root del host y el socket es `root:docker 660`.
 Arreglo: rerun focalizado con `docker run --security-opt label=disable --group-add <gid del socket> -u 0:<gid>`, la red de Compose, los volúmenes y el socket montado. El resto de la suite no usa el socket.
 Guard: si `etapa2-test` reporta exactamente 3 errores en `test_infraestructura`, revisar el socket antes de declarar rojo el pipeline.
+
+## 2026-12-03 — CA2 consumía las citas del seed hasta agotarlas
+Síntoma: `test_CA2_recorrido_api_a_warehouse` falló con «1 not greater than or equal to 2»: quedaba una sola cita `reservada` de `clinica-norte` en el OLTP.
+Causa: cada corrida de CA2 cancela una cita y reprograma otra del seed; el seed trae 4 y es versionado (no se reaplica). Entre la corrida de I-4 y la de la revisión crítica, el pozo se secó. Además, descubrir el paciente por JDBC es imposible a propósito: el rol ETL no tiene SELECT sobre `Paciente` (E2-10).
+Arreglo: CA2 crea sus dos citas por la API al inicio (`POST /citas` probando agenda), descubre el paciente con `GET /pacientes` y solo usa JDBC para profesional/servicio (tablas que el ETL sí lee).
+Guard: ninguna prueba de recorrido depende de filas mutables del seed; lo que la prueba muta, la prueba lo crea.

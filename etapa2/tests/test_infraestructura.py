@@ -95,31 +95,39 @@ def _lotes_control() -> None:
         spark.stop()
 
 
-def _objetivo_ca2() -> None:
-    """Citas reservadas futuras de clinica-norte, leídas del OLTP por JDBC."""
+def _base_ca2() -> None:
+    """Datos base de clinica-norte para que CA2 cree sus propias citas.
+
+    Antes la prueba consumía las citas `reservada` del seed (un conjunto
+    finito: cada corrida cancelaba/reprogramaba dos y el pozo se secó).
+    Crearlas por la API es, además, lo que CA2 pide: «crear … desde la API».
+    """
     if str(Path(__file__).resolve().parents[1]) not in sys.path:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from jobs.comun import spark as spark_comun
 
-    spark = spark_comun.sesion("ca2-objetivo")
+    clinica = (
+        '(SELECT "id" FROM public."Clinica" '
+        "WHERE \"identificador\" = 'clinica-norte')"
+    )
+    spark = spark_comun.sesion("ca2-base")
     try:
-        consulta = (
-            'SELECT c."id" AS cita_id, c."version" AS version, c."inicio" AS inicio '
-            'FROM public."Cita" c JOIN public."Clinica" cl ON cl."id" = c."clinicaId" '
-            "WHERE cl.\"identificador\" = 'clinica-norte' AND c.\"estado\" = 'reservada' "
-            'ORDER BY c."inicio" DESC LIMIT 8'
-        )
-        filas = spark_comun.leer_jdbc(
-            spark, os.environ["ETL_DB_DSN"], consulta, "objetivo"
-        ).collect()
-        print(json.dumps([
-            {
-                "cita_id": str(f["cita_id"]),
-                "version": int(f["version"]),
-                "inicio": f["inicio"].isoformat(),
-            }
-            for f in filas
-        ]))
+        def ids(tabla: str, extra: str = "") -> list[str]:
+            filas = spark_comun.leer_jdbc(
+                spark,
+                os.environ["ETL_DB_DSN"],
+                f'SELECT "id" FROM public."{tabla}" '
+                f'WHERE "clinicaId" = {clinica} {extra} LIMIT 4',
+                tabla.lower(),
+            ).collect()
+            return [str(f["id"]) for f in filas]
+
+        # Sin Paciente: el rol ETL no puede leer esa tabla (E2-10); el
+        # paciente del recorrido se descubre por la API (GET /pacientes).
+        print(json.dumps({
+            "profesional_ids": ids("Profesional", 'AND "activo"'),
+            "servicio_ids": ids("Servicio", 'AND "activo"'),
+        }))
     finally:
         spark.stop()
 
@@ -133,8 +141,8 @@ def _cli(accion: str) -> None:
     if accion == "lotes-control":
         _lotes_control()
         return
-    if accion == "objetivo-ca2":
-        _objetivo_ca2()
+    if accion == "base-ca2":
+        _base_ca2()
         return
     spark = _sesion()
     try:
@@ -705,21 +713,30 @@ class CorridaCompletaE26(unittest.TestCase):
         "omitido: CA2 es etapa final de etapa2-test (E2_CA2=1)",
     )
     def test_CA2_recorrido_api_a_warehouse(self):
-        """CA2: cancelar/reprogramar por la API se refleja en el hecho."""
+        """CA2: crear/cancelar/reprogramar por la API se refleja en el hecho."""
         docker = _Docker()
         _esperar(lambda: docker.sano("airflow"), 240, "airflow no quedó sano")
         docker.ejecutar("airflow", ["airflow", "dags", "unpause", "etl_medicitas"], 120)
-        self._reset_universo(self._thrift())
-        self._correr_dag(docker, {"desde": "2020-01-01T00:00:00Z", "conciliar": False})
 
+        # Las dos citas del recorrido se crean por la API: depender de las
+        # `reservada` del seed agotó el conjunto (cada corrida consumía dos).
         proc = subprocess.run(
-            [sys.executable, str(Path(__file__).resolve()), "objetivo-ca2"],
+            [sys.executable, str(Path(__file__).resolve()), "base-ca2"],
             check=False, capture_output=True, text=True,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr[-2000:])
-        objetivos = json.loads(proc.stdout.strip().splitlines()[-1])
-        self.assertGreaterEqual(len(objetivos), 2, objetivos)
+        base = json.loads(proc.stdout.strip().splitlines()[-1])
+        api = "http://api:8080"
+        token = self._token_api()
+        estado, cuerpo = self._api("GET", f"{api}/pacientes", token, None)
+        self.assertEqual(estado, 200)
+        base["paciente_id"] = (cuerpo or {})["pacientes"][0]["id"]
+        objetivos = self._crear_citas_ca2(api, token, base)
+        self.assertEqual(len(objetivos), 2, "la API no aceptó dos citas futuras")
         para_cancelar, para_reprogramar = objetivos[0], objetivos[1]
+
+        self._reset_universo(self._thrift())
+        self._correr_dag(docker, {"desde": "2020-01-01T00:00:00Z", "conciliar": False})
 
         thrift = self._thrift()
         antes = thrift._sql(
@@ -728,8 +745,6 @@ class CorridaCompletaE26(unittest.TestCase):
         )
         self.assertIn("reservada", antes)
 
-        api = "http://api:8080"
-        token = self._token_api()
         estado, _ = self._api(
             "POST", f"{api}/citas/{para_cancelar['cita_id']}/cancelar", token,
             {"motivo": "prueba CA2"},
@@ -780,6 +795,44 @@ class CorridaCompletaE26(unittest.TestCase):
         )
         self.assertTrue(_campo(hija, str(nueva_id)), hija)
 
+    def _crear_citas_ca2(self, api: str, token: str, base: dict) -> list[dict]:
+        """Crea dos citas futuras por la API probando agenda hasta que acepte."""
+        from datetime import datetime, timedelta, timezone
+
+        creadas: list[dict] = []
+        intentos = 0
+        for profesional in base["profesional_ids"]:
+            for servicio in base["servicio_ids"]:
+                for dias in range(7, 22):
+                    for hora in (14, 15, 16, 19, 20):
+                        if len(creadas) >= 2 or intentos >= 400:
+                            return creadas
+                        intentos += 1
+                        inicio = (
+                            datetime.now(timezone.utc) + timedelta(days=dias)
+                        ).replace(hour=hora, minute=0, second=0, microsecond=0)
+                        estado, cuerpo = self._api(
+                            "POST", f"{api}/citas", token,
+                            {
+                                "pacienteId": base["paciente_id"],
+                                "profesionalId": profesional,
+                                "servicioId": servicio,
+                                "inicio": inicio.isoformat(),
+                            },
+                        )
+                        if estado == 201:
+                            cita = (cuerpo or {}).get("cita", {})
+                            creadas.append(
+                                {
+                                    "cita_id": cita["id"],
+                                    "version": 1,
+                                    "inicio": cita.get(
+                                        "inicio", inicio.isoformat()
+                                    ),
+                                }
+                            )
+        return creadas
+
     def _token_api(self) -> str:
         datos = urllib.parse.urlencode({
             "client_id": "api",
@@ -816,7 +869,7 @@ class CorridaCompletaE26(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    _ACCIONES = ("crear", "existe", "datos", "lotes-control", "objetivo-ca2")
+    _ACCIONES = ("crear", "existe", "datos", "lotes-control", "base-ca2")
     if len(sys.argv) == 2 and sys.argv[1] in _ACCIONES:
         _cli(sys.argv[1])
     else:
