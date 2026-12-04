@@ -133,8 +133,10 @@ Tags `etapa1-v1.0` / `etapa2-v1.0` creados. Suite `etapa2-test` 2026-12-04:
 --warehouse`) ya lee `analitica.*` y falla sin tablas ni oráculo; Thrift se
 pausa en publicar+registrar (B-02); el reproceso `--lote` reutiliza el lote
 completo en vez de borrarlo y la corrida programada aplica antes los lotes
-huérfanos. Quedan fuera de código: interrupción real con `kill -9`, disparo
-programado esperado y cambio de especialidad por API.
+huérfanos. Kill -9 del publicador y SCD2 desde el OLTP ya están en código
+(`test_E2_8_kill9_*`, `test_E2_5_scd2_desde_el_oltp`). Quedan fuera de código
+o solo configurados: disparo `@daily` observado en reloj real, y cambio de
+especialidad por endpoint de API (la prueba muta la BD).
 
 ### Decisiones de diseño (cerradas)
 

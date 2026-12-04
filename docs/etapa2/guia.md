@@ -80,9 +80,12 @@ docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore 
 
 ## Criterio rápido
 
-`etapa2-test` debe reportar `Ran 104 tests` y `OK` **sin** `skipped` en los
-`test_E2_9_*`, `test_E2_10_*` ni en `test_E2_7_*`.
-Si en el host Windows ves skips, estás fuera del contenedor.
+`etapa2-test` debe reportar del orden de `Ran 128 tests` y `OK` (**sin**
+`skipped` en los `test_E2_9_*`, `test_E2_10_*` ni en `test_E2_7_*`; algunos
+skips de entorno —p. ej. sin bash en un caso I-05— son tolerables). Las
+etapas finales (DAG real, CA2, SCD2 OLTP) van aparte y también deben quedar
+`OK`. Si en el host Windows ves muchos skips de Spark, estás fuera del
+contenedor.
 
 ## Versiones fijadas (mínimo propio)
 

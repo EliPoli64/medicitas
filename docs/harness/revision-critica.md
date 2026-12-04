@@ -1,10 +1,17 @@
 # Revisión crítica externa — MediCitas (Etapa 2, rama `olap-dev`)
 
+> **Snapshot histórico.** Este informe describe el commit `57fd9a3`
+> (2026-12-03), **antes** de los fixes de la revisión. Hallazgos B-01, B-02,
+> B-04, I-01…I-07, kill -9, SCD2 desde el OLTP, CA1 limpia y fail-closed de
+> claves **ya están cerrados** en `olap-dev` (ver matriz, ROADMAP y commits
+> posteriores a `03aa73b` / `37438d2` / `a3c02ad` / `1f1c790`). No usar este
+> documento como estado actual de entrega; sirve como bitácora del diagnóstico.
+
 - **Rama y commit revisados:** `olap-dev`, `57fd9a3` (`docs(etapa2): agrupa por tema pipeline, superset y rendimiento`, 2026-12-03).
 - **Inicio:** `git pull --ff-only` → `Already up to date`.
 - **Alcance:** contraste de `docs/etapa2/enunciado.md` y `docs/etapa1/enunciado.md` contra código, pruebas y comportamiento ejecutado. Los documentos del equipo (`ROADMAP.md`, `FEATURES.md`, `matriz-requisito-prueba.md`) se trataron como hipótesis, no como evidencia.
 - **Criterio:** «cumplido» exige código y prueba que ejercite ese código. Un nombre de prueba igual al requisito no bastó: se abrió la prueba.
-- Esta revisión **no modificó código**. El único archivo creado es este informe, sin commitear.
+- Esta revisión **no modificó código** en su corrida original. El informe quedó versionado después como evidencia del hallazgo.
 
 ## 1. Resumen ejecutivo
 
