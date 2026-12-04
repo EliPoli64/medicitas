@@ -81,3 +81,11 @@ docker compose --profile etl run --rm --no-deps \
   -v /var/run/docker.sock:/var/run/docker.sock \
   spark \
   python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_CA2_recorrido_api_a_warehouse -v
+
+echo "== etapa final: SCD2 desde el OLTP (E2-5, con E2_CA2=1) =="
+docker compose --profile etl run --rm --no-deps \
+  -e E2_INFRA=1 \
+  -e E2_CA2=1 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  spark \
+  python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_5_scd2_desde_el_oltp -v

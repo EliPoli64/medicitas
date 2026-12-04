@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -338,6 +339,77 @@ class PublicacionSpark(unittest.TestCase):
         self.assertEqual(registro.leer_generacion(self.rutas)["generacion"], 2)
         self.assertIn(
             incremental, registro.lotes_aplicados(self.rutas)
+        )
+
+    def test_E2_8_kill9_real_deja_pendiente_y_el_reintento_concilia(self):
+        """CA4 sin simulación: SIGKILL al proceso publicador a mitad de camino."""
+        historico, incremental = proc._escribir_dos_lotes(self.spark, self.rutas)
+        self.procesar.procesar_lote(historico, self.rutas, self.spark)
+        self._publicar(historico)
+        self.procesar.procesar_lote(incremental, self.rutas, self.spark)
+
+        entorno = os.environ.copy()
+        entorno.update(
+            ETL_RAW_DIR=str(self.rutas.raw),
+            ETL_WAREHOUSE_DIR=str(self.rutas.warehouse),
+            ETL_ESTADO_DIR=str(self.rutas.estado),
+            HIVE_METASTORE_URI="",
+        )
+        marcador = self.rutas.estado / registro.PENDIENTE
+        registro_salida = Path(self.temporal.name) / "kill9.log"
+        with registro_salida.open("wb") as salida:
+            proceso = subprocess.Popen(
+                [sys.executable, "-m", "jobs.publicacion.publicar",
+                 "--lote", incremental],
+                cwd=str(ETAPA2), env=entorno,
+                stdout=salida, stderr=subprocess.STDOUT,
+            )
+            try:
+                limite = time.time() + 600
+                while not marcador.exists():
+                    if proceso.poll() is not None:
+                        detalle = registro_salida.read_text(
+                            encoding="utf-8", errors="replace"
+                        )[-2000:]
+                        self.fail(
+                            "el publicador terminó antes de escribir el "
+                            f"marcador pendiente (salió {proceso.returncode}): "
+                            f"{detalle}"
+                        )
+                    if time.time() > limite:
+                        self.fail("el marcador pendiente nunca apareció")
+                    time.sleep(0.05)
+                proceso.kill()
+                codigo = proceso.wait(timeout=120)
+            finally:
+                if proceso.poll() is None:
+                    proceso.kill()
+        self.assertEqual(codigo, -9, "el proceso no murió por SIGKILL")
+        self.assertTrue(marcador.is_file())
+
+        with mock.patch.dict(
+            os.environ, {"ETL_ESTADO_DIR": str(self.rutas.estado)}
+        ):
+            with contextlib.redirect_stdout(io.StringIO()) as capturada:
+                with self.assertRaises(SystemExit) as bloqueo:
+                    self.verificar.main(
+                        [
+                            "--warehouse",
+                            str(self.rutas.warehouse),
+                            "--esperado",
+                            str(ETAPA2 / "control" / "esperado.json"),
+                        ]
+                    )
+        self.assertEqual(bloqueo.exception.code, 3)
+        self.assertIn("publicación pendiente", capturada.getvalue())
+
+        reintento = self._publicar(incremental)
+        self.assertEqual((reintento.aplicadas, reintento.particiones), (10, 2))
+        self.assertFalse(marcador.exists())
+        visible = self._visible()
+        self.assertEqual(visible.count(), 13)
+        self.assertEqual(
+            visible.select("clinica_id", "cita_id").distinct().count(), 13
         )
 
     def test_E0_4_cli_dry_run_y_rechazo_sin_cambios(self):

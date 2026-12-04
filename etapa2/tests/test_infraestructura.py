@@ -124,9 +124,11 @@ def _base_ca2() -> None:
 
         # Sin Paciente: el rol ETL no puede leer esa tabla (E2-10); el
         # paciente del recorrido se descubre por la API (GET /pacientes).
+        # Ojo: las consultas hablan el contrato E0-1 — "Servicio"."activo"
+        # no está en los privilegios por columna de la migración 11.
         print(json.dumps({
             "profesional_ids": ids("Profesional", 'AND "activo"'),
-            "servicio_ids": ids("Servicio", 'AND "activo"'),
+            "servicio_ids": ids("Servicio"),
         }))
     finally:
         spark.stop()
@@ -359,6 +361,18 @@ def _campo(salida: str, valor: str) -> bool:
         if valor in limpia.split():
             return True
     return False
+
+
+def _contiene(salida: str, valor: str) -> bool:
+    """Como ``_campo``, pero para valores con espacios (nombres).
+
+    Beeline puede partir un nombre largo en varias líneas: se une el texto
+    limpio (sin el prompt) antes de buscar.
+    """
+    limpio = " ".join(
+        linea.split(">", 1)[-1].strip() for linea in salida.splitlines()
+    )
+    return valor in limpio
 
 
 @unittest.skipUnless(_INFRA, "omitido: E2_INFRA no está (lo fija scripts/etapa2-test)")
@@ -836,6 +850,150 @@ class CorridaCompletaE26(unittest.TestCase):
             f"WHERE cita_origen_id = '{para_reprogramar['cita_id']}'"
         )
         self.assertTrue(_campo(hija, str(nueva_id)), hija)
+
+    def _psql(self, docker: _Docker, sql: str) -> str:
+        codigo, salida = docker.ejecutar(
+            "db",
+            ["psql", "-U", "medicitas", "-d", "medicitas", "-tA", "-F", "|",
+             "-v", "ON_ERROR_STOP=1", "-c", sql],
+            120,
+        )
+        self.assertEqual(codigo, 0, salida[-1000:])
+        # El exec va con TTY y el flujo trae artefactos de terminal
+        # («64\r\n...0»): se ignoran líneas que son solo un entero (el
+        # contador del TTY) y se prefiere la que trae el separador.
+        lineas = [
+            linea.strip()
+            for linea in salida.splitlines()
+            if linea.strip() and not linea.strip().isdigit()
+        ]
+        con_datos = [linea for linea in lineas if "|" in linea]
+        return con_datos[-1] if con_datos else (lineas[-1] if lineas else "")
+
+    @unittest.skipUnless(
+        os.environ.get("E2_CA2") == "1",
+        "omitido: SCD2 desde el OLTP es etapa final de etapa2-test (E2_CA2=1)",
+    )
+    def test_E2_5_scd2_desde_el_oltp(self):
+        """E2-5: un cambio de especialidad en el OLTP produce dos versiones
+        SCD2 en el warehouse tras correr el DAG (la evidencia que faltaba:
+        extractor -> SCD2 -> hecho con un cambio real, no solo el control)."""
+        docker = _Docker()
+        _esperar(lambda: docker.sano("airflow"), 240, "airflow no quedó sano")
+        docker.ejecutar("airflow", ["airflow", "dags", "unpause", "etl_medicitas"], 120)
+
+        proc = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve()), "base-ca2"],
+            check=False, capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr[-2000:])
+        profesional = json.loads(proc.stdout.strip().splitlines()[-1])[
+            "profesional_ids"
+        ][0]
+
+        antes = self._psql(
+            docker,
+            'SELECT p."especialidadId"::text, e."nombre", '
+            'p."actualizadoEn"::text '
+            'FROM "Profesional" p JOIN "Especialidad" e '
+            'ON e."id" = p."especialidadId" '
+            f"WHERE p.\"id\" = '{profesional}'::uuid",
+        ).split("|")
+        especialidad_original, nombre_original, actualizado_original = antes
+
+        import uuid as _uuid
+
+        especialidad_nueva = str(_uuid.uuid4())
+        # Código único por corrida: un intento anterior pudo morir antes del
+        # finally y "Especialidad"."codigo" es único.
+        nombre_nueva = f"Especialidad SCD2 E2-5 {especialidad_nueva[:8]}"
+        self._psql(
+            docker,
+            'INSERT INTO "Especialidad" ("id", "codigo", "nombre") VALUES '
+            f"('{especialidad_nueva}'::uuid, "
+            f"'esp-scd2-{especialidad_nueva[:8]}', '{nombre_nueva}')",
+        )
+        try:
+            # Universo propio y primera versión ya publicada: sin este reset
+            # el warehouse podría traer el control u otra corrida y los
+            # universos no se mezclan (ver _reset_universo). Además se
+            # vacían los lotes crudos y el punto de control: si quedan, el
+            # barrido de pendientes (I-01) puede reaplicar un lote viejo
+            # donde el profesional aún tenía la especialidad de un intento
+            # anterior y el SCD2 "nuevo" sería ese residuo.
+            self._reset_universo(self._thrift())
+            import shutil
+
+            crudo = Path("/data/raw/lotes")
+            if crudo.is_dir():
+                for hijo in crudo.iterdir():
+                    if hijo.is_dir():
+                        shutil.rmtree(hijo)
+                    else:
+                        hijo.unlink()
+            punto = Path("/data/warehouse/_estado/punto_control.json")
+            if punto.exists():
+                punto.unlink()
+            self._correr_dag(
+                docker, {"desde": "2020-01-01T00:00:00Z", "conciliar": False}
+            )
+            self._psql(
+                docker,
+                'UPDATE "Profesional" SET "especialidadId" = '
+                f"'{especialidad_nueva}'::uuid, \"actualizadoEn\" = now() "
+                f"WHERE \"id\" = '{profesional}'::uuid",
+            )
+            # Confirma que el UPDATE quedó antes de la segunda corrida: si no,
+            # el SCD2 no tiene cambio que detectar.
+            foto = self._psql(
+                docker,
+                'SELECT e."nombre" FROM "Profesional" p '
+                'JOIN "Especialidad" e ON e."id" = p."especialidadId" '
+                f"WHERE p.\"id\" = '{profesional}'::uuid",
+            )
+            self.assertEqual(foto, nombre_nueva, foto)
+            self._correr_dag(docker, {"conciliar": False})
+
+            thrift = self._thrift()
+            total = thrift._sql(
+                "SELECT COUNT(*) FROM analitica.dim_profesional "
+                f"WHERE profesional_id = '{profesional}'"
+            )
+            self.assertTrue(_campo(total, "2"), total)
+            actual = thrift._sql(
+                "SELECT especialidad FROM analitica.dim_profesional "
+                f"WHERE profesional_id = '{profesional}' AND es_actual"
+            )
+            # beeline mete el prompt y puede partir el nombre: substring limpia.
+            self.assertTrue(_contiene(actual, nombre_nueva), actual)
+            cerrada = thrift._sql(
+                "SELECT COUNT(*) FROM analitica.dim_profesional "
+                f"WHERE profesional_id = '{profesional}' "
+                "AND NOT es_actual AND vigente_hasta IS NOT NULL"
+            )
+            self.assertTrue(_campo(cerrada, "1"), cerrada)
+            anterior = thrift._sql(
+                "SELECT especialidad FROM analitica.dim_profesional "
+                f"WHERE profesional_id = '{profesional}' AND NOT es_actual"
+            )
+            self.assertTrue(_contiene(anterior, nombre_original), anterior)
+        finally:
+            # El OLTP queda como estaba; el warehouse conserva la historia
+            # SCD2 (es la evidencia y no rompe conteos: el SK es por versión).
+            # La restauración va con los triggers en pausa: el trigger
+            # ProfesionalActualizadoEn re-sellaría "actualizadoEn" a now() y
+            # dejaría al profesional "del futuro" para las corridas
+            # históricas posteriores (SinVigenciaProfesional).
+            self._psql(
+                docker,
+                "SET session_replication_role = 'replica'; "
+                'UPDATE "Profesional" SET "especialidadId" = '
+                f"'{especialidad_original}'::uuid, "
+                f"\"actualizadoEn\" = '{actualizado_original}'::timestamptz "
+                f"WHERE \"id\" = '{profesional}'::uuid; "
+                'DELETE FROM "Especialidad" '
+                f"WHERE \"id\" = '{especialidad_nueva}'::uuid",
+            )
 
     def _crear_citas_ca2(self, api: str, token: str, base: dict) -> list[dict]:
         """Crea dos citas futuras por la API probando agenda hasta que acepte."""
