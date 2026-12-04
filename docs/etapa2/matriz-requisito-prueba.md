@@ -16,10 +16,10 @@ resultado de `./scripts/gate.sh` / `./scripts/etapa2-test.sh`.
 | E2-8 | Actualizaciones idempotentes y sin parciales | `test_E2_8_*`, `test_lectura_externa.py` | `publicar.py`, `staging.py`, `lectura_externa.py`; `estado_publicacion` + pausa Thrift (B-02) | Hecho |
 | E2-9 | Cuatro indicadores y dashboard | `test_indicadores.py`, `test_E2_9_dashboard_*`, `test_E2_6_corrida_completa_*` | `jobs/indicadores/consultas/*.sql`, `verificar.py`, `crear_dashboard.py` | Hecho; inspección visual **no verificada** |
 | E2-10 | Aislamiento y privacidad | `TestE2_10_RolEtlLeeSoloLoAnalitico`, `test_E2_10_*` | RLS Superset, privilegios por columna (migración 11), caché apagada | Hecho; probado sobre control y sobre el pipeline |
-| E2-11 | `docker compose up --build -d` único | `test_E2_11_*`, checklist CA1 | `docker-compose.yml`, `scripts/etapa2-up.sh` | Parcial: falta repetir con volúmenes vacíos |
+| E2-11 | `docker compose up --build -d` único | `test_E2_11_*`, checklist CA1 | `docker-compose.yml`, `scripts/etapa2-up.sh` | Hecho; CA1 repetido 2026-12-04 con volúmenes `mc_ca1_*` vacíos |
 | E2-12 | Optimización medida | `scripts/etapa2-bench.sh`, `benchmark.py` | `docs/etapa2/rendimiento/informe.md` (5 000 000 hechos, 5 corridas) | Hecho; medición sobre vistas Parquet equivalentes, no sobre el catálogo |
 | SCD2 | Historia de profesional | `test_SCD2_*`, `test_E2_7_*`, `test_E2_5_scd2_desde_el_oltp` | `scd2.py`; cambio real en OLTP vía JDBC + dos corridas del DAG | Hecho (sin endpoint de API; mutación de prueba en BD) |
-| CA1 | Instalación limpia y persistencia | Checklist `docs/etapa2/guia.md` § CA1, `test_E2_11_*` | Reinicios de Metastore/Thrift/Superset en `test_infraestructura.py` | Parcial: no repetido con volúmenes vacíos |
+| CA1 | Instalación limpia y persistencia | Checklist `docs/etapa2/guia.md` § CA1, `test_E2_11_*` | Proyecto `mc_ca1` 2026-12-04: up limpio, carga, DAG, reinicio, `analitica` + dashboard 200 | Hecho |
 | CA2 | API → DAG → warehouse | `test_CA2_recorrido_api_a_warehouse` | `etapa2-test` (`E2_CA2=1`) | Hecho |
 | CA3 | Lote repetido no duplica | `test_E2_3_lote_repetido_no_duplica`, `test_E2_8_publicacion_completa_repetible_y_conciliada` | `dedup.py`, `publicar.py` | Hecho |
 | CA4 | Recuperación en extracción, tarea y publicación | `test_E2_8_publicacion_interrumpida_*`, `test_E2_8_kill9_real_*`, `test_E2_2_*` | marcador pendiente, `estado_publicacion`, SIGKILL al publicador + reintento que concilia 13 | Hecho (kill -9 del proceso publicador; no de una task Airflow) |
@@ -30,8 +30,8 @@ resultado de `./scripts/gate.sh` / `./scripts/etapa2-test.sh`.
 
 ## Evidencia faltante (no maquillada)
 
-- Instalación limpia con volúmenes nuevos (CA1) y disparo programado real de
-  Airflow: no repetidos en la revisión.
+- Disparo programado real de Airflow (`@daily`): configuración verificada;
+  no observado en reloj real en esta sesión.
 - Inspección visual del dashboard y refresco con el tablero abierto (CA6).
 - Video de defensa (MA-8) y exportación `.zip` de Superset (MA-D12 mantiene
   el script; el zip es opcional y el bootstrap importa `assets/*.zip`).

@@ -125,10 +125,11 @@ y la auditoría contra la spec se presentó el 2026-12-03.
 **Bloqueo:** ninguno entre frentes. La corrida completa del DAG está verificada
 (`test_E2_6_*`); `extraer` real leyó 1634 en la última corrida.
 
-**Pendientes abiertos (sin maquillar, tras el cierre de la revisión):**
+**Pendientes abiertos (sin maquillar):**
 Compose oficial del docente (externo); inspección visual del dashboard;
-instalación limpia con volúmenes nuevos; MA-8 (video/defensa). Tags
-`etapa1-v1.0` / `etapa2-v1.0` creados. La conciliación (`verificar
+MA-8 (video/defensa). CA1 con volúmenes vacíos firmado 2026-12-04.
+Tags `etapa1-v1.0` / `etapa2-v1.0` creados. Suite `etapa2-test` 2026-12-04:
+128 OK (+ DAG real + CA2 + SCD2 OLTP). La conciliación (`verificar
 --warehouse`) ya lee `analitica.*` y falla sin tablas ni oráculo; Thrift se
 pausa en publicar+registrar (B-02); el reproceso `--lote` reutiliza el lote
 completo en vez de borrarlo y la corrida programada aplica antes los lotes

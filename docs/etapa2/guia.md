@@ -124,15 +124,16 @@ Proyecto Compose **aparte** (`COMPOSE_PROJECT_NAME=mc_ca1`, puertos alternos en 
 
 | Paso | Comando / comprobación | Resultado |
 |------|------------------------|-----------|
-| 1 | `docker compose --env-file %TEMP%\mc_ca1.env -p mc_ca1 up --build -d` | OK (2026-12-02) |
+| 1 | `docker compose --env-file %TEMP%\mc_ca1.env -p mc_ca1 up --build -d` (tras `down -v` del proyecto `mc_ca1`) | OK (2026-12-04, volúmenes nuevos) |
 | 2 | `curl -fsS http://localhost:8090/health` (Etapa 1) | `{"status":"OK"}` |
-| 3 | Carga inicial: `extraer --desde 2020-01-01T00:00:00Z` → `procesar` → `publicar` → `registrar`; luego `SHOW DATABASES` por Thrift incluye `analitica` | OK |
-| 4 | Disparar `etl_medicitas` y comprobar `ultima_carga` con el lote real; dashboard `indicadores` responde 200 | OK |
+| 3 | Carga inicial: `extraer --desde 2020-01-01T00:00:00Z` → `procesar` → `publicar` → `registrar`; luego `SHOW DATABASES` por Thrift incluye `analitica` | OK (30 citas seed → `analitica`) |
+| 4 | Disparar `etl_medicitas` y comprobar `ultima_carga` con el lote real; dashboard `indicadores` responde 200 | OK (`ultima_carga` con lote DAG; API dashboard 200) |
 | 5 | `docker compose -p mc_ca1 restart spark-thrift hive-metastore superset` | OK |
-| 6 | Tras reinicio: `analitica` en metastore + health + dashboard 200 | OK |
+| 6 | Tras reinicio: `analitica` en metastore + health + dashboard 200 | OK (`analitica` + health 200 + dashboard API 200; `ultima_carga` intacta) |
 
-**Firmado:** Matías · **2026-12-02**, revisado el procedimiento 2026-12-03 ·
-env temporal `%TEMP%\mc_ca1.env` (puertos 8090/6777/8089/10001/5440/6380/8082);
-volúmenes `mc_ca1_*`; sin `down -v` sobre `medicitas_*`. La instalación con
-volúmenes vacíos **no se repitió** en la revisión externa del 2026-12-03: queda
-como verificación pendiente de una máquina limpia.
+**Firmado:** Matías · **2026-12-04** (repetición con volúmenes vacíos tras la revisión crítica) ·
+env temporal `%TEMP%\mc_ca1.env` (puertos 8090/6777/8089/10001/5440/6380/8082;
+`PERMITIR_CLAVES_EJEMPLO=1`); volúmenes `mc_ca1_*`; sin `down -v` sobre
+`medicitas_*`. En Windows hay que exportar las variables del env a la sesión
+(o fijar `POSTGRES_PORT` etc.) para que Compose no tome el `.env` del repo
+principal al interpolar puertos.
