@@ -16,12 +16,12 @@ package disponibilidad
 // medianoche local de la clínica y los espacios que ya comenzaron no se
 // ofrecen (disponibilidad hacia adelante, RF6).
 //
-// Al integrar la caché (RF7 servido desde Redis, docs/cache-disponibilidad.md)
+// Al integrar la caché (RF7 servido desde Redis, docs/etapa1/cache-disponibilidad.md)
 // este cálculo será el LoaderFunc; la forma del dato (espacios inicio/fin por
 // clínica+profesional+servicio+fecha) ya coincide con availabilitycache.
 //
 // Tenant (I5): la clínica sale de "Usuario"."idpSub" vía identidad.ClinicaFromContext; `?clinicaId=` se ignora.
-// Índices que sirven estas consultas: docs/disponibilidad.md.
+// Índices que sirven estas consultas: docs/etapa1/disponibilidad.md.
 
 import (
 	"context"

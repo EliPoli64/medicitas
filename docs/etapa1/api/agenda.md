@@ -1,7 +1,7 @@
 # Contrato — Agenda del profesional (RF5, RF6)
 
 Módulo: `api/internal/agenda` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/agenda.http`](../http/agenda.http)
+Colección: [`docs/etapa1/http/agenda.http`](../http/agenda.http)
 
 **Permiso (matriz RF17):** `adm-clinica` (toda la clínica) o `profesional`
 (solo su propio `"Profesional"`) — operación `HorariosBloqueos`.

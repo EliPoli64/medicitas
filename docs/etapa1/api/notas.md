@@ -1,7 +1,7 @@
 # Contrato — Notas clínicas (RF15)
 
 Módulo: `api/internal/notas` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/notas.http`](../http/notas.http)
+Colección: [`docs/etapa1/http/notas.http`](../http/notas.http)
 
 **Permiso (matriz RF17):** solo `profesional` — operación `NotaClinica`, y
 solo sobre la cita que él atendió.

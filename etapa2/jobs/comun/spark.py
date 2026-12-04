@@ -69,6 +69,9 @@ def _builder(app: str, zona: str, master: str):
         .config("spark.sql.session.timeZone", zona)
         .config("spark.sql.shuffle.partitions", os.environ.get("SPARK_SHUFFLE_PARTITIONS", "8"))
         .config("spark.ui.enabled", os.environ.get("SPARK_UI_ENABLED", "false"))
+        # E0-4: stdout de los CLI es una sola línea JSON; la barra de progreso
+        # de Spark la ensucia y rompe el XCom del DAG (lección I-2).
+        .config("spark.ui.showConsoleProgress", "false")
     )
     jars = os.environ.get("SPARK_JARS", "").strip()
     if jars:

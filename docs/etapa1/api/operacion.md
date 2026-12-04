@@ -1,7 +1,7 @@
 # Contrato — Operación diaria (RF20, RF21)
 
 Módulo: `api/internal/operacion` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/operacion.http`](../http/operacion.http)
+Colección: [`docs/etapa1/http/operacion.http`](../http/operacion.http)
 
 **Permiso (extensión documentada de la matriz RF17):** `adm-clinica`,
 `recepcion`, `profesional` (solo sus propias citas) — operaciones

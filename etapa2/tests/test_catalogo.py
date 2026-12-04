@@ -42,7 +42,8 @@ class DdlDelCatalogo(unittest.TestCase):
             self.assertIn(f"analitica.{tabla}", sql)
         self.assertIn("STORED AS PARQUET", sql)
         self.assertIn("PARTITIONED BY (anio int, mes int)", sql)
-        self.assertIn(str(self.rutas.warehouse / "hecho_cita"), sql)
+        # La LOCATION del DDL usa "/" siempre; str(Path) en Windows daría "\".
+        self.assertIn((self.rutas.warehouse / "hecho_cita").as_posix(), sql)
 
         particiones = " ".join(
             registrar.sentencias("02_particiones.sql", self.rutas)
@@ -75,8 +76,11 @@ class CatalogoHiveSpark(unittest.TestCase):
             finally:
                 datos.stop()
 
+            # Catálogo local: sin esto, HIVE_METASTORE_URI (I-1) gana y la
+            # sesión cae en el Metastore compartido, no en el Derby temporal.
             with mock.patch.dict(
-                os.environ, {"ETL_METASTORE_DIR": str(raiz / "metastore")}
+                os.environ,
+                {"ETL_METASTORE_DIR": str(raiz / "metastore"), "HIVE_METASTORE_URI": ""},
             ):
                 primera = spark_comun.sesion_desde_warehouse(
                     rutas.warehouse, "catalogo-1"

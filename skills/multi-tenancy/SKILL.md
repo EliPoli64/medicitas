@@ -38,7 +38,7 @@ Como segunda barrera, PostgreSQL aplica políticas por `app.clinica_id`:
 aunque una consulta olvide el filtro, la RLS oculta las filas de otras
 clínicas. `medicitas_app` es `NOBYPASSRLS`.
 
-Detalle de políticas y medición: `docs/rls.md` y `docs/multi-tenancy.md`.
+Detalle de políticas y medición: `docs/etapa1/rls.md` y `docs/etapa1/multi-tenancy.md`.
 
 ## Qué probar
 

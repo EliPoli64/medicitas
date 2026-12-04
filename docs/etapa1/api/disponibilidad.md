@@ -1,7 +1,7 @@
 # Contrato — Disponibilidad (RF7, RF8)
 
 Módulo: `api/internal/disponibilidad` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/disponibilidad.http`](../http/disponibilidad.http)
+Colección: [`docs/etapa1/http/disponibilidad.http`](../http/disponibilidad.http)
 
 **Permiso (matriz RF17):** `adm-clinica`, `recepcion`, `profesional` —
 operación `ConsultarDisponibilidad`.
@@ -74,4 +74,4 @@ sus espacios. Solo aparecen las fechas con disponibilidad.
 | `404` | El servicio no es de la clínica |
 
 Modelo de cálculo, contrato completo y **justificación de índices con planes
-de ejecución**: [`docs/disponibilidad.md`](../disponibilidad.md).
+de ejecución**: [`docs/etapa1/disponibilidad.md`](../disponibilidad.md).

@@ -2,7 +2,7 @@
 
 Reparto acordado en la práctica (Keycloak / Redis / semilla). Para la Etapa 2
 (OLAP) el reparto por frentes paralelos está en
-[`etapa2/plan-trabajo.md`](etapa2/plan-trabajo.md).
+[`etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md).
 
 | Quién | Encargo |
 |-------|---------|
@@ -30,7 +30,7 @@ Reparto acordado en la práctica (Keycloak / Redis / semilla). Para la Etapa 2
 
 ## Módulo extra (obligatorio para 3)
 
-Elegido: **RLS como segunda estrategia**. Hecho en [`db/migrations/03_rls.sql`](../db/migrations/03_rls.sql). La columna `clinicaId` sigue siendo la estrategia principal. Detalle y medición: [`rls.md`](rls.md).
+Elegido: **RLS como segunda estrategia**. Hecho en [`db/migrations/03_rls.sql`](../../db/migrations/03_rls.sql). La columna `clinicaId` sigue siendo la estrategia principal. Detalle y medición: [`rls.md`](rls.md).
 
 ## Convención de commits
 

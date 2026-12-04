@@ -1,7 +1,7 @@
 # Contrato — Usuarios de la clínica (RF2)
 
 Módulo: `api/internal/identidad` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/catalogo.http`](../http/catalogo.http)
+Colección: [`docs/etapa1/http/catalogo.http`](../http/catalogo.http)
 
 **Permiso (matriz RF17):** solo `adm-clinica` — operación `GestionCatalogo`.
 

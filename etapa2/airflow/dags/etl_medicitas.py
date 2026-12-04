@@ -1,14 +1,16 @@
 """DAG diario del ETL MediCitas (Req: E2-6).
 
-Esqueleto MA-6: encadena los CLI E0-4 con ``BashOperator`` y deja la línea JSON
-de contadores en XCom (``do_xcom_push=True``). En el worker, ejecutar con
-``PYTHONPATH`` apuntando a ``etapa2/`` (p. ej. montar el repo y
-``export PYTHONPATH=/opt/medicitas/etapa2``).
+Encadena los CLI E0-4 con ``BashOperator`` y deja la línea JSON de contadores
+en XCom (``do_xcom_push=True``). Cada tarea es un subproceso en el contenedor
+airflow, con ``HIVE_METASTORE_URI`` apuntando al Metastore compartido (sin esa
+variable, ``jobs.comun.spark`` cae a un Derby local por contenedor).
 
-- **validar** invoca ``jobs.publicacion.publicar --dry-run``: revisa staging sin
-  aplicar cambios al warehouse (Cristian debe confirmar esa semántica en E0-4).
-- **transformar** y **publicar** dependen de los CLI de Cristian (E0-4 pendientes).
-- El servicio Airflow **aún no** está en Compose (E0-5 esqueleto).
+- **validar** invoca ``jobs.publicacion.publicar --dry-run``: valida el
+  preparado y no aplica nada (E0-4, confirmado en ``publicar.py``).
+- **registrar** aplica el DDL CR-8 y registra particiones en el Metastore:
+  publicar mueve Parquet por archivos y el catálogo no se entera solo.
+- Sin ``params.hasta``: ningún CLI lo consume y el reproceso de un periodo se
+  hace con ``params.lote``/``params.desde`` (decisión D5).
 """
 
 from __future__ import annotations
@@ -18,9 +20,11 @@ from datetime import datetime, timedelta, timezone
 from airflow import DAG
 from airflow.operators.bash import BashOperator
 
+# El JSON de XCom va entre comillas simples: con comillas dobles, las del
+# propio JSON cortaban el argumento y el lote llegaba vacío (lección I-2).
 _LOTE_DESDE_XCOM = (
-    "$(python3 -c \"import json,sys; print(json.loads(sys.argv[1])['lote'])\" "
-    "\"{{ ti.xcom_pull(task_ids='extraer') }}\")"
+    "$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])[\"lote\"])' "
+    "'{{ ti.xcom_pull(task_ids='extraer') }}')"
 )
 
 _LOTE_O_PARAM = (
@@ -35,7 +39,7 @@ with DAG(
     catchup=False,
     max_active_runs=1,
     start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
-    params={"lote": None, "desde": None, "hasta": None},
+    params={"lote": None, "desde": None, "conciliar": False},
     default_args={
         "retries": 2,
         "retry_delay": timedelta(minutes=5),
@@ -47,8 +51,8 @@ with DAG(
         dag=dag,
         do_xcom_push=True,
         bash_command=(
-            "python -m jobs.extraccion.extraer "
-            "--lote {{ params.lote or 'auto' }}"
+            "python -m jobs.extraccion.extraer"
+            "{% if params.lote %} --lote {{ params.lote }}{% endif %}"
             "{% if params.desde %} --desde {{ params.desde }}{% endif %}"
         ),
     )
@@ -76,11 +80,27 @@ with DAG(
         bash_command=f"python -m jobs.publicacion.publicar --lote {_LOTE_O_PARAM}",
     )
 
+    registrar = BashOperator(
+        task_id="registrar",
+        dag=dag,
+        do_xcom_push=True,
+        bash_command="python -m jobs.catalogo.registrar",
+    )
+
     verificar = BashOperator(
         task_id="verificar",
         dag=dag,
         do_xcom_push=True,
-        bash_command="python -m jobs.indicadores.verificar --esperado control/esperado.json",
+        # D7: conciliar contra esperado.json solo tiene sentido con el lote
+        # del control; un lote real del OLTP no tiene esperado en ese archivo.
+        bash_command=(
+            "{% if params.conciliar %}"
+            "python -m jobs.indicadores.verificar --esperado control/esperado.json"
+            "{% else %}"
+            "echo '{\"unidad\": \"indicadores\", \"estado\": \"omitido\", "
+            "\"detalle\": \"lote sin esperado de control\"}'"
+            "{% endif %}"
+        ),
     )
 
-    extraer >> transformar >> validar >> publicar >> verificar
+    extraer >> transformar >> validar >> publicar >> registrar >> verificar

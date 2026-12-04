@@ -2,13 +2,13 @@
 
 La estrategia principal sigue siendo la columna `clinicaId`, filtrada en la API a partir del usuario de dominio (`idpSub` del JWT). Esta capa no se quitó.
 
-RLS es la segunda estrategia, encendida en [`db/migrations/03_rls.sql`](../db/migrations/03_rls.sql). Si un `SELECT` se olvida el `WHERE`, el motor igual no devuelve filas de otra clínica.
+RLS es la segunda estrategia, encendida en [`db/migrations/03_rls.sql`](../../db/migrations/03_rls.sql). Si un `SELECT` se olvida el `WHERE`, el motor igual no devuelve filas de otra clínica.
 
 ## Por qué la API no entra como superusuario
 
 `POSTGRES_USER` es superusuario. Un superusuario **ignora** Row-Level Security aunque la tabla tenga `FORCE ROW LEVEL SECURITY`. Migraciones y el job `seed` siguen con ese usuario, para poder cargar datos. La API entra como `medicitas_app` (`LOGIN`, `NOSUPERUSER`, `NOBYPASSRLS`, `NOINHERIT`). Compose lo apunta con `APP_DB_USER` / `APP_DB_PASSWORD` (en local, ambos `medicitas_app`).
 
-Ese login solo puede leer `"Usuario"`, `"Clinica"` y `"Rol"` para resolver la sesión. Después `SET ROLE` baja al perfil de la matriz ([`04_db_roles_matrix.sql`](../db/migrations/04_db_roles_matrix.sql)):
+Ese login solo puede leer `"Usuario"`, `"Clinica"` y `"Rol"` para resolver la sesión. Después `SET ROLE` baja al perfil de la matriz ([`04_db_roles_matrix.sql`](../../db/migrations/04_db_roles_matrix.sql)):
 
 | Código de `"Rol"` | Perfil SQL | Privilegio |
 |-------------------|------------|------------|
@@ -65,7 +65,7 @@ El número sale en el log del test como `RLS_MEDICION`. No es un benchmark de ca
 
 ## Privilegio `EXECUTE` en funciones `app`
 
-La migración [`07_concurrencia_agenda_y_permisos_app.sql`](../db/migrations/07_concurrencia_agenda_y_permisos_app.sql) revoca `EXECUTE` de `PUBLIC` y de los perfiles de la API sobre **todas** las funciones del esquema `app`, y vuelve a otorgarlo solo donde hace falta:
+La migración [`07_concurrencia_agenda_y_permisos_app.sql`](../../db/migrations/07_concurrencia_agenda_y_permisos_app.sql) revoca `EXECUTE` de `PUBLIC` y de los perfiles de la API sobre **todas** las funciones del esquema `app`, y vuelve a otorgarlo solo donde hace falta:
 
 - `app.tenant_visible` — todos los perfiles de tenant.
 - `app."reprogramarCita"` — `medicitas_recepcion` y `medicitas_adm_clinica`.

@@ -158,20 +158,19 @@ Inspección visual del tablero: no verificada en esta unidad (la conciliación
 de clinica-norte 2026-10 va por la API en
 `test_E2_9_dashboard_datos_concuerdan_con_esperado`).
 
-## Reemplazo por la publicación real (Cristian)
+## Reemplazo por la publicación real — hecho (I-2/I-3, 2026-12-03)
 
-Cuando exista `jobs.publicacion.publicar` en el DAG:
+La fixture ya no alimenta Superset. El procedimiento ejecutado fue el
+documentado: DROP de las tablas fixture en el Metastore, warehouse a cero
+(control y OLTP son universos incompatibles en un mismo warehouse), lotes del
+control por el pipeline real (`procesar → publicar → registrar`), y las mismas
+pruebas de dashboard y aislamiento en verde **sin tocar datasets ni gráficos**:
+los datasets se atan al nombre `analitica.*`, no a la ubicación física
+(decisión D8 del plan de integración). La conciliación de clinica-norte
+2026-10 es contra hechos cuyo `ultima_carga.lote_id` es `incremental` (lote del
+pipeline), no `fixture-control`.
 
-1. Parar consultas: `docker compose stop superset spark-thrift` (o `pause` del DAG).
-2. En Metastore / Thrift: `DROP DATABASE IF EXISTS analitica CASCADE` (solo el
-   fixture; no tocar `probe_e2_7` ni otras bases de prueba).
-3. En el volumen `mc_warehouse`, borrar **solo** `/data/warehouse/analitica`
-   generado por `publicar_fixture` (no `_estado/` ni lotes en `/data/raw`).
-4. Ejecutar el DAG (tarea `publicar`) o el CLI real con el lote correspondiente;
-   debe recrear las mismas tablas `analitica.*` sobre el warehouse.
-5. `docker compose up -d superset spark-thrift`. El bootstrap es idempotente y
-   los datasets apuntan a `analitica.*` por nombre (no hay zip que reimportar).
-6. `./scripts/etapa2-test.sh` (o `.ps1`): pruebas U5/U6 y conciliación E2-9 en verde.
-
-Hasta entonces, `python -m jobs.indicadores.publicar_fixture` es el sustituto
-acordado (lote `fixture-control`, contadores alineados con `control/esperado.json`).
+`publicar_fixture` queda solo como objeto de su propia prueba
+(`test_E2_7_fixture_en_metastore_en_sesion_nueva`) y ayuda del control;
+`etapa2-test` ya no lo usa para preparar el entorno: publica el control por el
+pipeline en su etapa de setup.

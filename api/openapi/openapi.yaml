@@ -20,7 +20,7 @@ info:
     **Permisos por operación.** Cada operación de la matriz RF17 se documenta
     en la descripción del endpoint.
 
-    Documentación narrativa por dominio: `docs/api/`.
+    Documentación narrativa por dominio: `docs/etapa1/api/`.
   license:
     name: Proyecto académico
 

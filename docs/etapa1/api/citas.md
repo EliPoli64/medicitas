@@ -1,7 +1,7 @@
 # Contrato — Ciclo de la cita (RF9–RF13)
 
 Módulo: `api/internal/citas` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/citas.http`](../http/citas.http)
+Colección: [`docs/etapa1/http/citas.http`](../http/citas.http)
 
 El tenant sale de la base de datos (I5). **No** se acepta duración del
 cliente (I4).

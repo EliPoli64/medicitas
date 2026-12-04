@@ -1,5 +1,5 @@
 -- =============================================================================
--- MediCitas — bench de planes de ejecución de RF7/RF8 (docs/disponibilidad.md)
+-- MediCitas — bench de planes de ejecución de RF7/RF8 (docs/etapa1/disponibilidad.md)
 --
 -- Puebla un dataset sintético dentro de una transacción que se revierte al
 -- final (ROLLBACK): la base queda como estaba. Los triggers de "Cita" se

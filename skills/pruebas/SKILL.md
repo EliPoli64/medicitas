@@ -47,7 +47,7 @@ End-to-end (requiere la pila arriba):
 | Integración | `api/internal/**/*_test.go` (`//go:build integration`) | Contra Postgres, Redis, Keycloak y la API real |
 | Smoke e2e | `scripts/e2e-smoke.sh` | Flujo completo por fases, con verificación por SQL |
 
-Trazabilidad requisito ↔ prueba: `docs/informe-pruebas.md`.
+Trazabilidad requisito ↔ prueba: `docs/etapa1/informe-pruebas.md`.
 
 ## Reglas de los fixtures
 

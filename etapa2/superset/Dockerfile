@@ -1,6 +1,6 @@
 # Superset 4.1.4 (imagen lean de la 4.x) + PyHive.
 # SASL puro: thrift-sasl importa el módulo C `sasl`; sasl_puro.py lo reemplaza
-# para no compilar libsasl2. La versión queda anotada en etapa2/README.md.
+# para no compilar libsasl2. La versión queda anotada en docs/etapa2/guia.md.
 FROM apache/superset:4.1.4
 
 USER root

@@ -6,7 +6,7 @@ package keycloak
 // crear antes su identidad en el proveedor, porque "Usuario"."idpSub" es NOT
 // NULL y UNIQUE. Con KC_ADMIN_CLIENT_SECRET el cliente usa client_credentials
 // del client confidencial api-admin en el realm de la aplicación (roles
-// mínimos de realm-management; ver docs/keycloak.md). Si el secreto está
+// mínimos de realm-management; ver docs/etapa1/keycloak.md). Si el secreto está
 // vacío, queda el flujo anterior: admin-cli contra el realm master con
 // KC_BOOTSTRAP_ADMIN_*. La API nunca emite ni firma tokens de usuario: solo
 // llama a esta API para provisionar (RF1/RF2).

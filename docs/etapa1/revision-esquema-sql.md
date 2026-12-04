@@ -1,6 +1,6 @@
 # Revisión del esquema SQL — MediCitas
 
-Documento de revisión del modelo de datos implementado en [`db/migrations/01_schema.sql`](../db/migrations/01_schema.sql), contrastado con [`enunciado-etapa1.md`](enunciado-etapa1.md), [`esquema-er.md`](esquema-er.md) y [`modelo-datos.md`](modelo-datos.md).
+Documento de revisión del modelo de datos implementado en [`db/migrations/01_schema.sql`](../../db/migrations/01_schema.sql), contrastado con [`enunciado.md`](enunciado.md), [`esquema-er.md`](esquema-er.md) y [`modelo-datos.md`](modelo-datos.md).
 
 **Alcance:** solo hallazgos. Este documento **no** aplica cambios al DDL.
 
@@ -55,7 +55,7 @@ Fuente de verdad del modelo: **`01_schema.sql`**. El ER en `esquema-er.md` está
 ### Estado de los hallazgos anteriores
 
 Los puntos 1–5 de la revisión original ya están corregidos en el DDL actual de
-[`01_schema.sql`](../db/migrations/01_schema.sql). Se conservan a continuación
+[`01_schema.sql`](../../db/migrations/01_schema.sql). Se conservan a continuación
 como registro técnico, indicando en cada uno la resolución aplicada.
 
 ### 1. Máquina de estados en INSERT — corregido
@@ -135,21 +135,21 @@ pertenezca a la misma clínica y tenga rol `profesional`. El documento
 
 | Ítem | Estado |
 |------|--------|
-| Semilla (≥3 clínicas, profesionales, citas) | Implementada en [`seed/`](../seed/); 3 clínicas, 6 profesionales, 30 citas |
-| Roles de BD / GRANTs / RLS | Implementados en [`03_rls.sql`](../db/migrations/03_rls.sql) y [`04_db_roles_matrix.sql`](../db/migrations/04_db_roles_matrix.sql) |
+| Semilla (≥3 clínicas, profesionales, citas) | Implementada en [`seed/`](../../seed); 3 clínicas, 6 profesionales, 30 citas |
+| Roles de BD / GRANTs / RLS | Implementados en [`03_rls.sql`](../../db/migrations/03_rls.sql) y [`04_db_roles_matrix.sql`](../../db/migrations/04_db_roles_matrix.sql) |
 | **I5** a nivel motor | RLS habilitada; la API entra como `medicitas_app` y usa `SET ROLE` a perfiles de menor privilegio |
 | SP de reprogramación | Implementado en `app."reprogramarCita"` |
 
 ### 8. Integridad reprogramación y `search_path` — corregido (06)
 
-**Resolución:** [`06_integridad_reprogramacion.sql`](../db/migrations/06_integridad_reprogramacion.sql):
+**Resolución:** [`06_integridad_reprogramacion.sql`](../../db/migrations/06_integridad_reprogramacion.sql):
 trigger diferido `CitaReprogramadaEnlazada` → `app."validarReprogramacionEnlazada"`;
 `search_path` fijado en `validarTransicionCita`, `impedirMutacionAuditoria` y
 `setActualizadoEn`.
 
 ### 9. Carrera I3, horarios, bloqueos y `EXECUTE` — corregido (07)
 
-**Resolución:** [`07_concurrencia_agenda_y_permisos_app.sql`](../db/migrations/07_concurrencia_agenda_y_permisos_app.sql):
+**Resolución:** [`07_concurrencia_agenda_y_permisos_app.sql`](../../db/migrations/07_concurrencia_agenda_y_permisos_app.sql):
 `bloquearAgendaProfesional` + advisory lock; `validarCitasTrasCambioHorario`;
 `BloqueoSinSolapeProfesional`; revocación selectiva de `EXECUTE` en `app`;
 caída del índice redundante `AgendaVersionProfesionalIdx`.

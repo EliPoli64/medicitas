@@ -6,9 +6,9 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 ## Etapa 1 (OLTP, entregada)
 
 - API Go por módulos de dominio, PostgreSQL con RLS, Keycloak, Redis. RF1–RF21 e I1–I8
-  con trazabilidad en [`docs/informe-pruebas.md`](../informe-pruebas.md).
-- Contratos en `docs/api/`, OpenAPI en `api/openapi/openapi.yaml`, diccionario en
-  `docs/diccionario-datos.md`, diagramas en `docs/diagramas/`.
+  con trazabilidad en [`docs/etapa1/informe-pruebas.md`](../etapa1/informe-pruebas.md).
+- Contratos en `docs/etapa1/api/`, OpenAPI en `api/openapi/openapi.yaml`, diccionario en
+  `docs/etapa1/diccionario-datos.md`, diagramas en `docs/etapa1/diagramas/`.
 - RF17 y ownership «solo propio»: matriz en `permisos` ∩ roles del JWT ∩ `Usuario.rolCodigo`
   (I5: clínica desde BD, no del token).
 - JWT: `azp`/`aud` = `KC_CLIENT_ID`; JWKS en caché expira y falla cerrado si el refresh falla.
@@ -70,6 +70,9 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - MA-2/MA-5/MA-7 (sobre **fixture provisional** `analitica.*`): Superset 4.1.4, dashboard
   `indicadores`, RLS por clínica (caché apagada). Matriz:
   [`docs/etapa2/matriz-requisito-prueba.md`](../etapa2/matriz-requisito-prueba.md).
+- Integración I-1…I-4: hechos de CR en el Metastore compartido, DAG completo en
+  dos modos, dashboard/RLS revalidados sin tocar datasets y CA2 por la API.
+  Decisiones y trade-offs: [`docs/etapa2/decisiones.md`](../etapa2/decisiones.md).
 - MA-3/MA-4: SQL `jobs/indicadores/consultas/{a,b,c,d}.sql` + `verificar.py` +
   `test_indicadores.py`. Verificación Spark: `./scripts/etapa2-test.sh` (en el host
   Windows los tests siguen en skip a propósito).

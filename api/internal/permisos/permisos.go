@@ -1,9 +1,9 @@
 package permisos
 
-// Package permisos contiene la matriz de permisos RF17 (spec.md): qué rol de realm
-// puede intentar cada operación del dominio. Es dato puro: no depende de HTTP,
-// de Keycloak ni de Postgres.
-// Matriz de permisos RF17 (spec.md).
+// Package permisos contiene la matriz de permisos RF17
+// (docs/etapa1/enunciado.md): qué rol de realm puede intentar cada operación
+// del dominio. Es dato puro: no depende de HTTP, de Keycloak ni de Postgres.
+// Matriz de permisos RF17 (docs/etapa1/enunciado.md).
 //
 // Capa de autorización sobre el JWT ya validado: responde "¿este rol puede
 // intentar la operación X?". No consulta Keycloak ni Postgres.

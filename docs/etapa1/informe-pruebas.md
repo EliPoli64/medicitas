@@ -7,12 +7,12 @@ verificación.
 
 Fuentes:
 
-- Enunciado: [`enunciado-etapa1.md`](enunciado-etapa1.md)
-- Esquema SQL: [`db/migrations/01_schema.sql`](../db/migrations/01_schema.sql)
-- Migraciones RLS/perfiles: [`db/migrations/03_rls.sql`](../db/migrations/03_rls.sql), [`db/migrations/04_db_roles_matrix.sql`](../db/migrations/04_db_roles_matrix.sql)
-- Caché: [`docs/cache-disponibilidad.md`](cache-disponibilidad.md)
-- Disponibilidad: [`docs/disponibilidad.md`](disponibilidad.md)
-- RLS: [`docs/rls.md`](rls.md)
+- Enunciado: [`enunciado.md`](enunciado.md)
+- Esquema SQL: [`db/migrations/01_schema.sql`](../../db/migrations/01_schema.sql)
+- Migraciones RLS/perfiles: [`db/migrations/03_rls.sql`](../../db/migrations/03_rls.sql), [`db/migrations/04_db_roles_matrix.sql`](../../db/migrations/04_db_roles_matrix.sql)
+- Caché: [`docs/etapa1/cache-disponibilidad.md`](cache-disponibilidad.md)
+- Disponibilidad: [`docs/etapa1/disponibilidad.md`](disponibilidad.md)
+- RLS: [`docs/etapa1/rls.md`](rls.md)
 
 ## Panorama cuantitativo
 
@@ -45,11 +45,11 @@ Desde la raíz del repositorio:
 ```
 
 `gate.sh` lee `POSTGRES_PORT` y `DB_PORT` desde `.env` (deben coincidir). Ver
-[`docs/harness/TESTING.md`](harness/TESTING.md) y [`SETUP.md`](../SETUP.md) §7.
+[`docs/harness/TESTING.md`](../harness/TESTING.md) y [`SETUP.md`](../../SETUP.md) §7.
 
 ### 3. Pruebas unitarias (sin Docker)
 
-Desde el directorio [`api/`](../api/):
+Desde el directorio [`api/`](../../api):
 
 ```bash
 cd api

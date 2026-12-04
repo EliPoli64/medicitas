@@ -58,7 +58,7 @@ Las migraciones actuales:
    `03_rls.sql`-style (nueva migración) y perfil SQL si aplica.
 3. Si es append-only o tiene trigger de negocio: trigger con el SQLSTATE
    esperado por la API.
-4. Actualizar el **diccionario de datos** (`docs/diccionario-datos.md`) en el
+4. Actualizar el **diccionario de datos** (`docs/etapa1/diccionario-datos.md`) en el
    mismo PR.
 5. La migración debe correr dos veces sin error (el seed reaplica 05+ tras el initdb):
    constraints en `DO` con `IF NOT EXISTS`, triggers con `DROP ... IF EXISTS`.

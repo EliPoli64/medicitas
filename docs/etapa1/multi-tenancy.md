@@ -35,7 +35,7 @@ Políticas en el motor: `SET app.clinica_id` y políticas `USING (clinica_id = �
 
 ## Decisión (Etapa 1)
 
-**Estrategia principal: columna `clinicaId`.** **Segunda estrategia, ya implementada: RLS** ([`rls.md`](rls.md), migración [`03_rls.sql`](../db/migrations/03_rls.sql)).
+**Estrategia principal: columna `clinicaId`.** **Segunda estrategia, ya implementada: RLS** ([`rls.md`](rls.md), migración [`03_rls.sql`](../../db/migrations/03_rls.sql)).
 
 La columna se queda como camino principal porque un solo esquema encaja con Compose, con Redis y con la prueba de carrera. RLS no la reemplaza: las consultas de la API siguen filtrando por la clínica del usuario. El motor es la red por si ese filtro falta.
 

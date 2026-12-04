@@ -3,12 +3,13 @@
 Interfaces congeladas entre frentes de la Etapa 2. **Cambiar un contrato exige
 acuerdo de los tres** y un commit que actualice este archivo y el código en el
 mismo movimiento. Plan y dueños: [`plan-trabajo.md`](plan-trabajo.md).
+El porqué de cada elección y sus trade-offs: [`decisiones.md`](decisiones.md).
 
 | ID | Contrato | Dueño | Estado |
 |----|----------|-------|--------|
 | E0-1 | Esquema de extracción | Elías | **cerrado** |
 | E0-2 | Lote crudo y manifiesto | Elías | **cerrado** |
-| E0-3 | Estrella, catálogo y particiones | Cristian | **cerrado (diseño)**; DDL pendiente en CR-8 |
+| E0-3 | Estrella, catálogo y particiones | Cristian | **cerrado** (diseño + DDL CR-8 en `etapa2/ddl/`) |
 | E0-4 | CLI y línea de contadores | Cristian | **cerrado** (extracción, transformación y publicación) |
 | E0-5 | Servicios, volúmenes y variables `ETL_*` | Matías | **cerrado (mínimo propio)**; se sustituye al llegar el Compose del docente |
 | E0-6 | Rol SQL `medicitas_etl` | Elías | **cerrado** |
@@ -262,4 +263,8 @@ los mismos volúmenes nombrados en esas rutas cuando existan en Compose.
 
 | Contrato | Qué falta | Dueño |
 |----------|-----------|-------|
-| E0-4 | CLI de transformación y publicación | Cristian |
+| E0-3/E0-4 | Nada de contrato: DDL, transformación y publicación están cerrados. Falta la corrida integrada del DAG contra el Metastore compartido (unidad I-2, frente MA) | Matías |
+
+Confirmado en código (E0-4): `publicar --dry-run` valida el preparado (hechos,
+dimensiones, referencias, publicación pendiente) y devuelve `aplicadas=0` sin
+tocar el warehouse; la tarea `validar` del DAG usa esa semántica.
