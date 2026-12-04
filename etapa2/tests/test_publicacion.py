@@ -282,6 +282,16 @@ class PublicacionSpark(unittest.TestCase):
             with self.assertRaises(OSError):
                 self._publicar(incremental)
         self.assertTrue((self.rutas.estado / registro.PENDIENTE).is_file())
+        estado = self.spark.read.parquet(
+            str(self.rutas.warehouse / "estado_publicacion")
+        )
+        self.assertEqual(estado.first().estado, "pendiente")
+        estado.createOrReplaceTempView("_estado_publicacion_test")
+        visibles = self.spark.sql(
+            "SELECT count(*) AS n FROM _estado_publicacion_test "
+            "WHERE estado = 'completo'"
+        ).first().n
+        self.assertEqual(visibles, 0)
 
         with mock.patch.dict(
             os.environ, {"ETL_ESTADO_DIR": str(self.rutas.estado)}
@@ -302,6 +312,12 @@ class PublicacionSpark(unittest.TestCase):
         reintento = self._publicar(incremental)
         self.assertEqual((reintento.aplicadas, reintento.particiones), (10, 2))
         self.assertFalse((self.rutas.estado / registro.PENDIENTE).exists())
+        self.assertEqual(
+            self.spark.read.parquet(
+                str(self.rutas.warehouse / "estado_publicacion")
+            ).first().estado,
+            "completo",
+        )
         visible = self._visible()
         self.assertEqual(visible.count(), 13)
         self.assertEqual(

@@ -88,7 +88,13 @@ class DashboardEstructura(unittest.TestCase):
             self.assertNotIn("${", sql, letra)
             self.assertNotIn("clinica-", sql, letra)
             self.assertNotIn("2026", sql, letra)
-            self.assertNotIn("WHERE", sql.upper(), letra)
+            # La única condición es la barrera de publicación: clínica y
+            # periodo los filtra el gráfico, no el dataset.
+            self.assertIn("estado_publicacion", sql.lower(), letra)
+            self.assertIn("estado = 'completo'", sql.lower(), letra)
+            self.assertNotIn("identificador =", sql.lower(), letra)
+            self.assertNotIn("anio =", sql.lower(), letra)
+            self.assertNotIn("mes =", sql.lower(), letra)
 
         self.assertNotIn("reprogramada", mod.VIRTUALES["c"].lower())
         self.assertIn("<> 'reprogramada'", mod.VIRTUALES["d"])

@@ -1,6 +1,8 @@
 """Materializa el fixture E0-3 en el Metastore (sustituto hasta el DAG real)."""
 from __future__ import annotations
 
+import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -95,6 +97,30 @@ def publicar(spark: SparkSession, rutas: Rutas) -> salida.Resultado:
     ultima_path = base / "ultima_carga"
     _df(spark, ultima, sch_ultima).write.mode("overwrite").parquet(ultima_path.as_posix())
 
+    from pyspark.sql.types import LongType
+
+    sch_estado = StructType(
+        [
+            StructField("estado", StringType()),
+            StructField("publicacion_id", StringType()),
+            StructField("generacion", LongType()),
+            StructField("actualizado_en", TimestampType()),
+        ]
+    )
+    estado_path = base / "estado_publicacion"
+    _df(
+        spark,
+        [
+            {
+                "estado": "completo",
+                "publicacion_id": _LOTE,
+                "generacion": 1,
+                "actualizado_en": datetime.now(timezone.utc),
+            }
+        ],
+        sch_estado,
+    ).write.mode("overwrite").parquet(estado_path.as_posix())
+
     # Metastore: Spark ya escribió; uid 1000 solo valida LOCATION existente.
     _tabla_externa_simple(
         spark,
@@ -150,6 +176,17 @@ def publicar(spark: SparkSession, rutas: Rutas) -> salida.Resultado:
         ) STORED AS PARQUET LOCATION '{loc}'
         """,
     )
+    _tabla_externa_simple(
+        spark,
+        "estado_publicacion",
+        estado_path,
+        """
+        CREATE EXTERNAL TABLE analitica.estado_publicacion (
+          estado STRING, publicacion_id STRING, generacion BIGINT,
+          actualizado_en TIMESTAMP
+        ) STORED AS PARQUET LOCATION '{loc}'
+        """,
+    )
     spark.sql("DROP TABLE IF EXISTS analitica.hecho_cita")
     spark.sql(
         f"""
@@ -179,6 +216,13 @@ def publicar(spark: SparkSession, rutas: Rutas) -> salida.Resultado:
 
 
 def main() -> None:
+    if os.environ.get("E2_SOLO_PRUEBAS") != "1" and os.environ.get("E2_INFRA") != "1":
+        print(
+            "publicar_fixture: solo para pruebas; exporte E2_SOLO_PRUEBAS=1 "
+            "(reemplaza analitica con el oráculo del control)",
+            file=sys.stderr,
+        )
+        raise SystemExit(3)
     rutas = Rutas.desde_entorno()
     rutas.preparar()
     spark = sesion_desde_warehouse(rutas.warehouse, app="medicitas-publicar-fixture")

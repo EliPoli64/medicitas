@@ -38,6 +38,7 @@ TABLAS = (
     "dim_servicio",
     "dim_profesional",
     "ultima_carga",
+    "estado_publicacion",
 )
 _BASE_DATOS = "analitica"
 
@@ -64,8 +65,47 @@ def sentencias(nombre: str, rutas: Rutas) -> list[str]:
     ]
 
 
+def _ubicacion_actual(spark: SparkSession, tabla: str) -> str | None:
+    """LOCATION registrada en el catálogo, o None si la tabla no existe."""
+    try:
+        ddl = spark.sql(f"SHOW CREATE TABLE {_BASE_DATOS}.{tabla}").first()[0]
+    except Exception:
+        return None
+    coincide = re.search(r"LOCATION\s+'([^']+)'", ddl)
+    return coincide.group(1) if coincide else None
+
+
+def _normalizar_ubicacion(valor: str) -> str:
+    valor = valor.strip()
+    for prefijo in ("file:", "file://"):
+        if valor.startswith(prefijo):
+            valor = valor[len(prefijo) :]
+    return valor.rstrip("/")
+
+
+def _corregir_ubicaciones(spark: SparkSession, rutas: Rutas) -> None:
+    """Borra tablas externas cuyo LOCATION no es el del warehouse actual.
+
+    ``CREATE ... IF NOT EXISTS`` no mueve una tabla que ya existía con otra
+    ruta (p. ej. el layout de la fixture). Borrar la tabla externa no borra los
+    Parquet: el DDL se vuelve a aplicar con la ruta correcta.
+    """
+    for tabla in TABLAS:
+        actual = _ubicacion_actual(spark, tabla)
+        if actual is None:
+            continue
+        esperada = str(rutas.warehouse / tabla)
+        if _normalizar_ubicacion(actual) != _normalizar_ubicacion(esperada):
+            spark.sql(f"DROP TABLE IF EXISTS {_BASE_DATOS}.{tabla}")
+
+
 def aplicar_ddl(spark: SparkSession, rutas: Rutas) -> None:
     """Req: E2-7 — crea base, tablas externas y esquemas de forma idempotente."""
+    # Hive valida el LOCATION al crear la tabla externa: el directorio debe
+    # existir. publicar ya escribe los suyos; esto cubre estado/catálogo vacío.
+    for tabla in TABLAS:
+        (rutas.warehouse / tabla).mkdir(parents=True, exist_ok=True)
+    _corregir_ubicaciones(spark, rutas)
     for sql in sentencias("01_metastore.sql", rutas):
         spark.sql(sql)
 
