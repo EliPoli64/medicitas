@@ -9,6 +9,11 @@ variable, ``jobs.comun.spark`` cae a un Derby local por contenedor).
   preparado y no aplica nada (E0-4, confirmado en ``publicar.py``).
 - **registrar** aplica el DDL CR-8 y registra particiones en el Metastore:
   publicar mueve Parquet por archivos y el catálogo no se entera solo.
+- **cerrar_lectura** / **abrir_lectura** (B-02): detienen y reanudan
+  ``spark-thrift`` alrededor de publicar+registrar. Los datasets de Superset
+  ya miran ``estado_publicacion``; Thrift directo y SQL Lab no, así que el
+  servicio se apaga durante esa ventana. ``abrir_lectura`` usa
+  ``trigger_rule=all_done`` para reabrir aunque la publicación falle.
 - Sin ``params.hasta``: ningún CLI lo consume y el reproceso de un periodo se
   hace con ``params.lote``/``params.desde`` (decisión D5).
 """
@@ -73,6 +78,13 @@ with DAG(
         ),
     )
 
+    cerrar_lectura = BashOperator(
+        task_id="cerrar_lectura",
+        dag=dag,
+        do_xcom_push=True,
+        bash_command="python -m jobs.publicacion.lectura_externa cerrar",
+    )
+
     publicar = BashOperator(
         task_id="publicar",
         dag=dag,
@@ -85,6 +97,16 @@ with DAG(
         dag=dag,
         do_xcom_push=True,
         bash_command="python -m jobs.catalogo.registrar",
+    )
+
+    abrir_lectura = BashOperator(
+        task_id="abrir_lectura",
+        dag=dag,
+        do_xcom_push=True,
+        # Aunque publicar/registrar fallen, Thrift tiene que volver: si no,
+        # Superset queda a oscuras hasta un reinicio manual.
+        trigger_rule="all_done",
+        bash_command="python -m jobs.publicacion.lectura_externa abrir",
     )
 
     verificar = BashOperator(
@@ -104,4 +126,13 @@ with DAG(
         ),
     )
 
-    extraer >> transformar >> validar >> publicar >> registrar >> verificar
+    (
+        extraer
+        >> transformar
+        >> validar
+        >> cerrar_lectura
+        >> publicar
+        >> registrar
+        >> abrir_lectura
+        >> verificar
+    )

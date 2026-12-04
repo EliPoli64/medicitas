@@ -11,13 +11,24 @@ TESTS = Path(__file__).resolve().parent
 ETAPA2 = TESTS.parent
 DAG_PATH = ETAPA2 / "airflow" / "dags" / "etl_medicitas.py"
 
-ORDEN_TAREAS = ("extraer", "transformar", "validar", "publicar", "registrar", "verificar")
+ORDEN_TAREAS = (
+    "extraer",
+    "transformar",
+    "validar",
+    "cerrar_lectura",
+    "publicar",
+    "registrar",
+    "abrir_lectura",
+    "verificar",
+)
 MODULOS = (
     "jobs.extraccion.extraer",
     "jobs.transformacion.procesar",
     "jobs.publicacion.publicar",
+    "jobs.publicacion.lectura_externa",
     "jobs.publicacion.publicar",
     "jobs.catalogo.registrar",
+    "jobs.publicacion.lectura_externa",
     "jobs.indicadores.verificar",
 )
 
@@ -193,9 +204,13 @@ class EtlMedicitasDagEstructura(unittest.TestCase):
 
     def test_E2_6_un_fallo_no_deja_dependientes_en_exito(self) -> None:
         # BashOperator hereda trigger_rule all_success: si una tarea falla,
-        # las siguientes no se ejecutan (la prueba de runtime es manual).
+        # las siguientes no se ejecutan. Excepción B-02: abrir_lectura debe
+        # correr aunque publicar/registrar fallen (si no, Thrift queda abajo).
         for task_id, op in self.ops.items():
-            self.assertEqual(op.trigger_rule, "all_success", task_id)
+            if task_id == "abrir_lectura":
+                self.assertEqual(op.trigger_rule, "all_done", task_id)
+            else:
+                self.assertEqual(op.trigger_rule, "all_success", task_id)
 
     def test_E2_6_extraer_lote_y_desde_parametrizados(self) -> None:
         cmd = self.ops["extraer"].bash_command

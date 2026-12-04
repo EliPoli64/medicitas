@@ -316,6 +316,8 @@ services:
       - mc_raw:/data/raw
       - mc_warehouse:/data/warehouse
       - mc_airflow:/data/airflow
+      # B-02: cerrar/abrir spark-thrift durante publicar+registrar.
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       AIRFLOW__CORE__DAGS_FOLDER: /opt/etapa2/airflow/dags
       AIRFLOW__CORE__EXECUTOR: SequentialExecutor
@@ -324,6 +326,7 @@ services:
       AIRFLOW_ADMIN_USERNAME: ${AIRFLOW_ADMIN_USERNAME:-admin}
       AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
       PERMITIR_CLAVES_EJEMPLO: ${PERMITIR_CLAVES_EJEMPLO:-0}
+      ETL_PAUSAR_THRIFT: ${ETL_PAUSAR_THRIFT:-1}
       PYTHONPATH: /opt/etapa2
       ETL_RAW_DIR: ${ETL_RAW_DIR:-/data/raw}
       ETL_WAREHOUSE_DIR: ${ETL_WAREHOUSE_DIR:-/data/warehouse}
