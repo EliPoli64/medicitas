@@ -182,6 +182,48 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
 - Ejecutar sin subagentes por defecto: la lección de costo está en
   `docs/harness/LESSONS.md` (`30a6987`).
 
+### MA-D17 · Pausar Thrift durante publicar+registrar (B-02)
+
+- **Escenario:** `estado_publicacion` barre los datasets de Superset, pero
+  Thrift directo y SQL Lab del admin leen las tablas físicas a mitad de
+  publicación (mezcla posible).
+- **Opciones:** (a) publicación por generación con conmutación de catálogo;
+  (b) revocar SELECT en Hive durante la ventana; (c) detener `spark-thrift`
+  alrededor de `publicar`+`registrar`.
+- **Decisión:** (c). Tareas `cerrar_lectura` / `abrir_lectura` en el DAG;
+  `abrir_lectura` usa `trigger_rule=all_done` para reabrir aunque falle la
+  publicación. Requiere el socket Docker montado en `airflow`; sin él o con
+  `ETL_PAUSAR_THRIFT=0` la tarea se omite (la barrera de datasets sigue).
+- **Por qué no las otras:** (a) es un rediseño del warehouse; (b) no es
+  trivial en Hive externo y no cierra SQL Lab.
+- **Qué da / qué quita:** ventana corta sin lectura externa; Superset puede
+  verse caído unos segundos por corrida; Airflow gana acceso al socket.
+- **Evidencia:** `lectura_externa.py`, `test_dag.py`, `test_lectura_externa.py`
+  (`37438d2`).
+- **Qué nos haría cambiar:** Compose del docente sin socket, o un Thrift
+  compartido que no se pueda detener por corrida.
+
+### MA-D18 · Fail-closed con claves de ejemplo (I-05)
+
+- **Escenario:** Airflow/Superset arrancaban con `admin`/`admin` aunque las
+  consolas ya estaban en loopback.
+- **Decisión:** si la clave es `admin` y `PERMITIR_CLAVES_EJEMPLO` no es `1`,
+  el bootstrap/arranque aborta. El laboratorio lo declara en `.env` (y los
+  scripts de prueba lo fijan).
+- **Evidencia:** `bootstrap.sh`, `docker-compose.yml`,
+  `ClavesEjemploRechazadas` (`faad4b4`).
+- **Qué nos haría cambiar:** un despliegue real con IdP externo (sin admin
+  local).
+
+### MA-D19 · `verificar` exige `--warehouse` (m-02)
+
+- **Escenario:** el CLI de producción importaba `publicar_control`/oráculo
+  de pruebas y podía conciliar vistas temporales en vez del warehouse.
+- **Decisión:** sin `--warehouse` responde error E0-4; el oráculo solo vive
+  en la suite. Conciliar el control = publicarlo por el pipeline (o
+  `publicar_fixture` bajo bandera) y verificar contra el warehouse.
+- **Evidencia:** `verificar.py`, `VerificadorCli` (`94f77b7`).
+
 ## Frente EL — extracción (Elías)
 
 ### EL-D1 · Corte por keyset `(actualizadoEn, id)`, no por marca sola
@@ -245,10 +287,10 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
 - **Decisión:** CR-7 escribe `pendiente` antes de mutar y `completo` al final;
   los datasets virtuales del tablero solo devuelven filas con
   `estado='completo'` (una publicación interrumpida los deja vacíos). Las
-  tablas físicas quedan para el admin de Superset, que es consola de evaluador
-  y no ruta de clínica.
+  tablas físicas las cierra MA-D17 pausando Thrift durante la ventana; el
+  admin de Superset deja de verlas mientras el servicio está abajo.
 - **Evidencia:** `staging.aplicar_estado_publicacion`,
-  `test_E2_8_publicacion_interrumpida_*`.
+  `test_E2_8_publicacion_interrumpida_*`, MA-D17.
 
 ### CR-D4 · SCD2 por instante de negocio `creado_en`
 

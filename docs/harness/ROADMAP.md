@@ -91,7 +91,7 @@ Para repetirlo: clonar, `cp .env.example .env` (puertos alternos si hay otra pil
 | Compose base del docente (Spark, Metastore, Thrift, Superset): pedirlo en Discord | pendiente; **MA-1 lite** propio ya en repo (`spark` + vols + `etl-init`) |
 | Fechas de entrega y defensa (Discord) | pendiente |
 | Reparto del trabajo entre los tres | propuesto en [`docs/etapa2/plan-trabajo.md`](../etapa2/plan-trabajo.md) |
-| Tag o commit de la Etapa 1 | pendiente (candidato: el último commit de `olap-dev` verde) |
+| Tag o commit de la Etapa 1 | `etapa1-v1.0` → `origin/master` (`8210d3f`); Etapa 2: `etapa2-v1.0` en `olap-dev` |
 
 ### Avance por frente (unidades del plan)
 
@@ -125,12 +125,12 @@ y la auditoría contra la spec se presentó el 2026-12-03.
 **Bloqueo:** ninguno entre frentes. La corrida completa del DAG está verificada
 (`test_E2_6_*`); `extraer` real leyó 1634 en la última corrida.
 
-**Pendientes abiertos (sin maquillar, tras la revisión del 2026-12-03):**
+**Pendientes abiertos (sin maquillar, tras el cierre de la revisión):**
 Compose oficial del docente (externo); inspección visual del dashboard;
-instalación limpia con volúmenes nuevos; MA-8 (video/defensa y tags). La
-conciliación (`verificar --warehouse`) ya lee `analitica.*` y falla si no
-existe; la publicación expone `analitica.estado_publicacion` para que los
-datasets de Superset no sirvan mezclas; el reproceso `--lote` reutiliza el lote
+instalación limpia con volúmenes nuevos; MA-8 (video/defensa). Tags
+`etapa1-v1.0` / `etapa2-v1.0` creados. La conciliación (`verificar
+--warehouse`) ya lee `analitica.*` y falla sin tablas ni oráculo; Thrift se
+pausa en publicar+registrar (B-02); el reproceso `--lote` reutiliza el lote
 completo en vez de borrarlo y la corrida programada aplica antes los lotes
 huérfanos. Quedan fuera de código: interrupción real con `kill -9`, disparo
 programado esperado y cambio de especialidad por API.
@@ -159,12 +159,12 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-5 | PySpark, validación, dedup, cuarentena | `test_E2_5_*` contra `etapa2/control/esperado.json` | hecho (CR-1…CR-7 + corrida Airflow real) |
 | E2-6 | DAG de Airflow | Falla propaga, reproceso por parámetro | hecho: corrida completa en dos modos + CA2 (`test_E2_6_corrida_*`); el DAG se despausa al arrancar |
 | E2-7 | Estrella en Parquet y Metastore | Consulta por nombre en sesión nueva; `test_E2_7_claves_estables_entre_reconstrucciones`, `test_SCD2_*`, `test_E2_8_*` y `test_E2_7_catalogo_compartido_tras_reiniciar` | hecho: hechos publicados por CR registrados en el Metastore compartido (ubicación `/data/warehouse/<tabla>`) |
-| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` y `test_publicacion.py` | hecho (CR-5…CR-7 + `version_aplicada` verificada en CA2); `estado_publicacion` bloquea datasets de Superset durante `pendiente`; las tablas físicas siguen accesibles al admin |
+| E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` y `test_publicacion.py` | hecho (CR-5…CR-7 + CA2); `estado_publicacion` + pausa de Thrift (B-02/MA-D17); kill -9 real en `test_E2_8_kill9_*` |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | hecho sobre hechos del pipeline (`test_E2_9_*`); inspección visual **no verificada** |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
 | E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `docs/etapa2/guia.md`; job `spark` en perfil `etl`) |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | hecho: `scripts/etapa2-bench.sh`, 5M hechos, 5 corridas, 448→169 ms; [`informe.md`](../etapa2/rendimiento/informe.md) |
-| SCD2 (R7) | Profesional con historia | Cinco `test_SCD2_*` y asociación del hecho CR-5 contra el esperado del control | hecho (historia publicada y consultable por Thrift tras la corrida A) |
+| SCD2 (R7) | Profesional con historia | Cinco `test_SCD2_*`, asociación CR-5 y `test_E2_5_scd2_desde_el_oltp` (cambio real en OLTP → DAG → dos versiones) | hecho (control + evidencia extractor→SCD2→hecho desde el OLTP) |
 
 **E2-6 — cerrado (I-2, 2026-12-03):** corrida completa verificada en dos modos
 y CA2 recorrido por la API; `validar` = `publicar --dry-run` confirmado en
@@ -196,6 +196,5 @@ verde vía gate/smoke con la pila OLAP arriba (EL-6) y benchmark E2-12 hecho.
 ## 7. Para el próximo chat
 
 1. Leer `AGENTS.md`, `LESSONS.md`, este archivo y `FEATURES.md`; correr `git status` y `git log --oneline -15`.
-2. `olap-dev` tiene commits locales sin push de Elías (extracción) y de la integración; no hacer push hasta que el equipo lo pida.
-3. Siguiente trabajo útil: MA-8 (video/defensa), inspección visual del dashboard y reemplazar el Compose mínimo cuando llegue el del docente. Para datos: `./scripts/etapa2-datos.sh`; para el experimento: `./scripts/etapa2-bench.sh`.
-4. Gate antes de cada commit: `./scripts/gate.sh`.
+2. Siguiente trabajo útil: MA-8 (video/defensa), inspección visual del dashboard, CA1 con volúmenes vacíos y Compose del docente cuando llegue. Suite: `.\scripts\etapa2-test.ps1`.
+3. Gate antes de cada commit: `./scripts/gate.sh`.

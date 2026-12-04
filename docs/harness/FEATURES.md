@@ -126,13 +126,14 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   (ver [`TESTING.md`](TESTING.md)).
 
 - Revisión externa 2026-12-03 (fixes): `verificar --warehouse` califica
-  `analitica.*` y falla si no hay tablas (sin fallback al oráculo); reproceso
-  `--lote` reutiliza el lote completo y una corrida programada aplica antes los
-  lotes huérfanos; `registrar` corrige `LOCATION`; clave ETL
-  con privilegios por columna (migración 11); `estado_publicacion` + filtro
-  `estado='completo'` en los datasets de Superset; consolas en loopback; deadlock
-  `40P01`/`40001` → 409; `--semilla` en el benchmark; matriz E2/SCD2/CA completa
-  y ADR de EL/CR. `gate.sh` marca NO DEMOSTRADO si omite integración/Spark.
+  `analitica.*` y falla si no hay tablas; sin `--warehouse` ya no cae al
+  oráculo (m-02); reproceso `--lote` reutiliza el lote; `registrar` corrige
+  `LOCATION`; privilegios ETL por columna (migración 11); `estado_publicacion`
+  + pausa de `spark-thrift` en publicar/registrar (B-02); fail-closed con
+  claves `admin` salvo `PERMITIR_CLAVES_EJEMPLO=1` (I-05); PATCH de paciente
+  atómico con bitácora (m-07); kill -9 real y SCD2 desde el OLTP; deadlock
+  → 409; ADR MA-D17…D19. `gate.sh` marca NO DEMOSTRADO si omite
+  integración/Spark.
 
 ## Bitácora
 
@@ -179,3 +180,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-03 | EL-6: regresión con la pila OLAP arriba | CA8 | gate Go (vet+unit+integración) + smoke 125/125 + suite Spark 96 OK | (este commit) |
 | 2026-12-03 | E0-4/E2-2: `--hasta` y `--lote auto` en el extractor | E2-2, E2-3 | `test_extraccion` 38 OK + extracción real de 269 citas con manifiesto | (este commit) |
 | 2026-12-03 | Revisión externa: conciliación real, barrera de publicación y seguridad | E2-8, E2-9, E2-10, CA4, CA6 | `test_E2_9_warehouse_*`, `test_E2_8_publicacion_interrumpida_*`, privilegios por columna, `test_dag`, gate | (este commit) |
+| 2026-12-04 | Cierre revisión: B-02 Thrift, I-05 claves, m-02/m-07, kill-9, SCD2 OLTP, ADR | E2-8, E2-10, CA4, SCD2 | `lectura_externa`, `ClavesEjemploRechazadas`, `TestM07_*`, `test_E2_8_kill9_*`, `test_E2_5_scd2_*` | `37438d2`+docs |

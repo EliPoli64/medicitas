@@ -197,3 +197,15 @@ Síntoma: `WHERE assert_true(cond)` falla con `DATATYPE_MISMATCH.FILTER_NOT_BOOL
 Causa: `assert_true` es una expresión de acción, no un booleano; `WHERE` exige boolean.
 Arreglo: la barrera de publicación filtra `estado = 'completo'` (devuelve vacío durante `pendiente`) en vez de intentar lanzar una excepción desde el dataset.
 Guard: probar la consulta en Thrift, no solo en el SparkSession local.
+
+## 2026-12-04 — La suite de concurrencia deshacía la migración 11
+Síntoma: `TestE2_10_RolEtlLeeSoloLoAnalitico` fallaba en el gate aunque `psql` mostraba los privilegios por columna bien aplicados.
+Causa: `TestMigraciones_08a10SeReaplicanSinError` reaplicaba la 09 (SELECT de tabla) y la 10, pero no la 11; al correr en el mismo paquete dejaba el rol ETL en el estado anterior.
+Arreglo: la cadena de reaplicación llega hasta `11_rol_etl_columnas.sql` (`TestMigraciones_08a11SeReaplicanSinError`).
+Guard: toda migración nueva del rol ETL entra en esa lista; no cortar la cadena a medias.
+
+## 2026-12-04 — Tubería PowerShell → `psql` trunca SQL en silencio
+Síntoma: aplicar una migración con `Get-Content … | docker compose exec -T db psql` parecía OK y no cambiaba privilegios.
+Causa: PowerShell maltrata el SQL al tubearlo (comillas/encoding); `psql` recibe basura o nada útil.
+Arreglo: `docker cp archivo.sql medicitas-db-1:/tmp/x.sql` y `psql -f /tmp/x.sql`.
+Guard: nunca pipedear SQL desde PowerShell hacia `psql` del contenedor.
