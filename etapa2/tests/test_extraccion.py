@@ -277,6 +277,25 @@ class ManifiestoDelLote(unittest.TestCase):
                 {"citas": MagicMock()},
             )
 
+    def test_E2_3_un_lote_pendiente_se_aplica_antes_de_extraer(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        carpeta = lote_completo(self.raiz / "lotes")
+        rutas = Rutas(
+            raw=self.raiz,
+            warehouse=self.raiz / "warehouse",
+            estado=self.raiz / "estado",
+        )
+        pendiente = extraer_mod._lote_pendiente(rutas)
+        self.assertIsNotNone(pendiente)
+        self.assertEqual(pendiente[0].name, carpeta.name)
+
+        rutas.estado.mkdir(parents=True, exist_ok=True)
+        (rutas.estado / "lotes_aplicados.jsonl").write_text(
+            json.dumps({"lote_id": carpeta.name}) + "\n", encoding="utf-8"
+        )
+        self.assertIsNone(extraer_mod._lote_pendiente(rutas))
+
     def test_E2_3_un_archivo_alterado_no_cuadra(self):
         carpeta = lote_completo(self.raiz)
         (carpeta / "citas" / "part-00000.parquet").write_bytes(b"otro contenido")

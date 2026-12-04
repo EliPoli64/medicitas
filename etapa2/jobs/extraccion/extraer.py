@@ -18,10 +18,12 @@ reloj tomado con el candado.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 from ..comun import esquema, manifiesto, salida
 from ..comun import spark as spark_comun
@@ -107,6 +109,36 @@ def _lote_completo(rutas: Rutas, nombre_lote: str) -> dict | None:
         return None
 
 
+def _aplicados(rutas: Rutas) -> set[str]:
+    """Lotes ya publicados, leídos del diario de CR-7 sin importar su módulo."""
+    ruta = rutas.estado / "lotes_aplicados.jsonl"
+    if not ruta.is_file():
+        return set()
+    aplicados: set[str] = set()
+    with ruta.open(encoding="utf-8") as archivo:
+        for linea in archivo:
+            if not linea.strip():
+                continue
+            try:
+                aplicados.add(json.loads(linea)["lote_id"])
+            except (json.JSONDecodeError, KeyError, TypeError):
+                continue
+    return aplicados
+
+
+def _lote_pendiente(rutas: Rutas) -> tuple[Path, dict] | None:
+    """Primer lote completo que aún no se publicó: se aplica antes de extraer."""
+    aplicados = _aplicados(rutas)
+    for carpeta in manifiesto.listar_listos(rutas.lotes):
+        if carpeta.name in aplicados:
+            continue
+        try:
+            return carpeta, manifiesto.verificar(carpeta)
+        except manifiesto.LoteIncompleto:
+            continue
+    return None
+
+
 def extraer(
     rutas: Rutas,
     dsn: str,
@@ -115,6 +147,7 @@ def extraer(
     nombre_lote: str | None = None,
     sesion=None,
     rehacer: bool = False,
+    aplicar_pendientes: bool = True,
 ) -> salida.Resultado:
     """Lee la ventana, escribe el lote y avanza el punto de control.
 
@@ -131,6 +164,17 @@ def extraer(
                 leidas=int(datos["filas"].get("citas", 0)),
                 validas=int(datos["filas"].get("citas", 0)),
                 detalle="lote completo existente; no se vuelve a extraer",
+            )
+    if nombre_lote is None and not rehacer and aplicar_pendientes:
+        pendiente = _lote_pendiente(rutas)
+        if pendiente is not None:
+            carpeta, datos = pendiente
+            return salida.Resultado(
+                unidad=UNIDAD,
+                lote=carpeta.name,
+                leidas=int(datos["filas"].get("citas", 0)),
+                validas=int(datos["filas"].get("citas", 0)),
+                detalle="lote completo pendiente de aplicar; no se extrae otro",
             )
 
     spark = spark_comun.sesion() if sesion is None else sesion
@@ -198,6 +242,7 @@ def main(argv: list[str] | None = None) -> int:
             hasta=hasta,
             nombre_lote=args.lote,
             rehacer=args.rehacer,
+            aplicar_pendientes=args.desde is None and args.hasta is None,
         )
     except (corte.CorteInvalido, ValueError) as exc:
         resultado = salida.error(UNIDAD, f"{type(exc).__name__}: {exc}", estado="validacion")
