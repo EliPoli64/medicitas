@@ -163,7 +163,7 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` y `test_publicacion.py` | hecho (CR-5…CR-7 + CA2); `estado_publicacion` + pausa de Thrift (B-02/MA-D17); kill -9 real en `test_E2_8_kill9_*` |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | hecho sobre hechos del pipeline (`test_E2_9_*`); inspección visual **no verificada** |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
-| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `docs/etapa2/guia.md`; job `spark` en perfil `etl`) |
+| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | hecho (CA1 firmado 2026-12-04 con volúmenes `mc_ca1_*` vacíos; job `spark` en perfil `etl`) |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | hecho: `scripts/etapa2-bench.sh`, 5M hechos, 5 corridas, 448→169 ms; [`informe.md`](../etapa2/rendimiento/informe.md) |
 | SCD2 (R7) | Profesional con historia | Cinco `test_SCD2_*`, asociación CR-5 y `test_E2_5_scd2_desde_el_oltp` (cambio real en OLTP → DAG → dos versiones) | hecho (control + evidencia extractor→SCD2→hecho desde el OLTP) |
 
@@ -197,5 +197,5 @@ verde vía gate/smoke con la pila OLAP arriba (EL-6) y benchmark E2-12 hecho.
 ## 7. Para el próximo chat
 
 1. Leer `AGENTS.md`, `LESSONS.md`, este archivo y `FEATURES.md`; correr `git status` y `git log --oneline -15`.
-2. Siguiente trabajo útil: MA-8 (video/defensa), inspección visual del dashboard, CA1 con volúmenes vacíos y Compose del docente cuando llegue. Suite: `.\scripts\etapa2-test.ps1`.
+2. Siguiente trabajo útil: MA-8 (video/defensa), inspección visual del dashboard y Compose del docente cuando llegue.
 3. Gate antes de cada commit: `./scripts/gate.sh`.
