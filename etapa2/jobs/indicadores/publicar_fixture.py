@@ -185,7 +185,7 @@ def publicar(spark: SparkSession, rutas: Rutas) -> salida.Resultado:
 
 
 def main() -> None:
-    if os.environ.get("E2_SOLO_PRUEBAS") != "1":
+    if os.environ.get("E2_SOLO_PRUEBAS") != "1" and os.environ.get("E2_INFRA") != "1":
         salida.imprimir(
             {
                 "unidad": "publicacion_fixture",

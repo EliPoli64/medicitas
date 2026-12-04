@@ -251,6 +251,9 @@ class PublicarFixtureProtegido(unittest.TestCase):
             # deben enterarse de esta corrida.
             entorno = {
                 "E2_SOLO_PRUEBAS": "",
+                # El discover corre con E2_INFRA=1: hay que neutralizarla
+                # también o la guarda acepta la publicación por ambiente.
+                "E2_INFRA": "",
                 "ETL_RAW_DIR": str(raiz / "raw"),
                 "ETL_WAREHOUSE_DIR": str(raiz / "warehouse"),
                 "ETL_ESTADO_DIR": str(raiz / "estado"),

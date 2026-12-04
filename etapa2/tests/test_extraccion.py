@@ -355,9 +355,18 @@ class SesionPorDefecto(unittest.TestCase):
         mock_conexion_jdbc.return_value = mock_conexion
         mock_candado_cls.side_effect = self._DetenidoTrasSesion
 
-        rutas = Rutas.desde_entorno({})
-        with self.assertRaises(self._DetenidoTrasSesion):
-            extraer_mod.extraer(rutas, "postgres://u:p@h/d", sesion=None)
+        # Rutas temporales: con las rutas reales el barrido de lotes
+        # pendientes (I-01) puede devolver un lote del entorno antes de
+        # crear la sesión, y la prueba dependería del estado compartido.
+        with tempfile.TemporaryDirectory() as temporal:
+            rutas = Rutas.desde_entorno(
+                {
+                    "ETL_RAW_DIR": str(Path(temporal) / "raw"),
+                    "ETL_WAREHOUSE_DIR": str(Path(temporal) / "warehouse"),
+                }
+            )
+            with self.assertRaises(self._DetenidoTrasSesion):
+                extraer_mod.extraer(rutas, "postgres://u:p@h/d", sesion=None)
 
         mock_sesion.assert_called_once()
         mock_conexion_jdbc.assert_called_once_with(centinela_spark, "postgres://u:p@h/d")

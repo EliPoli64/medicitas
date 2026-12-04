@@ -24,7 +24,7 @@ resultado de `./scripts/gate.sh` / `./scripts/etapa2-test.sh`.
 | CA3 | Lote repetido no duplica | `test_E2_3_lote_repetido_no_duplica`, `test_E2_8_publicacion_completa_repetible_y_conciliada` | `dedup.py`, `publicar.py` | Hecho |
 | CA4 | Recuperación en extracción, tarea y publicación | `test_E2_8_publicacion_interrumpida_bloquea_y_reintenta`, `test_E2_2_*` | `publicacion.pendiente.json`, `estado_publicacion`, respaldos de partición | Parcial: el corte es inyectado, no `kill -9` de una tarea real |
 | CA5 | Cuarentena y versión atrasada | `test_E2_5_*`, `test_E2_5_version_atrasada_no_revierte_el_estado` | `validacion.py`, `dedup.py` | Hecho |
-| CA6 | Conciliación de 4 indicadores | `test_E2_9_*`, `test_E2_6_corrida_completa_concilia_y_publica`, `verificar --warehouse` | `esperado.json`; el CLI falla si `analitica.hecho_cita` no existe (B-01) | Hecho sobre el warehouse; vista visual no verificada |
+| CA6 | Conciliación de 4 indicadores | `test_E2_9_*`, `test_E2_6_corrida_completa_concilia_y_publica`, `test_E2_9_verificar_lee_el_warehouse_y_no_el_oraculo`, `verificar --warehouse` | `esperado.json`; el CLI falla si `analitica.hecho_cita` no existe (B-01) | Hecho sobre el warehouse; vista visual no verificada |
 | CA7 | Aislamiento entre clínicas | 6 casos de `test_aislamiento.py` | Roles/RLS, caché fría, parámetros, chart/dashboard sin escritura | Hecho sobre el control |
 | CA8 | Regresión de Etapa 1 y medición | `scripts/gate.sh`, `e2e-smoke.sh` (125/125), `etapa2-bench.sh` | `docs/harness/TESTING.md`, `informe.md` | Hecho |
 
