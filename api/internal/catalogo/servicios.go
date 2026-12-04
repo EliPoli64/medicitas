@@ -6,7 +6,7 @@ package catalogo
 // La duración determina el tamaño del espacio en la agenda (I4), por lo que
 // cambiarla altera la disponibilidad: al integrar la caché (RF7) un cambio de
 // duración debe invalidar las agendas de los profesionales que ofrecen el
-// servicio (ver docs/cache-disponibilidad.md §9).
+// servicio (ver docs/etapa1/cache-disponibilidad.md §9).
 //
 // La especialidad es una tabla global (catálogo base del dominio); el servicio
 // pertenece a la clínica del token (I5).

@@ -1,7 +1,7 @@
 # Contrato — Catálogo de la clínica (RF3, RF4)
 
 Módulo: `api/internal/catalogo` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/catalogo.http`](../http/catalogo.http)
+Colección: [`docs/etapa1/http/catalogo.http`](../http/catalogo.http)
 
 **Permiso (matriz RF17):** solo `adm-clinica` — operación `GestionCatalogo`.
 

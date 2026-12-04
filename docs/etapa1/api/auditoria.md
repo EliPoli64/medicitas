@@ -1,7 +1,7 @@
 # Contrato — Bitácora (RF18, RF19)
 
 Módulo: `api/internal/auditoria` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/bitacora.http`](../http/bitacora.http)
+Colección: [`docs/etapa1/http/bitacora.http`](../http/bitacora.http)
 
 ---
 

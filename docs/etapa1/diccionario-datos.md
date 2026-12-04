@@ -1,7 +1,7 @@
 # Diccionario de datos — MediCitas
 
 Descripción de cada tabla y columna del esquema. La **fuente de verdad** son
-las migraciones en [`db/migrations/`](../db/migrations/); este documento las
+las migraciones en [`db/migrations/`](../../db/migrations); este documento las
 explica y las organiza por área. Si cambia el esquema, se actualiza en el
 mismo PR.
 
@@ -419,7 +419,7 @@ Funciones (no tablas) que aplican las reglas en el motor:
 | I7 — liberación inmediata del espacio | Exclusiones + invalidación de la caché tras el COMMIT |
 | I8 — la caché no contradice la BD | `"AgendaVersion"` + validación en cada acierto |
 
-Papel de los datos: [`docs/modelo-datos.md`](modelo-datos.md) (entidades y
-3FN), [`docs/esquema-er.md`](esquema-er.md) (diagrama ER),
-[`docs/rls.md`](rls.md) (políticas), [`docs/disponibilidad.md`](disponibilidad.md)
+Papel de los datos: [`docs/etapa1/modelo-datos.md`](modelo-datos.md) (entidades y
+3FN), [`docs/etapa1/esquema-er.md`](esquema-er.md) (diagrama ER),
+[`docs/etapa1/rls.md`](rls.md) (políticas), [`docs/etapa1/disponibilidad.md`](disponibilidad.md)
 (justificación de índices).

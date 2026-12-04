@@ -66,9 +66,9 @@ go test -tags=integration ./...        # contra la pila (docker compose up)
 
 ## 4. Contrato y colección HTTP
 
-- `docs/api/<dominio>.md`: descripción, permiso de la matriz, body de
+- `docs/etapa1/api/<dominio>.md`: descripción, permiso de la matriz, body de
   entrada, salida y tabla de códigos HTTP.
-- `docs/http/<dominio>.http`: colección de peticiones con casos negativos.
+- `docs/etapa1/http/<dominio>.http`: colección de peticiones con casos negativos.
 - `api/openapi/openapi.yaml`: la especificación (ver skill `contrato-api`).
 
 ## 5. Swagger
@@ -79,5 +79,5 @@ resultado: la spec es un artefacto, no se edita a mano en cada PR.
 
 ## Definición de terminado
 
-Código + pruebas (unitaria e integración) + contrato en `docs/api/` + colección
+Código + pruebas (unitaria e integración) + contrato en `docs/etapa1/api/` + colección
 `.http` + `openapi.yaml` + README del módulo si cambió el flujo de setup.

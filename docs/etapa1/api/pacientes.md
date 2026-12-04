@@ -1,7 +1,7 @@
 # Contrato — Pacientes, contactos e historial (RF14, RF16)
 
 Módulo: `api/internal/pacientes` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/pacientes.http`](../http/pacientes.http)
+Colección: [`docs/etapa1/http/pacientes.http`](../http/pacientes.http)
 
 El tenant sale de la base de datos (I5); `?clinicaId=` se ignora.
 

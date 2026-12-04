@@ -3,8 +3,8 @@
 Fuente única del estado para futuros chats: qué está hecho, cómo se verificó,
 qué decisiones siguen abiertas y qué falta. Al terminar algo de "Falta" se
 mueve a "Hecho" (y a `FEATURES.md` si es comportamiento). Actualizado:
-2026-12-03, rama `olap-dev`. Enunciados: [`docs/enunciado-etapa1.md`](../enunciado-etapa1.md)
-y [`spec.md`](../../spec.md). Este archivo es la excepción al presupuesto de
+2026-12-03, rama `olap-dev`. Enunciados: [`docs/etapa1/enunciado.md`](../etapa1/enunciado.md)
+y [`docs/etapa2/enunciado.md`](../etapa2/enunciado.md). Este archivo es la excepción al presupuesto de
 líneas: concentra el estado a propósito.
 
 ## 1. Dónde estamos
@@ -24,16 +24,16 @@ decisiones de diseño de Etapa 2 las cierra Matías.
 
 | Criterio (peso) | Estado | Evidencia principal |
 |-----------------|--------|---------------------|
-| Modelo (7) | Cumple | 3FN, `docs/modelo-datos.md`, `docs/diccionario-datos.md`, `docs/esquema-er.md`, migraciones 01–07 |
-| Funcionalidad (10) | Cumple | 21 RF; contratos `docs/api/`, OpenAPI, colecciones `docs/http/`; smoke 125/125 |
-| Multi-tenancy (9) | Cumple | I5: tenant desde la BD; RLS en cada tabla; `docs/multi-tenancy.md`, `docs/rls.md` |
+| Modelo (7) | Cumple | 3FN, `docs/etapa1/modelo-datos.md`, `docs/etapa1/diccionario-datos.md`, `docs/etapa1/esquema-er.md`, migraciones 01–07 |
+| Funcionalidad (10) | Cumple | 21 RF; contratos `docs/etapa1/api/`, OpenAPI, colecciones `docs/etapa1/http/`; smoke 125/125 |
+| Multi-tenancy (9) | Cumple | I5: tenant desde la BD; RLS en cada tabla; `docs/etapa1/multi-tenancy.md`, `docs/etapa1/rls.md` |
 | Transacciones y concurrencia (12) | Cumple, reforzado | I1–I3 con `EXCLUDE` y candado de agenda (mig. 07); I7/I8 caché tras COMMIT; carrera cita/bloqueo cerrada |
 | Identidad delegada (7) | Cumple, reforzado | JWT RS256 con `azp`/`aud`, JWKS en cerrado, RF17 = token ∩ rol en BD, `api-admin` de mínimo privilegio |
 | Protección de datos y auditoría (8) | Cumple, reforzado | I6 append-only por triggers; lecturas auditadas antes de responder; EXECUTE del esquema `app` acotado; errores 500 genéricos |
-| Caché (6) | Cumple | Redis, invalidación tras COMMIT, `docs/cache-disponibilidad.md` |
-| Pruebas e índices (6) | Cumple | `docs/informe-pruebas.md` (RF/I ↔ prueba); I1–I8 con prueba nombrada; `EXPLAIN` en `docs/disponibilidad.md` |
+| Caché (6) | Cumple | Redis, invalidación tras COMMIT, `docs/etapa1/cache-disponibilidad.md` |
+| Pruebas e índices (6) | Cumple | `docs/etapa1/informe-pruebas.md` (RF/I ↔ prueba); I1–I8 con prueba nombrada; `EXPLAIN` en `docs/etapa1/disponibilidad.md` |
 | Módulo de grupo (5) | Cumple | Módulos por dominio; `TestArquitectura_ModulosNoSeImportanEntreSi` sin excepciones |
-| Argumentación y defensa (15) | A cargo del equipo | `docs/diagramas/`, `docs/arquitectura-etapa1.md`, `docs/division-trabajo.md` |
+| Argumentación y defensa (15) | A cargo del equipo | `docs/etapa1/diagramas/`, `docs/etapa1/arquitectura.md`, `docs/etapa1/division-trabajo.md` |
 | Profesionalidad (15) | Cumple | Skills locales, harness, commits convencionales, README que enlaza, Swagger opcional |
 
 Criterios de aceptación 1–7: "levanta solo" con `docker compose up --build`
@@ -155,7 +155,7 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-8 | Idempotencia y publicación por partición | Lote repetido; corte a mitad de publicar; hechos y particiones en `test_transformacion.py` y `test_publicacion.py` | hecho (CR-5…CR-7 + `version_aplicada` verificada en CA2) |
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | hecho sobre hechos del pipeline (`test_E2_9_*`); inspección visual **no verificada** |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
-| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `etapa2/README.md`; job `spark` en perfil `etl`) |
+| E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `docs/etapa2/guia.md`; job `spark` en perfil `etl`) |
 | E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | hecho: `scripts/etapa2-bench.sh`, 5M hechos, 5 corridas, 448→169 ms; [`rendimiento.md`](../etapa2/rendimiento.md) |
 | SCD2 (R7) | Profesional con historia | Cinco `test_SCD2_*` y asociación del hecho CR-5 contra el esperado del control | hecho (historia publicada y consultable por Thrift tras la corrida A) |
 
@@ -170,7 +170,7 @@ Ya existe: `etapa2/control/` (datos y esperados), `etapa2/tests/test_control.py`
 
 ### Aceptación (CA1–CA8)
 
-CA1 instalación y persistencia (checklist firmado en `etapa2/README.md`) · CA2 API → pipeline
+CA1 instalación y persistencia (checklist firmado en `docs/etapa2/guia.md`) · CA2 API → pipeline
 y reprogramación (`test_CA2_recorrido_api_a_warehouse`) · CA3 duplicados y lote repetido ·
 CA4 cortes en extracción, tarea y publicación · CA5 cuarentena y versión atrasada ·
 CA6 indicadores contra el control (hechos del pipeline, `test_E2_6_corrida_completa_*`) ·

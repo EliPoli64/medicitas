@@ -3,7 +3,7 @@
 Reparto de E2-1…E2-12, SCD2 y CA1…CA8 entre Elías, Matías y Cristian. El
 documento fija **qué se hace, dónde vive cada archivo y cómo se comprueba**, sin
 fechas: las unidades se ordenan solo por dependencia. Enunciado:
-[`spec.md`](../../spec.md). Estado general: [`ROADMAP`](../harness/ROADMAP.md#5-etapa-2-olap).
+[`enunciado.md`](enunciado.md). Estado general: [`ROADMAP`](../harness/ROADMAP.md#5-etapa-2-olap).
 
 ## 0. Protocolo para agentes
 
@@ -398,7 +398,7 @@ observable, no una impresión.
 - Hecho: una cuenta de clínica no obtiene datos de otra por ninguna de esas vías.
 
 **MA-8 · Documentación de operación** · Req E2-11, R9
-- `etapa2/README.md` (comandos: up, datos, carga inicial, DAG, pruebas,
+- `docs/etapa2/guia.md` (comandos: up, datos, carga inicial, DAG, pruebas,
   limpieza), `docs/etapa2/{airflow,superset,seguridad}.md` y
   `docs/etapa2/matriz-requisito-prueba.md`.
 - También el video y la declaración de IA; los tres aparecen y explican su tramo.
@@ -433,7 +433,7 @@ MA-5`.
 | `docs/etapa2/superset.md` | Matías | datasets, 4 indicadores, filtros, última carga, caché | E2-9 |
 | `docs/etapa2/seguridad.md` | Matías | roles, RLS, aislamiento probado, datos sintéticos, cuentas de servicio | E2-10 |
 | `docs/etapa2/matriz-requisito-prueba.md` | Matías | E2/CA ↔ prueba ↔ evidencia | todas |
-| `etapa2/README.md` | Matías | comandos reproducibles y limpieza | E2-11 |
+| `docs/etapa2/guia.md` | Matías | comandos reproducibles y limpieza | E2-11 |
 
 Regla: **una unidad cerrada actualiza su doc en el mismo commit**. Si la doc no
 se puede escribir sin adivinar, la unidad no está terminada.

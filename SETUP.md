@@ -107,7 +107,7 @@ curl -s http://localhost:8080/pacientes -H "Authorization: Bearer $TOKEN"
 **de la base de datos** (no del token). `/pacientes` lista solo la clínica
 del usuario: `?clinicaId=` se ignora.
 
-Colecciones de peticiones por requisito: [`docs/http/`](docs/http/).
+Colecciones de peticiones por requisito: [`docs/etapa1/http/`](docs/etapa1/http/).
 
 ## 6. Desarrollo de la API
 
@@ -154,7 +154,7 @@ cd api && go test -tags=integration ./...
 ./scripts/e2e-smoke.sh --up       # además levanta la pila y espera /ready
 ./scripts/e2e-smoke.sh --with-go  # añade unitarias e integración al final
 
-# 4) Etapa 2 (Spark en contenedor; detalle en etapa2/README.md)
+# 4) Etapa 2 (Spark en contenedor; detalle en docs/etapa2/guia.md)
 ./scripts/etapa2-up.sh && ./scripts/etapa2-test.sh          # Git Bash / Linux
 # PowerShell: .\scripts\etapa2-up.ps1 ; .\scripts\etapa2-test.ps1
 ```

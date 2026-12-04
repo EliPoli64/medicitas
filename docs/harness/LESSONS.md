@@ -57,7 +57,7 @@ Guard: SETUP.md §11; las rutas de `skills/` se pueden leer directo.
 ## 2026-11-28 — `spec.md` dejó de ser el enunciado de Etapa 1
 Síntoma: cuatro documentos de Etapa 1 enlazaban un `spec.md` que ahora es el de Etapa 2.
 Causa: `olap-dev` reemplazó el archivo al agregar la spec nueva.
-Arreglo: el original vive en `docs/enunciado-etapa1.md` y los enlaces apuntan ahí.
+Arreglo: el original vive en `docs/etapa1/enunciado.md` y los enlaces apuntan ahí.
 Guard: tabla de documentación de AGENTS.md distingue ambos enunciados.
 
 ## 2026-11-28 — `gofmt -w` masivo tocó 41 archivos
@@ -118,7 +118,7 @@ Guard: el desglose por profesional no puede asumir unicidad del CSV de control.
 Síntoma: `./scripts/etapa2-up.sh` en PowerShell abre Cursor/VS Code y vuelca logs; Docker no arranca.
 Causa: en Windows `.sh` no está asociado a Bash; el shell lo trata como archivo a abrir.
 Arreglo: wrappers `scripts/etapa2-up.ps1` y `etapa2-test.ps1`; en Git Bash siguen valiendo los `.sh`.
-Guard: documentar ambos en `etapa2/README.md`; no indicar solo `./scripts/*.sh` para Windows.
+Guard: documentar ambos en `docs/etapa2/guia.md`; no indicar solo `./scripts/*.sh` para Windows.
 
 ## 2026-12-01 — `LOCK TABLE` en PG18 exige `MAINTAIN`
 Síntoma: el extractor fallaba al tomar `LOCK TABLE ... IN SHARE MODE` con el rol `medicitas_etl`.

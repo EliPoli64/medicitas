@@ -5,7 +5,7 @@ matriz: `/health` y `/ready` son públicas; `/me` y `/permisos` exigen un
 JWT válido **y** una fila `"Usuario"` en PostgreSQL.
 
 Módulo: `api/internal/identidad` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/identidad.http`](../http/identidad.http)
+Colección: [`docs/etapa1/http/identidad.http`](../http/identidad.http)
 
 ---
 

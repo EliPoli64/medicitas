@@ -16,7 +16,7 @@ publica el pipeline de CR y los registra el Metastore compartido. La fixture
 | E2-10 | Aislamiento por clínica en Superset | `test_E2_10_*` (6 casos) | `etapa2/tests/test_aislamiento.py` | Caché apagada (MA-7) |
 | E2-11 | Metastore persiste tras reinicio | `test_E2_11_metastore_responde_y_persiste_tras_reinicio` | `etapa2/tests/test_infraestructura.py` | Reinicio vía Docker socket |
 | E2-11 | Superset 4.1.4 bootstrap + Thrift | `test_E2_11_superset_bootstrap_idempotente_y_conectado` | `etapa2/tests/test_infraestructura.py` | Sin PostgreSQL OLTP |
-| CA1 | Instalación única + persistencia tras reinicio | Checklist manual | [`etapa2/README.md`](../../etapa2/README.md) § CA1 | Proyecto Compose `mc_ca1` |
+| CA1 | Instalación única + persistencia tras reinicio | Checklist manual | [`docs/etapa2/guia.md`](guia.md) § CA1 | Proyecto Compose `mc_ca1` |
 | CA2 | Recorrido API → DAG → hecho | `test_CA2_recorrido_api_a_warehouse` | etapa final `E2_CA2=1` de `etapa2-test` | Cancelar/reprogramar por API; `version_aplicada` y `cita_origen_id` por Thrift |
 | CA6 | Indicadores contra control | `test_E2_6_corrida_completa_concilia_y_publica` + `test_E2_9_dashboard_datos_*` | Hechos del pipeline | Incluye periodos vacíos vía `test_control.py` |
 | CA7 | Aislamiento entre clínicas | `test_E2_10_*` | `etapa2/tests/test_aislamiento.py` | Sobre hechos del pipeline |

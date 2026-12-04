@@ -18,13 +18,13 @@ Regla de diseño: la API **no** confía un `clinica_id` del body/query para auto
 
 | Ruta | Rol |
 |------|-----|
-| [`id-provider/import/medicitas-realm.json`](../id-provider/import/medicitas-realm.json) | Realm importable |
-| [`id-provider/Dockerfile`](../id-provider/Dockerfile) | Copia `import/` a `/opt/keycloak/data/import/` |
-| [`docker-compose.yml`](../docker-compose.yml) | `keycloak` con `start-dev --import-realm` y `KC_HOSTNAME=localhost` (iss estable); `api` recibe `KC_ISSUER_URL` / `KC_JWKS_URL` |
-| [`api/internal/identidad/auth.go`](../api/internal/identidad/auth.go) | Valida JWT (JWKS, iss, exp) y expone `authRequired` / `requireRole` |
-| [`api/internal/identidad/usuarios.go`](../api/internal/identidad/usuarios.go) | `UserStore` / `loadDomainUser`: `sub` → `"Usuario"` |
-| [`api/internal/platform/postgres/postgres.go`](../api/internal/platform/postgres/postgres.go) | Pool Postgres (`pgx`) y ping para `/ready` |
-| [`.env.example`](../.env.example) | `KC_*`, `SEED_VERSION` y `SEED_USER_PASSWORD` |
+| [`id-provider/import/medicitas-realm.json`](../../id-provider/import/medicitas-realm.json) | Realm importable |
+| [`id-provider/Dockerfile`](../../id-provider/Dockerfile) | Copia `import/` a `/opt/keycloak/data/import/` |
+| [`docker-compose.yml`](../../docker-compose.yml) | `keycloak` con `start-dev --import-realm` y `KC_HOSTNAME=localhost` (iss estable); `api` recibe `KC_ISSUER_URL` / `KC_JWKS_URL` |
+| [`api/internal/identidad/auth.go`](../../api/internal/identidad/auth.go) | Valida JWT (JWKS, iss, exp) y expone `authRequired` / `requireRole` |
+| [`api/internal/identidad/usuarios.go`](../../api/internal/identidad/usuarios.go) | `UserStore` / `loadDomainUser`: `sub` → `"Usuario"` |
+| [`api/internal/platform/postgres/postgres.go`](../../api/internal/platform/postgres/postgres.go) | Pool Postgres (`pgx`) y ping para `/ready` |
+| [`.env.example`](../../.env.example) | `KC_*`, `SEED_VERSION` y `SEED_USER_PASSWORD` |
 
 ## La API valida el token
 
@@ -78,7 +78,7 @@ curl -s "http://localhost:8080/pacientes?clinicaId=clinica-sur" \
 # Con recep-norte → solo pacientes de clinica-norte
 ```
 
-`plat-admin` → **403** (sin permiso de lectura de pacientes). Archivo: [`api/internal/pacientes/pacientes.go`](../api/internal/pacientes/pacientes.go).
+`plat-admin` → **403** (sin permiso de lectura de pacientes). Archivo: [`api/internal/pacientes/pacientes.go`](../../api/internal/pacientes/pacientes.go).
 
 ## Asociación IdP ↔ Usuario
 
@@ -89,7 +89,7 @@ curl -s "http://localhost:8080/pacientes?clinicaId=clinica-sur" \
 | Postgres `"Usuario"."clinicaId"` | FK a `"Clinica"` | tenant de dominio (preferido para autorizar/aislar) |
 | Claim JWT `clinica_id` | atributo Keycloak | útil al cliente; la API no lo usa como única verdad |
 
-Archivos: [`api/internal/platform/postgres/postgres.go`](../api/internal/platform/postgres/postgres.go) (pool/pgx), [`api/internal/identidad/usuarios.go`](../api/internal/identidad/usuarios.go) (`UserStore.FindByIdpSub`, `loadDomainUser`).
+Archivos: [`api/internal/platform/postgres/postgres.go`](../../api/internal/platform/postgres/postgres.go) (pool/pgx), [`api/internal/identidad/usuarios.go`](../../api/internal/identidad/usuarios.go) (`UserStore.FindByIdpSub`, `loadDomainUser`).
 
 Códigos de rol en BD (`adm_plataforma`, `adm_clinica`, …) vs realm (`adm-plataforma`, …): el seed los alinea; la API cruza JWT con `"Usuario"."rolCodigo"` vía `permisos.RolDesdeCodigoBD` y `permisos.CanCodigoBD`.
 
@@ -115,7 +115,7 @@ Ejemplo recepción: incluye `ReservarReprogramarCancelar`, no `AltaClinica` ni `
 
 ## Users de la semilla
 
-La fuente canónica de usuarios demo está en [`seed/catalog.py`](../seed/catalog.py), pero el realm importado conserva dos users base: `plat-admin` y `recep-norte`. El seed crea/verifica el resto usando la Admin API y no reescribe passwords de users existentes.
+La fuente canónica de usuarios demo está en [`seed/catalog.py`](../../seed/catalog.py), pero el realm importado conserva dos users base: `plat-admin` y `recep-norte`. El seed crea/verifica el resto usando la Admin API y no reescribe passwords de users existentes.
 
 | Usuario | Password | Rol | `clinica_id` |
 |---------|----------|-----|--------------|
@@ -165,7 +165,7 @@ docker compose up --build db keycloak
 
 1. **Realm JSON:** realm, 4 roles, clients `api` y `api-admin`, mapper `clinica_id` y los users base.
 2. **Seed (`seed/keycloak_admin.py`):** crea/verifica usuarios con la Admin API y asigna exactamente un rol de la matriz. En cada arranque (aunque `SEED_VERSION` ya esté aplicada) asegura el client `api-admin` y acota los redirects de `api`.
-3. La lista canónica de users vive en [`seed/catalog.py`](../seed/catalog.py). El realm solo conserva `plat-admin` y `recep-norte` como users base.
+3. La lista canónica de users vive en [`seed/catalog.py`](../../seed/catalog.py). El realm solo conserva `plat-admin` y `recep-norte` como users base.
 4. Roles y `client_id=api` no se reinventan en el seed: se leen del realm importado.
 5. Keycloak 26 descarta atributos que no estén declarados en el perfil de usuario. El seed agrega `clinica_id` al perfil de forma idempotente antes de crear users.
 
@@ -182,7 +182,7 @@ docker compose up --build db keycloak
 
 ## Admin API desde la API (RF1/RF2)
 
-La API no escribe usuarios a mano: [`api/internal/platform/keycloak/keycloak_admin.go`](../api/internal/platform/keycloak/keycloak_admin.go) provisiona identidades con el client confidencial `api-admin` (`client_credentials` contra el realm `medicitas`, `KC_ADMIN_URL=http://keycloak:6767` dentro del Compose). El admin de master (`KC_BOOTSTRAP_ADMIN_*`) queda solo en el contenedor de Keycloak y en el seed. Si `KC_ADMIN_CLIENT_SECRET` está vacío, la API aún acepta el flujo viejo de `admin-cli` en master.
+La API no escribe usuarios a mano: [`api/internal/platform/keycloak/keycloak_admin.go`](../../api/internal/platform/keycloak/keycloak_admin.go) provisiona identidades con el client confidencial `api-admin` (`client_credentials` contra el realm `medicitas`, `KC_ADMIN_URL=http://keycloak:6767` dentro del Compose). El admin de master (`KC_BOOTSTRAP_ADMIN_*`) queda solo en el contenedor de Keycloak y en el seed. Si `KC_ADMIN_CLIENT_SECRET` está vacío, la API aún acepta el flujo viejo de `admin-cli` en master.
 
 La cuenta de servicio solo tiene `realm-management/manage-users` y `view-realm` (sin `manage-realm` y sin roles de dominio). En el Keycloak 26 de Compose eso alcanza para crear usuarios y asignar `adm-clinica`, `recepcion` y `profesional`. No tiene fila en `"Usuario"` y su token trae `azp=api-admin`, distinto de `KC_CLIENT_ID` (`api`), así que la API lo rechaza. `directAccessGrants` del client `api` sigue activo (smoke, `.http` e integración). Sus `redirectUris` / `webOrigins` son `http://localhost:8080` y `http://127.0.0.1:8080`.
 
@@ -205,7 +205,7 @@ Criterio del enunciado (*Identidad delegada*): realm/client al levantar, firma c
 | 8 | Claim JWT alineado con BD (si viene) | `assertClinicaClaimAligned` → 403 si diverge |
 | 9 | Rutas protegidas con patrón `secure(op)` | `requirePerm` + `loadDomainUser` |
 | 10 | `/ready` refleja dependencia real de Postgres | Ping en `api/internal/platform/postgres/postgres.go` |
-| 11 | Colección de peticiones versionada | [`docs/http/identidad.http`](http/identidad.http) |
+| 11 | Colección de peticiones versionada | [`docs/etapa1/http/identidad.http`](http/identidad.http) |
 | 12 | Test de integración contra Compose | `go test -tags=integration` (`identity_integration_test.go`) |
 
 ### Cómo verificar en local
@@ -223,4 +223,4 @@ docker run --rm --add-host=host.docker.internal:host-gateway \
   go test -tags=integration -count=1 -run TestIntegrationIdentity ./...
 ```
 
-En Windows (PowerShell), smoke: [`scripts/smoke-identidad.ps1`](../scripts/smoke-identidad.ps1).
+En Windows (PowerShell), smoke: [`scripts/smoke-identidad.ps1`](../../scripts/smoke-identidad.ps1).

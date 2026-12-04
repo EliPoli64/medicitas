@@ -41,16 +41,14 @@ para la caché de disponibilidad. Etapa 1 (OLTP) está entregada; Etapa 2
 ├── seed/                   # Job one-shot: Keycloak + datos demo
 ├── id-provider/            # Realm de Keycloak versionado
 ├── docs/                   # Documentación (ver índice abajo)
-│   ├── api/                # Contratos narrativos por dominio
-│   ├── diagramas/          # Diagramas de secuencia (Mermaid)
-│   ├── harness/            # FEATURES, ROADMAP, LESSONS, TESTING
-│   └── http/               # Colecciones .http por requisito
-├── etapa2/                 # Etapa 2 (OLAP): control/ (datos y esperados), tests/
+│   ├── etapa1/             # Etapa 1 (OLTP): api/, diagramas/, http/ y guías
+│   ├── etapa2/             # Etapa 2 (OLAP): contratos, DAG, Superset, ADR
+│   └── harness/            # FEATURES, ROADMAP, LESSONS, TESTING (ambas etapas)
+├── etapa2/                 # Etapa 2 (código): jobs/, control/, ddl/, tests/
 ├── scripts/                # gate.sh, link-skills.ps1, e2e-smoke.sh, smoke-identidad.ps1
 ├── skills/                 # Skills de este proyecto (ver más abajo)
 ├── .cursor/                # Regla siempre activa y subagentes (agents/)
-├── docker-compose.yml      # api + db + keycloak + redis + seed
-└── spec.md                 # Enunciado de la Etapa 2 (OLAP)
+└── docker-compose.yml      # api + db + keycloak + redis + seed
 ```
 
 ## Comandos canónicos
@@ -155,7 +153,7 @@ Un cambio está terminado cuando incluye:
 
 - código del módulo correspondiente (en `api/internal/<dominio>/`),
 - pruebas unitarias y, si cambia un invariante, de integración,
-- contrato actualizado en `docs/api/` y colección `.http` si hay rutas nuevas,
+- contrato actualizado en `docs/etapa1/api/` y colección `.http` si hay rutas nuevas,
 - `api/openapi/openapi.yaml` regenerada si cambió la API,
 - documentación de `docs/` actualizada (diccionario de datos, diagramas) y
   `README.md` solo si cambió el flujo de uso,
@@ -185,23 +183,25 @@ En `skills/` (formato `SKILL.md`, enlazados desde `.claude/skills/` y
 
 | Documento | Contenido |
 |-----------|-----------|
-| `docs/diccionario-datos.md` | Diccionario de datos: tabla, columna, tipo, reglas |
-| `docs/api/*.md` | Contratos por dominio |
-| `docs/arquitectura-etapa1.md` | Mapa de la arquitectura y avance por RF |
-| `docs/modelo-datos.md` | Entidades y normalización (3FN) |
-| `docs/esquema-er.md` | Diagrama ER |
-| `docs/multi-tenancy.md`, `docs/rls.md` | Aislamiento entre clínicas |
-| `docs/keycloak.md` | Realm, roles, tokens, contrato del seed |
-| `docs/cache-disponibilidad.md` | Diseño de la caché |
-| `docs/disponibilidad.md` | Cálculo de RF7/RF8 e índices con `EXPLAIN` |
-| `docs/diagramas/*.md` | Diagramas de secuencia de los flujos críticos |
+| `docs/etapa1/diccionario-datos.md` | Diccionario de datos: tabla, columna, tipo, reglas |
+| `docs/etapa1/api/*.md` | Contratos por dominio |
+| `docs/etapa1/arquitectura.md` | Mapa de la arquitectura y avance por RF |
+| `docs/etapa1/modelo-datos.md` | Entidades y normalización (3FN) |
+| `docs/etapa1/esquema-er.md` | Diagrama ER |
+| `docs/etapa1/multi-tenancy.md`, `docs/etapa1/rls.md` | Aislamiento entre clínicas |
+| `docs/etapa1/keycloak.md` | Realm, roles, tokens, contrato del seed |
+| `docs/etapa1/cache-disponibilidad.md` | Diseño de la caché |
+| `docs/etapa1/disponibilidad.md` | Cálculo de RF7/RF8 e índices con `EXPLAIN` |
+| `docs/etapa1/diagramas/*.md` | Diagramas de secuencia de los flujos críticos |
 | `docs/harness/*.md` | Harness: qué existe, qué falta, lecciones, pruebas |
-| `docs/informe-pruebas.md` | Trazabilidad RF/I ↔ pruebas |
-| `docs/division-trabajo.md` | Reparto de responsabilidades |
+| `docs/etapa1/informe-pruebas.md` | Trazabilidad RF/I ↔ pruebas |
+| `docs/etapa1/division-trabajo.md` | Reparto de responsabilidades |
 | `docs/etapa2/decisiones.md` | Decisiones técnicas (ADR) de la Etapa 2 y sus trade-offs |
+| `docs/etapa2/plan-trabajo.md` | Reparto de la Etapa 2 (frentes EL/CR/MA) |
+| `docs/etapa2/guia.md` | Guía operativa de la Etapa 2 (comandos, CA1) |
 | `SETUP.md` | Instalación y puesta en marcha paso a paso |
-| `spec.md` | Enunciado de la Etapa 2 (OLAP) |
-| `docs/enunciado-etapa1.md` | Enunciado de la Etapa 1 (OLTP) |
+| `docs/etapa2/enunciado.md` | Enunciado de la Etapa 2 (OLAP) |
+| `docs/etapa1/enunciado.md` | Enunciado de la Etapa 1 (OLTP) |
 
 ## Comandos de la base de datos
 

@@ -1,8 +1,8 @@
 # Modelo de datos — MediCitas
 
 Documento de entrega del modelo relacional. La fuente de verdad es
-[`db/migrations/01_schema.sql`](../db/migrations/01_schema.sql); el diagrama
-completo está en [`docs/esquema-er.md`](esquema-er.md).
+[`db/migrations/01_schema.sql`](../../db/migrations/01_schema.sql); el diagrama
+completo está en [`docs/etapa1/esquema-er.md`](esquema-er.md).
 
 Convenciones del esquema:
 
@@ -12,7 +12,7 @@ Convenciones del esquema:
   funciones auxiliares en `app`.
 - Todas las tablas de negocio llevan `clinicaId` y usan FKs compuestas por
   clínica para impedir referencias entre tenants.
-- El aislamiento de tenant se refuerza con RLS ([`db/migrations/03_rls.sql`](../db/migrations/03_rls.sql), [`docs/rls.md`](rls.md)). La columna `clinicaId` sigue siendo la estrategia principal.
+- El aislamiento de tenant se refuerza con RLS ([`db/migrations/03_rls.sql`](../../db/migrations/03_rls.sql), [`docs/etapa1/rls.md`](rls.md)). La columna `clinicaId` sigue siendo la estrategia principal.
 
 ## Entidades
 
@@ -63,7 +63,7 @@ reservada → atendida | ausente | cancelada | reprogramada
 ## Normalización (1FN, 2FN, 3FN)
 
 La justificación se contrasta con el esquema real de
-[`db/migrations/01_schema.sql`](../db/migrations/01_schema.sql).
+[`db/migrations/01_schema.sql`](../../db/migrations/01_schema.sql).
 
 ### 1FN: atributos atómicos y grupos repetitivos en filas
 
@@ -132,7 +132,7 @@ la clave primaria.
 ## Diccionario de datos
 
 A continuación se listan las columnas principales del esquema. El tipo SQL se
-muestra tal como aparece en [`01_schema.sql`](../db/migrations/01_schema.sql).
+muestra tal como aparece en [`01_schema.sql`](../../db/migrations/01_schema.sql).
 
 ### `Rol`
 
@@ -352,7 +352,7 @@ citas ya `reservada` (conflictos listados).
 ## Semilla
 
 El job `seed` carga datos demo automáticamente al levantar el sistema con
-`docker compose up`. Está documentado en [`seed/README.md`](../seed/README.md).
+`docker compose up`. Está documentado en [`seed/README.md`](../../seed/README.md).
 
 Resumen de la semilla:
 

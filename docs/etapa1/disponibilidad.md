@@ -73,7 +73,7 @@ uno ("los profesionales que tienen espacio y cuáles son").
 Códigos: `200` / `400` (rango inválido o servicio inactivo) / `401` / `403` /
 `404` / `503`.
 
-Colección de peticiones: [`docs/http/disponibilidad.http`](http/disponibilidad.http).
+Colección de peticiones: [`docs/etapa1/http/disponibilidad.http`](http/disponibilidad.http).
 
 ## 3. Las tres consultas de RF7 y sus índices
 
@@ -81,13 +81,13 @@ RF7 carga tres conjuntos pequeños por (clínica, profesional, día) y calcula e
 memoria; RF8 reutiliza el mismo cálculo por fecha con los datos cargados una
 vez por rango. Cada consulta se sirve de un índice del esquema
 (`db/migrations/01_schema.sql`, sección Índices). Medidas con
-[`docs/bench/disponibilidad_bench.sql`](bench/disponibilidad_bench.sql): un
+[`docs/etapa1/bench/disponibilidad_bench.sql`](bench/disponibilidad_bench.sql): un
 dataset sintético (50 profesionales, 500 horarios, 2.600 bloqueos, **19.200
 citas** alrededor de la fecha consultada) dentro de una transacción que se
 revierte. Reproducir:
 
 ```console
-$ docker compose exec -T db psql -U medicitas -d medicitas < docs/bench/disponibilidad_bench.sql
+$ docker compose exec -T db psql -U medicitas -d medicitas < docs/etapa1/bench/disponibilidad_bench.sql
 ```
 
 ### 3.1 Horarios del día → `HorarioAtencionProfesionalIdx`
@@ -199,18 +199,18 @@ una vez por rango (no por fecha).
   fin hacia abajo al pasar a minutos, para que ningún espacio calculado pueda
   ser rechazado por el trigger.
 - **Caché**: el cálculo está cableado como `LoaderFunc` de
-  [`api/internal/platform/availabilitycache`](../api/internal/platform/availabilitycache/cache.go).
+  [`api/internal/platform/availabilitycache`](../../api/internal/platform/availabilitycache/cache.go).
   RF7 consulta la caché cuando está disponible y valida cada HIT contra
   `AgendaVersion` en PostgreSQL (doble barrera: epochs + versión). Ver
-  [`docs/cache-disponibilidad.md`](cache-disponibilidad.md) para el diseño
+  [`docs/etapa1/cache-disponibilidad.md`](cache-disponibilidad.md) para el diseño
   completo.
 - **Pruebas**: 21 unitarias (cálculo puro + handlers con store falso),
   `TestIntegrationRF7RF8Disponibilidad` contra la pila real y seis pruebas de
   integración adicionales en
-  [`api/internal/disponibilidad/availability_rf7_cache_integration_test.go`](../api/internal/disponibilidad/availability_rf7_cache_integration_test.go)
+  [`api/internal/disponibilidad/availability_rf7_cache_integration_test.go`](../../api/internal/disponibilidad/availability_rf7_cache_integration_test.go)
   que cubren MISS→HIT, invalidación por bloqueo, invalidación por cita
   reservada (I8), aislamiento entre clínicas, fallback si Redis cae y
   concurrencia.
-- **Benchmark**: [`api/internal/disponibilidad/availability_rf7_bench_test.go`](../api/internal/disponibilidad/availability_rf7_bench_test.go)
+- **Benchmark**: [`api/internal/disponibilidad/availability_rf7_bench_test.go`](../../api/internal/disponibilidad/availability_rf7_bench_test.go)
   reporta que un HIT válido de Redis es ~3.3× más rápido que el cálculo directo
-  desde PostgreSQL en el entorno medido (ver [`docs/cache-disponibilidad.md`](cache-disponibilidad.md)).
+  desde PostgreSQL en el entorno medido (ver [`docs/etapa1/cache-disponibilidad.md`](cache-disponibilidad.md)).

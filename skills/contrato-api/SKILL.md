@@ -9,14 +9,14 @@ description: Cómo mantener el contrato de la API: contratos en docs/api, colecc
 
 | Artefacto | Ubicación | Quién lo consume |
 |-----------|-----------|------------------|
-| Contrato narrativo (permiso, códigos HTTP, notas de diseño) | `docs/api/<dominio>.md` | Personas y agentes |
-| Peticiones de ejemplo | `docs/http/<dominio>.http` | Herramientas HTTP y personas |
+| Contrato narrativo (permiso, códigos HTTP, notas de diseño) | `docs/etapa1/api/<dominio>.md` | Personas y agentes |
+| Peticiones de ejemplo | `docs/etapa1/http/<dominio>.http` | Herramientas HTTP y personas |
 | Especificación OpenAPI 3.1 | `api/openapi/openapi.yaml` | Swagger UI, generadores, validación en CI |
-| Índice de contratos | `README.md` → `docs/api/` | Personas |
+| Índice de contratos | `README.md` → `docs/etapa1/api/` | Personas |
 
 ## Reglas
 
-- El README **enlaza**, no duplica: si el contrato está en `docs/api/`, el
+- El README **enlaza**, no duplica: si el contrato está en `docs/etapa1/api/`, el
   README solo apunta.
 - Cada endpoint nuevo se documenta en los cuatro lugares (ver skill
   `nuevo-endpoint`).

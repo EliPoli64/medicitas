@@ -1,7 +1,7 @@
 # Contrato — Alta de clínica (RF1)
 
 Módulo: `api/internal/clinicas` · Spec: `api/openapi/openapi.yaml` ·
-Colección: [`docs/http/clinicas.http`](../http/clinicas.http)
+Colección: [`docs/etapa1/http/clinicas.http`](../http/clinicas.http)
 
 ---
 
