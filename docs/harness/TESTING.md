@@ -61,6 +61,9 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
     hechos del pipeline (E2-9; la fixture queda para su propia prueba).
   - `test_aislamiento.py`: seis casos E2-10 / CA7 (RLS, parámetros, caché apagada).
   - `test_indicadores.test_E2_7_fixture_en_metastore_en_sesion_nueva`: catálogo `analitica.*`.
+  - Etapas finales del script (banderas aparte): `E2_DAG_REAL=1` (DAG OLTP),
+    `E2_CA2=1` (CA2 + SCD2 OLTP), `E2_AIRFLOW_R3=1` (scheduler `scheduled__*` +
+    retry; MA-D20).
   El gate del host (`unittest` sin Docker) **no** ejecuta estos casos; cuenta solo el oráculo
   y extracción sin Spark.
 - **Regresión con la pila de Etapa 2 (EL-6, 2026-12-03):** `./scripts/gate.sh` (Go vet +

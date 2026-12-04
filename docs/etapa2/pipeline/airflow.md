@@ -15,11 +15,13 @@ reales: `test_E2_6_corrida_programada_reintenta_tras_falla` (`E2_AIRFLOW_R3=1`).
 | `extraer` | `jobs.extraccion.extraer --lote … [--desde …]` |
 | `transformar` | `jobs.transformacion.procesar --lote …` |
 | `validar` | `jobs.publicacion.publicar --lote … --dry-run` |
+| `cerrar_lectura` | `jobs.publicacion.lectura_externa cerrar` (B-02) |
 | `publicar` | `jobs.publicacion.publicar --lote …` |
 | `registrar` | `jobs.catalogo.registrar` (DDL CR-8 + particiones en el Metastore compartido) |
-| `verificar` | `jobs.indicadores.verificar --esperado control/esperado.json` |
+| `abrir_lectura` | `jobs.publicacion.lectura_externa abrir` (`trigger_rule=all_done`) |
+| `verificar` | `jobs.indicadores.verificar --esperado … --warehouse …` si `params.conciliar` |
 
-Dependencias lineales: `extraer → transformar → validar → publicar → registrar → verificar`.
+Dependencias: `extraer → … → validar → cerrar_lectura → publicar → registrar → abrir_lectura → verificar`.
 `registrar` va después de `publicar` porque publicar mueve Parquet por archivos
 y el Metastore no descubre particiones solo; el contenedor airflow trae
 `HIVE_METASTORE_URI=thrift://hive-metastore:9083` (sin esa variable,
@@ -48,41 +50,26 @@ Ejemplo de disparo manual (cuando exista la UI o la CLI de Airflow): `lote="2026
 
 - [`etapa2/tests/test_dag.py`](../../../etapa2/tests/test_dag.py): carga el módulo del
   DAG **sin** instalar Apache Airflow (stubs de `DAG` y `BashOperator`).
-- Comprueba `dag_id`, `max_active_runs=1`, `retries=2`, params `lote`/`desde`,
-  orden topológico de las seis tareas, módulos CLI en cada comando, `--dry-run` solo
-  en `validar`, ruta `control/esperado.json` en `verificar`, y `do_xcom_push` en todas.
-- `test_E2_7_catalogo_compartido_tras_reiniciar` (infraestructura): el DDL CR-8
-  queda registrado en el Metastore compartido y sobrevive a reinicios.
+- Comprueba `dag_id`, `max_active_runs=1`, `retries=2`, `schedule=@daily`,
+  `retry_delay=10s`, sonda fail-once en `verificar`, params `lote`/`desde`/`conciliar`,
+  orden de la cadena (con `cerrar_lectura`/`abrir_lectura`), `--dry-run` solo en
+  `validar`, y `do_xcom_push` en todas.
+- **Manual + OLTP:** `test_E2_6_corrida_dag_real_lote_oltp` (`E2_DAG_REAL=1`).
+- **Programada + reintento (R3 / MA-D20):**
+  `test_E2_6_corrida_programada_reintenta_tras_falla` (`E2_AIRFLOW_R3=1`) vence
+  `next_dagrun`; el scheduler crea `scheduled__*` (`external_trigger=0`);
+  `verificar` falla una vez y queda con `try_number>=2`.
+- `test_E2_7_catalogo_compartido_tras_reiniciar`: DDL CR-8 en el Metastore compartido.
 
-## Qué no está probado / pendiente
+### Corridas de punta a punta (I-2 / D7)
 
-### Hecho (verificado)
+- **Conciliación (CA6):** control por CLI del DAG;
+  `test_E2_6_corrida_completa_concilia_y_publica`.
+- **Real (OLTP):** trigger manual con `desde=2020-01-01`, `conciliar=false`;
+  warehouse vacío antes (no mezclar con el universo del control).
 
-1. **Gate completo** `./scripts/gate.sh` en verde (**2026-12-01**).
-2. **DAG en Airflow real:** el servicio `airflow` carga `etl_medicitas`; tarea
-   `extraer` ejecutada con éxito (**1597** filas leídas en la corrida documentada).
-
-### Pendientes de prueba
-
-**Corrida completa verificada (I-2, 2026-12-03)** en dos modos, porque son dos
-evidencias distintas (decisión D7):
-
-- **Conciliación (CA6):** lotes del control (`historico` + `incremental`)
-  procesados, validados, publicados y registrados por la cadena de CLI del DAG;
-  `verificar --warehouse` concilia contra `esperado.json` y el conteo por
-  Thrift coincide con el oráculo (`test_E2_6_corrida_completa_concilia_y_publica`).
-- **Real (OLTP):** el DAG disparado en Airflow con `desde=2020-01-01` y
-  `conciliar=false` corre las seis tareas en verde y deja `ultima_carga` con el
-  lote real (`test_E2_6_corrida_dag_real_lote_oltp`, etapa final de
-  `etapa2-test`). Corre desde warehouse vacío: mezclar el universo del control
-  con el del OLTP rompe la validación de referencias de `publicar`, porque cada
-  lote trae el snapshot completo de **su** origen.
-
-Resueltos: `validar` = `publicar --dry-run` está confirmado en el código E0-4
-(`publicar.py`: valida el preparado y no aplica nada); `params.hasta` se retiró
-del DAG (decisión D5), pero el CLI `extraer` sí lo soporta para reproceso manual;
-el DAG se despausa solo al arrancar el servicio (Airflow los crea en pausa) y
-trae healthcheck.
+Resueltos: `validar` = `publicar --dry-run`; `params.hasta` retirado (D5);
+despausa al arrancar; B-02 pausa Thrift alrededor de publicar+registrar.
 
 ## Ejecución en Compose
 

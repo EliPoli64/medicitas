@@ -181,4 +181,4 @@ Una línea por feature terminada, la más nueva al final. Se llena en el mismo c
 | 2026-12-03 | E0-4/E2-2: `--hasta` y `--lote auto` en el extractor | E2-2, E2-3 | `test_extraccion` 38 OK + extracción real de 269 citas con manifiesto | (este commit) |
 | 2026-12-03 | Revisión externa: conciliación real, barrera de publicación y seguridad | E2-8, E2-9, E2-10, CA4, CA6 | `test_E2_9_warehouse_*`, `test_E2_8_publicacion_interrumpida_*`, privilegios por columna, `test_dag`, gate | (este commit) |
 | 2026-12-04 | Cierre revisión: B-02 Thrift, I-05 claves, m-02/m-07, kill-9, SCD2 OLTP, ADR | E2-8, E2-10, CA4, SCD2 | `lectura_externa`, `ClavesEjemploRechazadas`, `TestM07_*`, `test_E2_8_kill9_*`, `test_E2_5_scd2_*` | `37438d2`+docs |
-| 2026-12-04 | R3 Airflow: scheduler crea `scheduled__*` + retry (`try_number>=2`) | E2-6, R3 | `test_E2_6_corrida_programada_reintenta_tras_falla`, MA-D20 | (este commit) |
+| 2026-12-04 | R3 Airflow: scheduler crea `scheduled__*` + retry (`try_number>=2`) | E2-6, R3 | `test_E2_6_corrida_programada_reintenta_tras_falla`, MA-D20 | `2f7c0a0`, `f3c5e49` |

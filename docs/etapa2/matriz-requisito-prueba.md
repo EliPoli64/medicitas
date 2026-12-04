@@ -11,7 +11,7 @@ resultado de `./scripts/gate.sh` / `./scripts/etapa2-test.sh`.
 | E2-3 | Lotes con manifiesto atómico y reintento | `test_E2_3_*` | `manifiesto.py`, `lote.py`; lote completo no se pisa sin `--rehacer` | Hecho |
 | E2-4 | Histórica + incremental sin huecos | `test_E2_4_historica_mas_incremental_sin_huecos_ni_duplicados` | `procesar.py`; corrida DAG con `desde=2020-01-01` | Hecho |
 | E2-5 | PySpark, validación, dedup y cuarentena | `test_E2_5_*`, `test_E2_3_lote_repetido_no_duplica` | `validacion.py`, `dedup.py` | Hecho |
-| E2-6 | DAG de Airflow y reproceso | `test_dag.py`, `test_E2_6_corrida_*`, `test_E2_6_corrida_programada_reintenta_tras_falla`, `test_CA2_*` | `etl_medicitas.py`; corrida manual + DagRun `scheduled` con `try_number>=2` (`E2_AIRFLOW_R3=1`) | Hecho (MA-D20) |
+| E2-6 | DAG de Airflow y reproceso | `test_dag.py`, `test_E2_6_corrida_*`, `test_E2_6_corrida_programada_reintenta_tras_falla`, `test_CA2_*` | `etl_medicitas.py`; manual + scheduler crea `scheduled__*` (`next_dagrun` vencido) + `try_number>=2` (`E2_AIRFLOW_R3=1`) | Hecho (MA-D20) |
 | E2-7 | Estrella Parquet y catálogo Hive | `test_E2_7_*`, `test_SCD2_*` | `ddl/01_metastore.sql`, `jobs/catalogo/registrar.py` | Hecho (catálogo compartido tras reinicio) |
 | E2-8 | Actualizaciones idempotentes y sin parciales | `test_E2_8_*`, `test_lectura_externa.py` | `publicar.py`, `staging.py`, `lectura_externa.py`; `estado_publicacion` + pausa Thrift (B-02) | Hecho |
 | E2-9 | Cuatro indicadores y dashboard | `test_indicadores.py`, `test_E2_9_dashboard_*`, `test_E2_6_corrida_completa_*` | `jobs/indicadores/consultas/*.sql`, `verificar.py`, `crear_dashboard.py` | Hecho; inspección visual **no verificada** |
