@@ -3,7 +3,7 @@
 Compara la consulta ``a.sql`` tal como está contra la misma consulta con el
 filtro de partición (``hecho_cita.anio/mes``) delante del JOIN. Ambas variantes
 devuelven el mismo resultado; lo que cambia es cuántos archivos Parquet lee
-Spark. El informe y las condiciones están en ``docs/etapa2/rendimiento.md``.
+Spark. El informe y las condiciones están en ``docs/etapa2/rendimiento/informe.md``.
 
 La generación del dataset es determinista y no incluye datos de pacientes. No
 usa pandas ni bucles Python para los hechos: todo se calcula en Spark SQL.

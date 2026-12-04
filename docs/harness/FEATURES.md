@@ -41,14 +41,14 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
 - DAG `etl_medicitas` (MA-6): cadena CLI E0-4 en `etapa2/airflow/dags/`; prueba estructural
   `etapa2/tests/test_dag.py`; servicio **Airflow real** en Compose (2.10.4, SequentialExecutor +
   SQLite, `:8081`); tarea `extraer` probada en runtime (`airflow tasks test`, **1597 leídas**).
-  Narrativa en [`docs/etapa2/airflow.md`](../etapa2/airflow.md).
+  Narrativa en [`docs/etapa2/pipeline/airflow.md`](../etapa2/pipeline/airflow.md).
 - MA-2 (detalle): servicio `superset` (`apache/superset:4.1.4`) en Compose, bootstrap al arrancar
   y conexión `analitica` contra Thrift.
 - MA-5: dashboard `indicadores` creado por `etapa2/superset/crear_dashboard.py`
   (datasets Hive `analitica`, cuatro gráficos, última carga, filtros clínica/año/mes).
 - MA-7: roles `clinica_norte` / `sur` / `este` con RLS `clinica_id='…'`
   (`etapa2/superset/aplicar_rls.py`). Caché de Superset sigue apagada.
-  Narrativa en [`docs/etapa2/seguridad.md`](../etapa2/seguridad.md).
+  Narrativa en [`docs/etapa2/superset/seguridad.md`](../etapa2/superset/seguridad.md).
 
 ## Harness y ecosistema de trabajo
 
@@ -117,7 +117,7 @@ comportamiento; la bitácora de abajo es el historial. Presupuesto: ~100 líneas
   generan 5 000 000 de hechos sintéticos, comparan `a.sql` base contra la
   variante con poda de particiones, verifican que el resultado es idéntico y
   miden 5 corridas tras calentar. Informe y planes en
-  [`docs/etapa2/rendimiento.md`](../etapa2/rendimiento.md).
+  [`docs/etapa2/rendimiento/informe.md`](../etapa2/rendimiento/informe.md).
 - EL-6: regresión de Etapa 1 con la pila de Etapa 2 arriba: `gate.sh` (Go vet +
   unitarias + integración) y `e2e-smoke.sh` 125/125 el 2026-12-03; la suite Spark
   quedó en 96 OK y los 3 casos de socket se rerun con SELinux deshabilitado

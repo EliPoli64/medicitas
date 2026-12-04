@@ -7,4 +7,4 @@ una regla por dataset con `clinica_id` (`clinica_id='<id>'`).
 `ultima_carga` física no están: no tienen `clinica_id` y el rol no las abre.
 
 Los aplica `../aplicar_rls.py` (idempotente, desde `bootstrap.sh`).
-Detalle y matriz de pruebas: `docs/etapa2/seguridad.md`.
+Detalle y matriz de pruebas: `docs/etapa2/superset/seguridad.md`.

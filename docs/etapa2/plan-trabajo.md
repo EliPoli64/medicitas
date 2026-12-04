@@ -269,7 +269,7 @@ observable, no una impresión.
   Etapa 2 arriba; documentar en `docs/harness/TESTING.md` lo que ahora cubre.
 
 **EL-7 · Optimización medida** · Req E2-12
-- Archivos: `scripts/etapa2-bench.sh`, `docs/etapa2/rendimiento.md`.
+- Archivos: `scripts/etapa2-bench.sh`, `docs/etapa2/rendimiento/informe.md`.
 - Pasos: elegir una consulta de `jobs/indicadores/` o un job de B; registrar plan
   (`EXPLAIN`/Spark UI), dos variantes con datos, hardware y caché constantes,
   ≥3 corridas por variante, verificar mismo resultado, separar calentamiento y
@@ -425,13 +425,13 @@ MA-5`.
 | Archivo | Dueño | Secciones obligatorias | Reqs |
 |---|---|---|---|
 | `docs/etapa2/contratos.md` | los tres | E0-1…E0-6 con un ejemplo real de lote y de manifiesto | E2-1, E2-7 |
-| `docs/etapa2/extraccion.md` | Elías | esquema, corte y desempates, manifiesto, punto de control, recuperación, permisos del rol, concurrencia | E2-1…E2-3 |
-| `docs/etapa2/warehouse.md` | Cristian | grano, claves, dimensiones, particiones y su justificación, publicación y recuperación, límites | E2-4, E2-5, E2-7, E2-8 |
-| `docs/etapa2/scd2.md` | Cristian | instante de negocio, vigencias, idempotencia, límite de correcciones | SCD2 |
-| `docs/etapa2/rendimiento.md` | Elías | hipótesis, plan, condiciones, ≥3 corridas, resultados, dispersión, límites | E2-12 |
-| `docs/etapa2/airflow.md` | Matías | tareas y dependencias, parámetros, reintentos, reproceso, logs, concurrencia | E2-6 |
-| `docs/etapa2/superset.md` | Matías | datasets, 4 indicadores, filtros, última carga, caché | E2-9 |
-| `docs/etapa2/seguridad.md` | Matías | roles, RLS, aislamiento probado, datos sintéticos, cuentas de servicio | E2-10 |
+| `docs/etapa2/pipeline/extraccion.md` | Elías | esquema, corte y desempates, manifiesto, punto de control, recuperación, permisos del rol, concurrencia | E2-1…E2-3 |
+| `docs/etapa2/pipeline/warehouse.md` | Cristian | grano, claves, dimensiones, particiones y su justificación, publicación y recuperación, límites | E2-4, E2-5, E2-7, E2-8 |
+| `docs/etapa2/pipeline/scd2.md` | Cristian | instante de negocio, vigencias, idempotencia, límite de correcciones | SCD2 |
+| `docs/etapa2/rendimiento/informe.md` | Elías | hipótesis, plan, condiciones, ≥3 corridas, resultados, dispersión, límites | E2-12 |
+| `docs/etapa2/pipeline/airflow.md` | Matías | tareas y dependencias, parámetros, reintentos, reproceso, logs, concurrencia | E2-6 |
+| `docs/etapa2/superset/superset.md` | Matías | datasets, 4 indicadores, filtros, última carga, caché | E2-9 |
+| `docs/etapa2/superset/seguridad.md` | Matías | roles, RLS, aislamiento probado, datos sintéticos, cuentas de servicio | E2-10 |
 | `docs/etapa2/matriz-requisito-prueba.md` | Matías | E2/CA ↔ prueba ↔ evidencia | todas |
 | `docs/etapa2/guia.md` | Matías | comandos reproducibles y limpieza | E2-11 |
 

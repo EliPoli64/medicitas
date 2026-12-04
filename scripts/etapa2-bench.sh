@@ -26,7 +26,7 @@ docker compose --profile etl run --rm --no-deps \
   "$@"
 
 # El contenedor escribe como root; los artefactos quedan en el repo del usuario.
-for archivo in docs/etapa2/rendimiento-mediciones.md docs/etapa2/rendimiento-planes.txt; do
+for archivo in docs/etapa2/rendimiento/mediciones.md docs/etapa2/rendimiento/planes.txt; do
   if [ -f "$archivo" ]; then
     tmp="$(mktemp)"
     cat "$archivo" > "$tmp"

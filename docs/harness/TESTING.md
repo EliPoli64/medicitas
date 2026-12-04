@@ -47,8 +47,8 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   sintéticos (`PAC-*`, `@example.*`). `./scripts/etapa2-bench.sh --filas 5000000
   --repeticiones 5 --regenerar` mide la consulta `a.sql` contra su variante con poda de
   particiones, exige el mismo resultado y deja la tabla y los planes en
-  `docs/etapa2/rendimiento-{mediciones.md,planes.txt}`. El informe es
-  [`docs/etapa2/rendimiento.md`](../etapa2/rendimiento.md); se corre en el contenedor
+  `docs/etapa2/rendimiento/{mediciones.md,planes.txt}`. El informe es
+  [`docs/etapa2/rendimiento/informe.md`](../etapa2/rendimiento/informe.md); se corre en el contenedor
   `spark`, no en el host.
 - **Infra Etapa 2 con pila** (`E2_INFRA=1`, solo vía `scripts/etapa2-test.*` tras
   `etapa2-up` o con la pila ya arriba):
@@ -92,7 +92,7 @@ SETUP.md §7 y `skills/pruebas`.
 
 Inspección **visual** del tablero Superset (filtros, layout, gráficos a ojo), caché
 rehabilitada en producción y rendimiento en el Compose del docente u otro hardware
-(E2-12 se midió en Docker local; ver [`rendimiento.md`](../etapa2/rendimiento.md)).
+(E2-12 se midió en Docker local; ver [`rendimiento.md`](../etapa2/rendimiento/informe.md)).
 Se reportan como "no verificado".
 
 ## Trampas de herramientas (Windows)

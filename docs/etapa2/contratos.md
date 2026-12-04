@@ -71,7 +71,7 @@ El diseño queda cerrado con los mismos objetos, grano, columnas y particiones d
 CR-4 añade la historia de profesional y CR-5 integra el hecho con esas
 dimensiones, sin cambiar las columnas ni las interfaces de este contrato. CR-6
 ya materializa hechos nuevos y las cuatro dimensiones completas en el directorio
-preparado descrito en [`warehouse.md`](warehouse.md#cr-6--carga-histórica-e-incremental).
+preparado descrito en [`warehouse.md`](pipeline/warehouse.md#cr-6--carga-histórica-e-incremental).
 CR-7 publica esa estrella en Parquet por partición y CR-8 agrega el DDL en
 `etapa2/ddl/` con registro idempotente de particiones; el Metastore compartido y
 Superset siguen a cargo de MA-1/MA-2.
@@ -145,7 +145,7 @@ cuyo intervalo contiene `creado_en`, no necesariamente a la actual.
 La historia real está implementada en `jobs/transformacion/scd2.py` (CR-4):
 reconoce la primera foto con `row_number`, detecta cambios con `lag`, cierra
 vigencias con `lead` y asocia citas por `creado_en`; su contrato y límites se
-detallan en [`scd2.md`](scd2.md). `jobs/transformacion/particiones.py` (CR-5) ya
+detallan en [`scd2.md`](pipeline/scd2.md). `jobs/transformacion/particiones.py` (CR-5) ya
 integra esa asociación en el hecho DataFrame. El fixture actual de
 `jobs/indicadores/fixture.py` sigue siendo deliberadamente una foto tipo 1 para
 conciliar indicadores: no evidencia SCD2 ni implementa la clave por versión, y no
@@ -228,7 +228,7 @@ Variables en `.env.example`. Ya tienen servicio: `METASTORE_DB_USER` (def.
 de Airflow, `THRIFT_PORT` (def. 10000, solo loopback), `SUPERSET_PORT` (def.
 8088), `SUPERSET_SECRET_KEY`, `SUPERSET_ADMIN_USERNAME` / `PASSWORD` / `EMAIL` y
 `SUPERSET_CLINICA_{NORTE,SUR,ESTE}_USERNAME` / `PASSWORD` (cuentas locales de
-Superset; ver `docs/etapa2/seguridad.md`).
+Superset; ver `docs/etapa2/superset/seguridad.md`).
 
 ### Esqueleto completo (pendiente del Compose del docente)
 

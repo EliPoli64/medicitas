@@ -73,7 +73,7 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
   prometer una cota que no se aplica es peor que no ofrecerla.
 - **Decisión:** retirarlo. El reproceso se acota con `lote`/`desde`, que sí
   llegan a los CLI.
-- **Evidencia:** `docs/etapa2/airflow.md` (I-2).
+- **Evidencia:** `docs/etapa2/pipeline/airflow.md` (I-2).
 - **Qué nos haría cambiar:** que extracción implemente la cota y se pida de nuevo.
 
 ### MA-D6 · `validar` = `publicar --dry-run`, confirmado en código
@@ -82,7 +82,7 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
   publicación; duplicar reglas en dos sitios diverge.
 - **Decisión:** reutilizar `--dry-run` (valida y devuelve `aplicadas=0` sin
   tocar el warehouse), confirmado leyendo `publicar.py`, no de memoria.
-- **Evidencia:** I-2 (`8cba692`); `docs/etapa2/airflow.md`.
+- **Evidencia:** I-2 (`8cba692`); `docs/etapa2/pipeline/airflow.md`.
 
 ### MA-D7 · `params.conciliar` (default `False`) en `verificar`
 
@@ -141,7 +141,7 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
   crearlo con un script contra la API ORM de Superset.
 - **Decisión:** script `crear_dashboard.py` idempotente: se lee, se revisa
   en diff y corre en el bootstrap; el zip es binario opaco en git.
-- **Evidencia:** `5874699`; `docs/etapa2/superset.md`.
+- **Evidencia:** `5874699`; `docs/etapa2/superset/superset.md`.
 - **Qué nos haría cambiar:** que el script deje de ser idempotente.
 
 ### MA-D13 · Fixture provisional para no esperar a CR (deuda aceptada y pagada)

@@ -6,8 +6,8 @@ consulta de indicadores (`jobs/indicadores/consultas/a.sql`) con dos variantes:
 delante de los `JOIN`. Las dos devuelven el mismo resultado; el experimento
 comprueba ese extremo antes de reportar tiempos.
 
-Mediciones crudas: [`rendimiento-mediciones.md`](rendimiento-mediciones.md).
-Planes `EXPLAIN FORMATTED`: [`rendimiento-planes.txt`](rendimiento-planes.txt).
+Mediciones crudas: [`rendimiento-mediciones.md`](mediciones.md).
+Planes `EXPLAIN FORMATTED`: [`rendimiento-planes.txt`](planes.txt).
 
 ## 1. Hipótesis
 

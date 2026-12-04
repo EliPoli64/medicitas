@@ -1,6 +1,6 @@
 # Extracción del OLTP (E2-1, E2-2, E2-3)
 
-Dueño: Elías. Contrato del lote: [`contratos.md`](contratos.md) (E0-1, E0-2).
+Dueño: Elías. Contrato del lote: [`contratos.md`](../contratos.md) (E0-1, E0-2).
 Código: `etapa2/jobs/{comun,extraccion}/`. Pruebas: `etapa2/tests/test_extraccion.py`
 y `api/internal/platform/postgres/origen_etl_integration_test.go`.
 
