@@ -43,8 +43,8 @@ def _credencial(sufijo: str) -> tuple[str, str]:
 
 def _reglas() -> list[dict]:
     archivos = sorted(RLS_DIR.glob("*.json"))
-    if len(archivos) != 3:
-        raise AssertionError(f"se esperaban 3 json de RLS, hay {len(archivos)}")
+    if len(archivos) < 3:
+        raise AssertionError(f"se esperaban al menos 3 json de RLS, hay {len(archivos)}")
     return [json.loads(ruta.read_text(encoding="utf-8")) for ruta in archivos]
 
 
@@ -218,7 +218,10 @@ class AislamientoE210(unittest.TestCase):
 
     def test_E2_10_grafico_solo_filas_de_la_clinica(self):
         reglas = _reglas()
-        self.assertEqual({r["rol"] for r in reglas}, {"clinica_norte", "clinica_sur", "clinica_este"})
+        self.assertEqual(
+            {r["rol"] for r in reglas},
+            {"clinica_norte", "clinica_sur", "clinica_centro", "clinica_este"},
+        )
         clinicas, _ = self._norte()
         self.assertEqual(clinicas, {_NORTE}, clinicas)
 
@@ -301,6 +304,30 @@ class AislamientoE210(unittest.TestCase):
             csrf=csrf,
         )
         self.assertEqual(codigo, 403, payload)
+
+        # I-04: Gamma conserva escritura de Chart/Dashboard si no se retira.
+        for recurso, carga in (
+            ("chart", {"slice_name": "no"}),
+            ("dashboard", {"dashboard_title": "no"}),
+        ):
+            estado, listado = self.api.json(
+                "GET",
+                f"{_SUPERSET}/api/v1/{recurso}/?q=(page:0,page_size:1)",
+                token=token,
+            )
+            self.assertEqual(estado, 200, listado)
+            filas = listado.get("result") or listado.get("result", {}).get("data") or []
+            if not filas:
+                self.skipTest(f"sin {recurso} visible para probar escritura")
+            identificador = filas[0]["id"]
+            codigo, payload = self.api.json(
+                "PUT",
+                f"{_SUPERSET}/api/v1/{recurso}/{identificador}",
+                carga,
+                token=token,
+                csrf=csrf,
+            )
+            self.assertEqual(codigo, 403, (recurso, payload))
 
     def test_E2_10_admin_ve_las_tres_clinicas(self):
         codigo, payload = _consultar(

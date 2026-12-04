@@ -14,6 +14,11 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+if grep -Eq '^(AIRFLOW_ADMIN_PASSWORD|SUPERSET_ADMIN_PASSWORD)=admin$' .env; then
+  echo "AVISO: las consolas usan admin/admin. Están en 127.0.0.1, pero cambia" >&2
+  echo "       esas claves en .env antes de compartir la máquina (E2-10)." >&2
+fi
+
 echo "== compose up --build -d =="
 docker compose up --build -d
 

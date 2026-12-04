@@ -162,7 +162,9 @@ class CandadoDeLectura(unittest.TestCase):
         with candado.CandadoCitas(conexion) as lectura:
             self.assertEqual(lectura.hasta, T0)
             self.assertFalse(conexion.autocommit)
-            self.assertIn('LOCK TABLE "Cita" IN SHARE MODE', conexion.ejecutados)
+            self.assertIn('LOCK TABLE "Cita"', conexion.ejecutados[0])
+            self.assertIn('"Profesional"', conexion.ejecutados[0])
+            self.assertIn('"Clinica"', conexion.ejecutados[0])
             self.assertIn("clock_timestamp", conexion.ejecutados[-1])
         self.assertEqual(conexion.rollbacks, 1)
 
@@ -253,6 +255,27 @@ class ManifiestoDelLote(unittest.TestCase):
         self.assertFalse(manifiesto.lote_listo(carpeta))
         with self.assertRaises(manifiesto.LoteIncompleto):
             manifiesto.verificar(carpeta)
+
+    def test_E2_3_un_lote_completo_no_se_pisa_por_accidente(self):
+        from jobs.extraccion import extraer as extraer_mod
+
+        carpeta = lote_completo(self.raiz / "lotes")
+        rutas = Rutas(
+            raw=self.raiz,
+            warehouse=self.raiz / "warehouse",
+            estado=self.raiz / "estado",
+        )
+        self.assertEqual(
+            extraer_mod._lote_completo(rutas, carpeta.name)["loteId"], carpeta.name
+        )
+        with self.assertRaises(manifiesto.LoteIncompleto):
+            lote.escribir_lote(
+                rutas,
+                carpeta.name,
+                None,
+                corte.Cursor(T0, candado_uuid()),
+                {"citas": MagicMock()},
+            )
 
     def test_E2_3_un_archivo_alterado_no_cuadra(self):
         carpeta = lote_completo(self.raiz)

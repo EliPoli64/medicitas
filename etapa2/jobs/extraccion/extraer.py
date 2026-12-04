@@ -96,6 +96,17 @@ def _ultimo_cursor(df) -> corte.Cursor | None:
     return corte.Cursor(marca, filas[0]["cita_id"])
 
 
+def _lote_completo(rutas: Rutas, nombre_lote: str) -> dict | None:
+    """Manifiesto de un lote ya terminado, o None si no existe/está incompleto."""
+    carpeta = rutas.lote(nombre_lote)
+    if not carpeta.is_dir():
+        return None
+    try:
+        return manifiesto.verificar(carpeta)
+    except manifiesto.LoteIncompleto:
+        return None
+
+
 def extraer(
     rutas: Rutas,
     dsn: str,
@@ -103,9 +114,25 @@ def extraer(
     hasta: corte.Cursor | None = None,
     nombre_lote: str | None = None,
     sesion=None,
+    rehacer: bool = False,
 ) -> salida.Resultado:
-    """Lee la ventana, escribe el lote y avanza el punto de control."""
+    """Lee la ventana, escribe el lote y avanza el punto de control.
+
+    ``--lote X`` sobre un lote completo no vuelve a extraer ni lo borra: el DAG
+    lo reutiliza para reprocesar (I-01). ``rehacer`` fuerza la relectura.
+    """
     nombre_lote = _nombre_lote(nombre_lote)
+    if nombre_lote and not rehacer:
+        datos = _lote_completo(rutas, nombre_lote)
+        if datos is not None:
+            return salida.Resultado(
+                unidad=UNIDAD,
+                lote=nombre_lote,
+                leidas=int(datos["filas"].get("citas", 0)),
+                validas=int(datos["filas"].get("citas", 0)),
+                detalle="lote completo existente; no se vuelve a extraer",
+            )
+
     spark = spark_comun.sesion() if sesion is None else sesion
     conexion = candado.conexion_jdbc(spark, dsn)
     lote_id = ""
@@ -122,7 +149,9 @@ def extraer(
                 tablas[fuente.nombre] = spark_comun.leer_jdbc(spark, dsn, fuente.select(), fuente.nombre)
 
             lote_id = nombre_lote or lote.id_lote(hasta)
-            datos = lote.escribir_lote(rutas, lote_id, desde, hasta, tablas)
+            datos = lote.escribir_lote(
+                rutas, lote_id, desde, hasta, tablas, reemplazar=rehacer
+            )
             # Se valida lo escrito antes de mover el punto de control (E2-3).
             manifiesto.verificar(rutas.lote(lote_id))
 
@@ -145,6 +174,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--desde", default=None, help="corte inferior ISO 8601; por defecto, el punto de control")
     parser.add_argument("--hasta", default=None, help="corte superior ISO 8601; por defecto, el reloj de la base")
     parser.add_argument("--dsn", default=os.environ.get("ETL_DB_DSN", ""), help="DSN del OLTP")
+    parser.add_argument(
+        "--rehacer",
+        action="store_true",
+        help="vuelve a extraer aunque el lote ya exista completo",
+    )
     args = parser.parse_args(argv)
 
     rutas = Rutas.desde_entorno()
@@ -158,7 +192,12 @@ def main(argv: list[str] | None = None) -> int:
         desde = _desde_iso(args.desde) if args.desde else punto.cursor(rutas.punto_control)
         hasta = _hasta_iso(args.hasta) if args.hasta else None
         resultado = extraer(
-            rutas, args.dsn, desde=desde, hasta=hasta, nombre_lote=args.lote
+            rutas,
+            args.dsn,
+            desde=desde,
+            hasta=hasta,
+            nombre_lote=args.lote,
+            rehacer=args.rehacer,
         )
     except (corte.CorteInvalido, ValueError) as exc:
         resultado = salida.error(UNIDAD, f"{type(exc).__name__}: {exc}", estado="validacion")

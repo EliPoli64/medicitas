@@ -55,7 +55,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
     ports:
-      - "${KC_HTTP_PORT:-6767}:${KC_HTTP_PORT:-6767}"
+      - "127.0.0.1:${KC_HTTP_PORT:-6767}:${KC_HTTP_PORT:-6767}"
     depends_on:
       db:
         condition: service_healthy
@@ -310,7 +310,7 @@ services:
       target: airflow
     working_dir: /opt/etapa2
     ports:
-      - "${AIRFLOW_PORT:-8081}:8080"
+      - "127.0.0.1:${AIRFLOW_PORT:-8081}:8080"
     volumes:
       - ./etapa2:/opt/etapa2
       - mc_raw:/data/raw
@@ -369,7 +369,7 @@ services:
     build:
       context: ./etapa2/superset
     ports:
-      - "${SUPERSET_PORT:-8088}:8088"
+      - "127.0.0.1:${SUPERSET_PORT:-8088}:8088"
     volumes:
       - mc_superset:/data/superset
       - ./etapa2/superset/assets:/opt/medicitas-superset/assets:ro
@@ -382,6 +382,8 @@ services:
       SUPERSET_CLINICA_NORTE_PASSWORD: ${SUPERSET_CLINICA_NORTE_PASSWORD:-clinica_norte}
       SUPERSET_CLINICA_SUR_USERNAME: ${SUPERSET_CLINICA_SUR_USERNAME:-clinica_sur}
       SUPERSET_CLINICA_SUR_PASSWORD: ${SUPERSET_CLINICA_SUR_PASSWORD:-clinica_sur}
+      SUPERSET_CLINICA_CENTRO_USERNAME: ${SUPERSET_CLINICA_CENTRO_USERNAME:-clinica_centro}
+      SUPERSET_CLINICA_CENTRO_PASSWORD: ${SUPERSET_CLINICA_CENTRO_PASSWORD:-clinica_centro}
       SUPERSET_CLINICA_ESTE_USERNAME: ${SUPERSET_CLINICA_ESTE_USERNAME:-clinica_este}
       SUPERSET_CLINICA_ESTE_PASSWORD: ${SUPERSET_CLINICA_ESTE_PASSWORD:-clinica_este}
     depends_on:

@@ -26,6 +26,8 @@ done < .env
 : "${SUPERSET_CLINICA_NORTE_PASSWORD:=clinica_norte}"
 : "${SUPERSET_CLINICA_SUR_USERNAME:=clinica_sur}"
 : "${SUPERSET_CLINICA_SUR_PASSWORD:=clinica_sur}"
+: "${SUPERSET_CLINICA_CENTRO_USERNAME:=clinica_centro}"
+: "${SUPERSET_CLINICA_CENTRO_PASSWORD:=clinica_centro}"
 : "${SUPERSET_CLINICA_ESTE_USERNAME:=clinica_este}"
 : "${SUPERSET_CLINICA_ESTE_PASSWORD:=clinica_este}"
 

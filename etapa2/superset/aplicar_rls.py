@@ -17,7 +17,14 @@ _CLINICA = re.compile(r"clinica-[a-z0-9]+")
 # datasets, conexiones ni reglas, ni abre SQL Lab.
 _VISTAS_FUERA = {"SQLLab", "SQL Editor", "SavedQuery", "Query", "RowLevelSecurity", "Row Level Security"}
 _EDICION = {"can_write", "can_delete", "can_edit"}
-_RECURSOS_EDICION = {"Dataset", "Database", "RowLevelSecurity", "Row Level Security"}
+_RECURSOS_EDICION = {
+    "Dataset",
+    "Database",
+    "RowLevelSecurity",
+    "Row Level Security",
+    "Chart",
+    "Dashboard",
+}
 _ACCESO_GLOBAL = {
     "all_datasource_access",
     "all_database_access",

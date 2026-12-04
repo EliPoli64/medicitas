@@ -6,14 +6,17 @@ confirma *después* de otra más nueva y su marca queda por debajo del máximo
 pausa brevemente las escrituras y toma el corte dentro de esa pausa:
 
     BEGIN                 (autocommit = false)
-    LOCK TABLE "Cita" IN SHARE MODE   -- bloquea INSERT/UPDATE/DELETE, deja leer
+    LOCK TABLE "Cita", "Profesional", "Servicio", "Clinica", "Especialidad"
+              IN SHARE MODE           -- bloquea escritores, deja leer
     SELECT clock_timestamp()          -- extremo superior ya definitivo
     ...lecturas de Spark...
     ROLLBACK                          -- libera el candado
 
-El candado se toma en una única conexión JDBC (la del driver de Spark), así no
-hace falta un cliente PostgreSQL extra. Las lecturas de Spark abren sus propias
-conexiones y no se bloquean: SHARE solo estorba a los escritores de "Cita".
+El candado cubre también las tablas de dimensiones: la foto de un lote y su
+corte son del mismo instante (m-04). Se toma en una única conexión JDBC (la
+del driver de Spark), así no hace falta un cliente PostgreSQL extra. Las
+lecturas de Spark abren sus propias conexiones y no se bloquean: SHARE solo
+estorba a los escritores.
 
 Si el proceso muere, la conexión muere y el candado se libera con ella.
 """
@@ -24,7 +27,10 @@ from datetime import datetime
 
 from ..comun.spark import DRIVER_JDBC, credenciales, jdbc_url
 
-SQL_CANDADO = 'LOCK TABLE "Cita" IN SHARE MODE'
+SQL_CANDADO = (
+    'LOCK TABLE "Cita", "Profesional", "Servicio", "Clinica", "Especialidad" '
+    "IN SHARE MODE"
+)
 SQL_AHORA = "SELECT clock_timestamp()"
 
 

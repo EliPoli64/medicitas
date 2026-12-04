@@ -78,7 +78,7 @@ def _sk(valor: str) -> str:
     return hashlib.sha256(valor.encode()).hexdigest()[:16]
 
 
-def generar_dataset(spark, raiz: Path, filas: int) -> None:
+def generar_dataset(spark, raiz: Path, filas: int, semilla: int = 0) -> None:
     """Req: E2-12 — estrella E0-3 determinista, particionada por anio/mes."""
     from pyspark.sql import functions as F
 
@@ -97,7 +97,7 @@ def generar_dataset(spark, raiz: Path, filas: int) -> None:
             concat('s', cast(pmod(id, 2) + 1 AS string)) AS servicio_id,
             element_at(array('reservada', 'atendida', 'ausente', 'cancelada', 'reprogramada'),
                        cast(pmod(id, 5) + 1 AS int)) AS estado
-          FROM range({int(filas)})
+          FROM range({int(semilla)}, {int(semilla) + int(filas)})
         ), con_inicio AS (
           SELECT
             base.*,
@@ -256,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Benchmark E2-12 de indicadores")
     parser.add_argument("--filas", type=int, default=FILAS_POR_DEFECTO)
     parser.add_argument("--repeticiones", type=int, default=REPETICIONES)
+    parser.add_argument("--semilla", type=int, default=0, help="primer id del generador")
     parser.add_argument("--datos", default="/tmp/medicitas-bench")
     parser.add_argument("--salida", default=None, help="Markdown de resultados")
     parser.add_argument("--planes", default=None, help="Texto con EXPLAIN FORMATTED")
@@ -268,7 +269,7 @@ def main(argv: list[str] | None = None) -> int:
     spark = sesion_prueba("medicitas-bench-e2-12")
     try:
         if args.regenerar or not (raiz / "hecho_cita").is_dir():
-            generar_dataset(spark, raiz, args.filas)
+            generar_dataset(spark, raiz, args.filas, args.semilla)
         registrar_vistas(spark, raiz)
         total = spark.sql("SELECT count(*) AS n FROM hecho_cita").collect()[0].n
 
@@ -299,6 +300,7 @@ def main(argv: list[str] | None = None) -> int:
             "clinica": CLINICA,
             "mes": MES,
             "repeticiones": args.repeticiones,
+            "semilla": args.semilla,
             "spark": spark.version,
             "master": spark.sparkContext.master,
             "cpus": os.cpu_count(),
@@ -311,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.salida).write_text(
                 f"Dataset: {total} hechos; `{CLINICA}` `{MES}`; "
                 f"Spark {spark.version} ({spark.sparkContext.master}); "
+                f"semilla {args.semilla}; "
                 f"{args.repeticiones} corridas medidas tras un calentamiento.\n\n"
                 + tabla
                 + "\n",
