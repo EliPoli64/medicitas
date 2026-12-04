@@ -78,7 +78,7 @@ type PatientStore interface {
 	ListActiveByClinicaIdentificador(ctx context.Context, clinicaIdentificador string) ([]Patient, error)
 	GetPaciente(ctx context.Context, clinicaIdent, id string) (Patient, error)
 	CreatePaciente(ctx context.Context, clinicaIdent, identificacion, nombre, fechaNac string, contactos []ContactInput, actor audit.Actor) (Patient, error)
-	UpdatePaciente(ctx context.Context, clinicaIdent, id string, patch PatientPatch) (Patient, error)
+	UpdatePaciente(ctx context.Context, clinicaIdent, id string, patch PatientPatch, actor audit.Actor) (Patient, error)
 	CreateContacto(ctx context.Context, clinicaIdent, pacienteID string, in ContactInput, actor audit.Actor) (PatientContact, error)
 	UpdateContacto(ctx context.Context, clinicaIdent, contactoID string, patch ContactPatch, actor audit.Actor) (PatientContact, error)
 	ListCitasByPaciente(ctx context.Context, clinicaIdent, pacienteID string) ([]PatientAppointment, error)
@@ -264,7 +264,10 @@ func updatePaciente(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "solicitud inválida", "detalles": []string{"debe indicar al menos un campo"}})
 		return
 	}
-	p, err := patientStore.UpdatePaciente(c.Request.Context(), clinica, c.Param("id"), patch)
+	// RF18/m-07: la respuesta incluye datos de contacto; el store registra la
+	// lectura en la misma transacción que el cambio, así que un error aquí
+	// significa que nada quedó aplicado (500 honesto, sin cambio fantasma).
+	p, err := patientStore.UpdatePaciente(c.Request.Context(), clinica, c.Param("id"), patch, audit.ActorFromContext(c))
 	switch {
 	case errors.Is(err, errPacienteFueraDeClinica):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
@@ -277,22 +280,6 @@ func updatePaciente(c *gin.Context) {
 		return
 	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "no se pudo actualizar el paciente"})
-		return
-	}
-
-	// RF18: la respuesta incluye datos de contacto (aunque el PATCH no los
-	// toque); la lectura se registra antes de responder.
-	if audit.CurrentRecorder() == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "bitácora no disponible"})
-		return
-	}
-	if err := audit.CurrentRecorder().Registrar(c.Request.Context(), clinica, audit.ActorFromContext(c), audit.Evento{
-		Accion:     audit.AccionLectura,
-		Entidad:    audit.EntidadContactoPaciente,
-		PacienteID: p.ID,
-		Metadata:   map[string]any{"contactos": len(p.Contactos), "origen": "actualizacion_paciente"},
-	}); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "no se pudo registrar el acceso en la bitácora"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"clinicaIdentificador": clinica, "paciente": p})

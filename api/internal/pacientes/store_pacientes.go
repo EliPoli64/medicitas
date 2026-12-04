@@ -221,7 +221,7 @@ RETURNING "id"::text, "identificacion", "nombre", "fechaNacimiento"::text, "acti
 	return p, nil
 }
 
-func (s *pgPatientStore) UpdatePaciente(ctx context.Context, clinicaIdent, id string, patch PatientPatch) (Patient, error) {
+func (s *pgPatientStore) UpdatePaciente(ctx context.Context, clinicaIdent, id string, patch PatientPatch, actor audit.Actor) (Patient, error) {
 	cur, err := s.GetPaciente(ctx, clinicaIdent, id)
 	if err != nil {
 		return Patient{}, err
@@ -239,8 +239,17 @@ func (s *pgPatientStore) UpdatePaciente(ctx context.Context, clinicaIdent, id st
 		cur.Activo = *patch.Activo
 	}
 
+	// m-07: el UPDATE y el rastro de lectura RF18 (la respuesta expone los
+	// contactos) se confirman en la misma transacción; antes el cambio ya
+	// estaba aplicado cuando la bitácora podía fallar con un 500.
+	tx, err := postgres.Begin(ctx, s.db)
+	if err != nil {
+		return Patient{}, fmt.Errorf("abrir transacción: %w", err)
+	}
+	defer tx.Rollback()
+
 	var p Patient
-	err = postgres.Queryer(ctx, s.db).QueryRowContext(ctx, `
+	err = tx.QueryRowContext(ctx, `
 UPDATE "Paciente" p SET
   "identificacion" = $3,
   "nombre" = $4,
@@ -264,11 +273,22 @@ RETURNING p."id"::text, p."identificacion", p."nombre", p."fechaNacimiento"::tex
 	if err != nil {
 		return Patient{}, fmt.Errorf("actualizar paciente: %w", err)
 	}
-	cts, err := s.listContactos(ctx, nil, clinicaIdent, id, true)
+	cts, err := s.listContactos(ctx, tx, clinicaIdent, id, true)
 	if err != nil {
 		return Patient{}, err
 	}
 	p.Contactos = cts
+	// RF18: lectura de contactos expuesta por la respuesta, con su rastro.
+	if err := audit.Insert(ctx, tx, clinicaIdent, actor, audit.Evento{
+		Accion: audit.AccionLectura, Entidad: audit.EntidadContactoPaciente,
+		PacienteID: p.ID,
+		Metadata:   map[string]any{"contactos": len(p.Contactos), "origen": "actualizacion_paciente"},
+	}); err != nil {
+		return Patient{}, fmt.Errorf("registrar lectura en la bitácora: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Patient{}, fmt.Errorf("commit paciente: %w", err)
+	}
 	return p, nil
 }
 

@@ -117,7 +117,9 @@ func TestEscriturasRecibenElActor(t *testing.T) {
 	srv := tk.JWKSServer(t)
 	defer srv.Close()
 
-	store := &fakePatientStore{}
+	store := &fakePatientStore{byID: map[string]Patient{
+		"p1": {ID: "p1", Identificacion: "1-1", Nombre: "Ana"},
+	}}
 	spy := &testsupport.FakeAuditStore{}
 	r := setupAuditPacientesTestEnv(t, srv.URL, spy, store, testsupport.AdmClinicaUser())
 
@@ -133,6 +135,18 @@ func TestEscriturasRecibenElActor(t *testing.T) {
 	}
 	if store.lastActor.RequestID == "" {
 		t.Fatalf("falta requestId: %+v", store.lastActor)
+	}
+
+	// m-07: PATCH también entrega el actor al store (la bitácora va en su
+	// transacción; el handler ya no audita después del cambio).
+	store.lastActor = auditoria.Actor{}
+	code, _ = testsupport.DoJSON(t, r, http.MethodPatch, "/pacientes/p1", mintAdm(t, tk),
+		`{"nombre":"Renombrado"}`)
+	if code != http.StatusOK {
+		t.Fatalf("PATCH status=%d", code)
+	}
+	if store.lastActor.IdpSub != "test-user" || store.lastActor.UsuarioID != "u-adm" {
+		t.Fatalf("actor PATCH = %+v", store.lastActor)
 	}
 }
 

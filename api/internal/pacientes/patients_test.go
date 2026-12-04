@@ -90,8 +90,9 @@ func (f *fakePatientStore) CreatePaciente(_ context.Context, clinicaIdent, ident
 	return p, nil
 }
 
-func (f *fakePatientStore) UpdatePaciente(_ context.Context, clinicaIdent, id string, patch PatientPatch) (Patient, error) {
+func (f *fakePatientStore) UpdatePaciente(_ context.Context, clinicaIdent, id string, patch PatientPatch, actor auditoria.Actor) (Patient, error) {
 	f.ensure()
+	f.lastActor = actor
 	f.lastClinica = clinicaIdent
 	p, err := f.GetPaciente(context.Background(), clinicaIdent, id)
 	if err != nil {
