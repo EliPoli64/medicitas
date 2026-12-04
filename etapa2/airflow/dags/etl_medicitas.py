@@ -96,6 +96,7 @@ with DAG(
         bash_command=(
             "{% if params.conciliar %}"
             "python -m jobs.indicadores.verificar --esperado control/esperado.json"
+            " --warehouse \"$ETL_WAREHOUSE_DIR\""
             "{% else %}"
             "echo '{\"unidad\": \"indicadores\", \"estado\": \"omitido\", "
             "\"detalle\": \"lote sin esperado de control\"}'"

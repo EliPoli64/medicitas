@@ -86,7 +86,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--warehouse",
         default=None,
-        help="Directorio warehouse Parquet (ETL_WAREHOUSE_DIR); si falta, usa control",
+        help="Warehouse Parquet a conciliar contra el catálogo analitica.* "
+        "(falla si no hay tablas; nunca cae al oráculo). Si falta, valida "
+        "las consultas contra el control local, sin tocar el warehouse",
     )
     args = parser.parse_args(argv)
 
@@ -130,24 +132,50 @@ def main(argv: list[str] | None = None) -> None:
 
     spark = None
     try:
-        warehouse = Path(args.warehouse) if args.warehouse else None
-        if warehouse and warehouse.is_dir():
+        if args.warehouse:
+            # Modo warehouse (CA6): se concilia el catálogo Hive real. Si el
+            # directorio o las tablas no están, es error de infraestructura:
+            # caer a las vistas del oráculo devolvería un ok falso (B-01).
+            warehouse = Path(args.warehouse)
+            if not warehouse.is_dir():
+                salida.imprimir(
+                    {
+                        "unidad": "indicadores",
+                        "estado": "error",
+                        "detalle": f"warehouse inexistente: {warehouse}",
+                    }
+                )
+                salida.terminar(salida.EXIT_INFRA)
             spark = _spark_desde_warehouse(warehouse)
+            spark.sql("USE analitica")
+            if not _tablas_listas(spark):
+                salida.imprimir(
+                    {
+                        "unidad": "indicadores",
+                        "estado": "error",
+                        "detalle": f"warehouse sin tablas analitica.*: {warehouse}",
+                    }
+                )
+                salida.terminar(salida.EXIT_INFRA)
         else:
+            # Modo control local: valida las consultas Spark SQL contra el
+            # oráculo. No es evidencia del warehouse; para eso, --warehouse.
             spark = _spark_local()
-
-        if not _tablas_listas(spark):
-            publicar_control(spark)
+            if not _tablas_listas(spark):
+                publicar_control(spark)
 
         codigo, fallos = conciliar(spark, esperado)
         detalle = "; ".join(fallos[:5])
         if len(fallos) > 5:
             detalle += f" (+{len(fallos) - 5} más)"
+        # Cada fallo empieza por «clinica mes …»: los periodos conciliados se
+        # cuentan por periodo distinto, no por fallo suelto (m-08).
+        periodos_fallidos = len({tuple(f.split(" ")[:2]) for f in fallos})
         salida.imprimir(
             {
                 "unidad": "indicadores",
                 "periodos": n_periodos,
-                "conciliados": n_periodos if codigo == 0 else n_periodos - len(fallos),
+                "conciliados": n_periodos - periodos_fallidos,
                 "discrepancias": len(fallos),
                 "estado": "ok" if codigo == 0 else "discrepancia",
                 "detalle": detalle,

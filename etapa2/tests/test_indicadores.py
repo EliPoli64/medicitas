@@ -1,9 +1,12 @@
 """E2-9: cuatro indicadores Spark SQL contra esperado.json."""
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import shutil
 import sys
+import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -161,6 +164,78 @@ class FixtureMetastoreE27(unittest.TestCase):
                 )
         finally:
             spark2.stop()
+
+
+@unittest.skipUnless(not _MOTIVO_SKIP, f"omitido: {', '.join(_MOTIVO_SKIP)}")
+class VerificarLeeWarehouseReal(unittest.TestCase):
+    """Req: E2-9/CA6 — verificar --warehouse concilia el catálogo, no el oráculo."""
+
+    def _conciliar(self, warehouse: Path) -> int:
+        from jobs.indicadores import verificar
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                verificar.main(
+                    [
+                        "--warehouse",
+                        str(warehouse),
+                        "--esperado",
+                        str(ETAPA2 / "control" / "esperado.json"),
+                    ]
+                )
+        return ctx.exception.code
+
+    def test_E2_9_verificar_lee_el_warehouse_y_no_el_oraculo(self):
+        import test_procesar as proc
+
+        from jobs.catalogo import registrar
+        from jobs.comun import spark as spark_comun
+        from jobs.comun.volumenes import Rutas
+        from jobs.publicacion import publicar
+        from jobs.transformacion import procesar
+
+        with tempfile.TemporaryDirectory(dir=ETAPA2) as temporal:
+            raiz = Path(temporal)
+            rutas = Rutas(
+                raw=raiz / "raw", warehouse=raiz / "warehouse", estado=raiz / "estado"
+            )
+            datos = spark_comun.sesion_prueba("verificar-datos")
+            try:
+                historico, incremental = proc._escribir_dos_lotes(datos, rutas)
+                procesar.procesar_lote(historico, rutas, datos)
+                publicar.publicar_lote(historico, rutas, datos)
+            finally:
+                datos.stop()
+
+            # Catálogo local Derby: sin esto la sesión caería al Metastore
+            # compartido (misma precaución que test_catalogo).
+            entorno = {
+                "ETL_METASTORE_DIR": str(raiz / "metastore"),
+                "HIVE_METASTORE_URI": "",
+            }
+            with unittest.mock.patch.dict(os.environ, entorno):
+                catalogo = spark_comun.sesion_desde_warehouse(
+                    rutas.warehouse, "verificar-catalogo"
+                )
+                try:
+                    registrar.registrar(rutas, catalogo)
+                finally:
+                    catalogo.stop()
+
+                # Solo el histórico publicado: al control le falta el
+                # incremental, así que conciliar el warehouse real debe
+                # discrepar. Si verificar cayera a las vistas del oráculo,
+                # devolvería ok (el falso positivo de la revisión crítica).
+                self.assertEqual(self._conciliar(rutas.warehouse), 2)
+
+                datos2 = spark_comun.sesion_prueba("verificar-datos-2")
+                try:
+                    procesar.procesar_lote(incremental, rutas, datos2)
+                    publicar.publicar_lote(incremental, rutas, datos2)
+                finally:
+                    datos2.stop()
+
+                self.assertEqual(self._conciliar(rutas.warehouse), 0)
 
 
 class VerificadorCli(unittest.TestCase):

@@ -166,6 +166,8 @@ class EtlMedicitasDagEstructura(unittest.TestCase):
         cmd = self.ops["verificar"].bash_command
         self.assertIn("params.conciliar", cmd)
         self.assertIn("omitido", cmd)
+        # B-01: conciliar sin --warehouse caería al oráculo, no al catálogo.
+        self.assertIn("--warehouse", cmd)
 
     def test_E2_6_default_args_reintentos(self) -> None:
         self.assertEqual(self.dag.default_args.get("retries"), 2)
