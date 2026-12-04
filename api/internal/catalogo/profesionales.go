@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -60,7 +61,10 @@ type ProfessionalStore interface {
 	CreateProfesional(ctx context.Context, clinicaIdent, usuarioID, especialidadID string) (Professional, error)
 	ListProfesionales(ctx context.Context, clinicaIdent string) ([]Professional, error)
 	GetProfesional(ctx context.Context, clinicaIdent, id string) (Professional, error)
-	SetProfesionalActivo(ctx context.Context, clinicaIdent, id string, activo bool) (Professional, error)
+	// UpdateProfesional cambia la baja lógica y/o la especialidad. Al cambiar
+	// la especialidad se eliminan las asociaciones a servicios que dejan de
+	// corresponder; las citas ya creadas conservan su servicio histórico.
+	UpdateProfesional(ctx context.Context, clinicaIdent, id string, activo *bool, especialidadID *string) (Professional, error)
 	// SetServicios reemplaza el conjunto de servicios habilitados (RF4).
 	// Valida existencia, pertenencia a la clínica y compatibilidad de
 	// especialidad; todo en una transacción.
@@ -230,25 +234,131 @@ func (s *pgProfessionalStore) GetProfesional(ctx context.Context, clinicaIdent, 
 	return Professional{}, errProfesionalFueraDeClinica
 }
 
-func (s *pgProfessionalStore) SetProfesionalActivo(ctx context.Context, clinicaIdent, id string, activo bool) (Professional, error) {
-	var p Professional
-	err := postgres.Queryer(ctx, s.db).QueryRowContext(ctx, `
-UPDATE "Profesional" p
-SET "activo" = $3
-FROM "Clinica" c
-WHERE p."id" = $2
-  AND p."clinicaId" = c."id"
-  AND c."identificador" = $1
-RETURNING p."id"::text, p."usuarioId"::text, p."especialidadId"::text, p."activo",
-          (SELECT u."idpSub" FROM "Usuario" u WHERE u."id" = p."usuarioId"),
-          (SELECT e."nombre" FROM "Especialidad" e WHERE e."id" = p."especialidadId")`,
-		clinicaIdent, id, activo,
-	).Scan(&p.ID, &p.UsuarioID, &p.EspecialidadID, &p.Activo, &p.IdpSub, &p.EspecialidadNombre)
+func (s *pgProfessionalStore) UpdateProfesional(ctx context.Context, clinicaIdent, id string, activo *bool, especialidadID *string) (Professional, error) {
+	tx, err := postgres.Begin(ctx, s.db)
+	if err != nil {
+		return Professional{}, fmt.Errorf("abrir transacción: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Bloquea la fila para que dos PATCH concurrentes no se pisen la
+	// especialidad ni las asociaciones de servicios.
+	var actualEsp string
+	var actualActivo bool
+	err = tx.QueryRowContext(ctx, `
+SELECT p."especialidadId"::text, p."activo"
+FROM "Profesional" p
+JOIN "Clinica" c ON c."id" = p."clinicaId"
+WHERE c."identificador" = $1 AND p."id" = $2
+FOR UPDATE OF p`,
+		clinicaIdent, id,
+	).Scan(&actualEsp, &actualActivo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Professional{}, errProfesionalFueraDeClinica
 	}
 	if err != nil {
-		return Professional{}, fmt.Errorf("activar/desactivar profesional: %w", err)
+		return Professional{}, fmt.Errorf("consultar profesional: %w", err)
+	}
+
+	nuevoActivo := actualActivo
+	if activo != nil {
+		nuevoActivo = *activo
+	}
+
+	nuevaEsp := actualEsp
+	cambiaEsp := false
+	if especialidadID != nil {
+		nuevaEsp = strings.TrimSpace(*especialidadID)
+		if nuevaEsp == "" {
+			return Professional{}, errEspecialidadInvalida
+		}
+		if nuevaEsp != actualEsp {
+			var ok bool
+			err = tx.QueryRowContext(ctx,
+				`SELECT true FROM "Especialidad" WHERE "id" = $1 AND "activo" = true`,
+				nuevaEsp,
+			).Scan(&ok)
+			if errors.Is(err, sql.ErrNoRows) {
+				return Professional{}, errEspecialidadInvalida
+			}
+			if err != nil {
+				return Professional{}, fmt.Errorf("consultar especialidad: %w", err)
+			}
+			cambiaEsp = true
+		}
+	}
+
+	// Sin cambios reales no se toca la fila: el trigger ProfesionalActualizadoEn
+	// re-sellaría actualizadoEn y el SCD2 crearía una versión vacía.
+	if nuevoActivo != actualActivo || cambiaEsp {
+		if _, err := tx.ExecContext(ctx, `
+UPDATE "Profesional"
+SET "activo" = $3, "especialidadId" = $4
+WHERE "id" = $2
+  AND "clinicaId" = (SELECT "id" FROM "Clinica" WHERE "identificador" = $1)`,
+			clinicaIdent, id, nuevoActivo, nuevaEsp); err != nil {
+			return Professional{}, fmt.Errorf("actualizar profesional: %w", err)
+		}
+	}
+
+	if cambiaEsp {
+		// Un servicio de la especialidad anterior deja de ser válido. Se
+		// eliminan solo esas asociaciones; las que ya coinciden se conservan.
+		if _, err := tx.ExecContext(ctx, `
+DELETE FROM "ProfesionalServicio" ps
+USING "Servicio" s
+WHERE ps."profesionalId" = $2
+  AND ps."clinicaId" = (SELECT "id" FROM "Clinica" WHERE "identificador" = $1)
+  AND s."clinicaId" = ps."clinicaId"
+  AND s."id" = ps."servicioId"
+  AND s."especialidadId" <> $3`,
+			clinicaIdent, id, nuevaEsp); err != nil {
+			return Professional{}, fmt.Errorf("limpiar servicios incompatibles: %w", err)
+		}
+	}
+
+	var p Professional
+	err = tx.QueryRowContext(ctx, `
+SELECT p."id"::text, p."usuarioId"::text, u."idpSub", p."especialidadId"::text,
+       e."nombre", p."activo"
+FROM "Profesional" p
+JOIN "Clinica" c      ON c."id" = p."clinicaId"
+JOIN "Usuario" u      ON u."id" = p."usuarioId" AND u."clinicaId" = p."clinicaId"
+JOIN "Especialidad" e ON e."id" = p."especialidadId"
+WHERE c."identificador" = $1 AND p."id" = $2`,
+		clinicaIdent, id,
+	).Scan(&p.ID, &p.UsuarioID, &p.IdpSub, &p.EspecialidadID, &p.EspecialidadNombre, &p.Activo)
+	if err != nil {
+		return Professional{}, fmt.Errorf("leer profesional actualizado: %w", err)
+	}
+
+	rows, err := tx.QueryContext(ctx, `
+SELECT s."id"::text, s."nombre", s."duracionMinutos"
+FROM "ProfesionalServicio" ps
+JOIN "Servicio" s ON s."id" = ps."servicioId" AND s."clinicaId" = ps."clinicaId"
+WHERE ps."clinicaId" = (SELECT "id" FROM "Clinica" WHERE "identificador" = $1)
+  AND ps."profesionalId" = $2
+ORDER BY s."nombre"`,
+		clinicaIdent, id)
+	if err != nil {
+		return Professional{}, fmt.Errorf("listar servicios del profesional: %w", err)
+	}
+	defer rows.Close()
+	p.Servicios = []ProfessionalService{}
+	for rows.Next() {
+		var svc ProfessionalService
+		if err := rows.Scan(&svc.ID, &svc.Nombre, &svc.DuracionMinutos); err != nil {
+			return Professional{}, fmt.Errorf("leer servicio del profesional: %w", err)
+		}
+		p.Servicios = append(p.Servicios, svc)
+	}
+	if err := rows.Err(); err != nil {
+		return Professional{}, fmt.Errorf("iterar servicios del profesional: %w", err)
+	}
+	rows.Close()
+
+	if err := tx.Commit(); err != nil {
+		return Professional{}, fmt.Errorf("confirmar transacción: %w", err)
 	}
 	return p, nil
 }
@@ -445,10 +555,24 @@ func setProfesionalServicios(c *gin.Context) {
 }
 
 type updateProfesionalRequest struct {
-	Activo *bool `json:"activo"`
+	Activo         *bool   `json:"activo"`
+	EspecialidadID *string `json:"especialidadId"`
 }
 
-// updateProfesional maneja PATCH /profesionales/:id (baja lógica, RF4).
+func (r *updateProfesionalRequest) validate() []string {
+	var errs []string
+	if r.Activo == nil && r.EspecialidadID == nil {
+		errs = append(errs, "indicar activo o especialidadId")
+	}
+	if r.EspecialidadID != nil && strings.TrimSpace(*r.EspecialidadID) == "" {
+		errs = append(errs, "especialidadId no puede estar vacío")
+	}
+	return errs
+}
+
+// updateProfesional maneja PATCH /profesionales/:id (RF4): baja lógica y/o
+// cambio de especialidad. Al cambiar la especialidad se eliminan las
+// asociaciones a servicios que dejan de corresponder.
 func updateProfesional(c *gin.Context) {
 	clinica, ok := identidad.ClinicaFromContext(c, professionalStore == nil, "servicio de profesionales no disponible")
 	if !ok {
@@ -458,19 +582,21 @@ func updateProfesional(c *gin.Context) {
 	if !httpx.BindJSON(c, &req) {
 		return
 	}
-	if req.Activo == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "solicitud inválida", "detalles": []string{"indicar activo"}})
+	if errs := req.validate(); len(errs) > 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "solicitud inválida", "detalles": errs})
 		return
 	}
 
-	p, err := professionalStore.SetProfesionalActivo(c.Request.Context(), clinica, c.Param("id"), *req.Activo)
+	p, err := professionalStore.UpdateProfesional(c.Request.Context(), clinica, c.Param("id"), req.Activo, req.EspecialidadID)
 	switch {
 	case errors.Is(err, errProfesionalFueraDeClinica):
 		c.JSON(http.StatusNotFound, gin.H{"error": "profesional no encontrado"})
+	case errors.Is(err, errEspecialidadInvalida):
+		c.JSON(http.StatusBadRequest, gin.H{"error": errEspecialidadInvalida.Error()})
 	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "no se pudo actualizar el profesional"})
 	default:
-		// El cambio de estado del profesional ya está confirmado.
+		// El cambio ya está confirmado: estado y servicios afectan la agenda.
 		availabilitycache.LogInvalidationFailure(
 			availabilitycache.InvalidateAgenda(c.Request.Context(), clinica, c.Param("id")),
 		)

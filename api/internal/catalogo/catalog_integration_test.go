@@ -200,23 +200,63 @@ func TestIntegrationRF2aRF4Catalogo(t *testing.T) {
 			break
 		}
 	}
-	if otraEsp != "" {
-		otroBody := fmt.Sprintf(`{"nombre":"Otra esp %s","duracionMinutos":30,"especialidadId":%q}`, suffix, otraEsp)
-		code, raw = apitest.PostJSON(t, client, apiBase+"/servicios", admTok, otroBody)
-		if code != http.StatusCreated {
-			t.Fatalf("servicio otra esp = %d body=%s", code, raw)
-		}
-		var otroOut struct {
-			Servicio Service `json:"servicio"`
-		}
-		if err := json.Unmarshal([]byte(raw), &otroOut); err != nil {
-			t.Fatal(err)
-		}
-		code, _ = apitest.DoJSONRaw(t, client, http.MethodPut, apiBase+"/profesionales/"+profID+"/servicios", admTok,
-			fmt.Sprintf(`{"servicioIds":[%q]}`, otroOut.Servicio.ID))
-		if code != http.StatusBadRequest {
-			t.Fatalf("servicio incompatible = %d, want 400", code)
-		}
+	if otraEsp == "" {
+		t.Fatal("la semilla necesita al menos dos especialidades activas")
+	}
+	otroBody := fmt.Sprintf(`{"nombre":"Otra esp %s","duracionMinutos":30,"especialidadId":%q}`, suffix, otraEsp)
+	code, raw = apitest.PostJSON(t, client, apiBase+"/servicios", admTok, otroBody)
+	if code != http.StatusCreated {
+		t.Fatalf("servicio otra esp = %d body=%s", code, raw)
+	}
+	var otroOut struct {
+		Servicio Service `json:"servicio"`
+	}
+	if err := json.Unmarshal([]byte(raw), &otroOut); err != nil {
+		t.Fatal(err)
+	}
+	otroSvcID := otroOut.Servicio.ID
+	code, _ = apitest.DoJSONRaw(t, client, http.MethodPut, apiBase+"/profesionales/"+profID+"/servicios", admTok,
+		fmt.Sprintf(`{"servicioIds":[%q]}`, otroSvcID))
+	if code != http.StatusBadRequest {
+		t.Fatalf("servicio incompatible = %d, want 400", code)
+	}
+
+	// RF4: cambio de especialidad por API. El servicio anterior deja de ser
+	// válido y la respuesta ya no lo lista.
+	code, raw = apitest.DoJSONRaw(t, client, http.MethodPatch, apiBase+"/profesionales/"+profID, admTok,
+		fmt.Sprintf(`{"especialidadId":%q}`, otraEsp))
+	if code != http.StatusOK {
+		t.Fatalf("cambio de especialidad = %d body=%s", code, raw)
+	}
+	var cambio struct {
+		Profesional Professional `json:"profesional"`
+	}
+	if err := json.Unmarshal([]byte(raw), &cambio); err != nil {
+		t.Fatal(err)
+	}
+	if cambio.Profesional.EspecialidadID != otraEsp {
+		t.Fatalf("especialidad = %s, want %s", cambio.Profesional.EspecialidadID, otraEsp)
+	}
+	if len(cambio.Profesional.Servicios) != 0 {
+		t.Fatalf("servicios tras cambio = %+v", cambio.Profesional.Servicios)
+	}
+
+	// El servicio de la nueva especialidad sí se puede asociar; volver a la
+	// especialidad original limpia el nuevo y permite el viejo.
+	code, raw = apitest.DoJSONRaw(t, client, http.MethodPut, apiBase+"/profesionales/"+profID+"/servicios", admTok,
+		fmt.Sprintf(`{"servicioIds":[%q]}`, otroSvcID))
+	if code != http.StatusOK {
+		t.Fatalf("servicio de la nueva especialidad = %d body=%s", code, raw)
+	}
+	code, raw = apitest.DoJSONRaw(t, client, http.MethodPatch, apiBase+"/profesionales/"+profID, admTok,
+		fmt.Sprintf(`{"especialidadId":%q}`, espID))
+	if code != http.StatusOK {
+		t.Fatalf("volver a la especialidad = %d body=%s", code, raw)
+	}
+	code, raw = apitest.DoJSONRaw(t, client, http.MethodPut, apiBase+"/profesionales/"+profID+"/servicios", admTok,
+		fmt.Sprintf(`{"servicioIds":[%q]}`, svcID))
+	if code != http.StatusOK {
+		t.Fatalf("restaurar servicio = %d body=%s", code, raw)
 	}
 
 	// RF4: el listado muestra el profesional con sus servicios (I5: solo su clínica).

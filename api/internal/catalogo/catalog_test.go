@@ -153,7 +153,10 @@ type fakeProfessionalStore struct {
 	setSvcsOut []ProfessionalService
 	targetErr  error
 	updateErr  error
+	updated    Professional
 	gotClinica string
+	gotActivo  *bool
+	gotEsp     *string
 }
 
 func (f *fakeProfessionalStore) CreateProfesional(_ context.Context, clinicaIdent, usuarioID, especialidadID string) (Professional, error) {
@@ -173,10 +176,15 @@ func (f *fakeProfessionalStore) GetProfesional(_ context.Context, _, _ string) (
 	return Professional{}, errors.New("no usado")
 }
 
-func (f *fakeProfessionalStore) SetProfesionalActivo(_ context.Context, clinicaIdent, _ string, _ bool) (Professional, error) {
+func (f *fakeProfessionalStore) UpdateProfesional(_ context.Context, clinicaIdent, _ string, activo *bool, especialidadID *string) (Professional, error) {
 	f.gotClinica = clinicaIdent
+	f.gotActivo = activo
+	f.gotEsp = especialidadID
 	if f.updateErr != nil {
 		return Professional{}, f.updateErr
+	}
+	if f.updated.ID != "" {
+		return f.updated, nil
 	}
 	return Professional{ID: "p1", Activo: true}, nil
 }
@@ -704,6 +712,80 @@ func TestUpdateProfesionalActivo(t *testing.T) {
 
 	code, _ := testsupport.DoJSON(t, r, http.MethodPatch, "/profesionales/p1", mintAdm(t, tk), `{"activo":false}`)
 	if code != http.StatusOK {
+		t.Fatalf("status=%d", code)
+	}
+}
+
+func TestUpdateProfesionalEspecialidad(t *testing.T) {
+	tk := testsupport.NewKeys(t)
+	srv := tk.JWKSServer(t)
+	defer srv.Close()
+
+	profs := &fakeProfessionalStore{updated: Professional{
+		ID: "p1", EspecialidadID: "e2", EspecialidadNombre: "Cardiología",
+		Activo: true, Servicios: []ProfessionalService{},
+	}}
+	r := setupCatalogoTestEnv(t, srv.URL, nil, nil, profs, &testsupport.FakeIdentityAdmin{}, admClinicaUser())
+
+	code, w := testsupport.DoJSON(t, r, http.MethodPatch, "/profesionales/p1", mintAdm(t, tk), `{"especialidadId":"e2"}`)
+	if code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", code, w.Body.String())
+	}
+	if profs.gotClinica != "clinica-norte" {
+		t.Fatalf("I5: scope = %s", profs.gotClinica)
+	}
+	if profs.gotEsp == nil || *profs.gotEsp != "e2" {
+		t.Fatalf("especialidad enviada = %v", profs.gotEsp)
+	}
+	if profs.gotActivo != nil {
+		t.Fatalf("no se pidió activo: %v", *profs.gotActivo)
+	}
+	if !contains(w.Body.String(), `"especialidadId":"e2"`) {
+		t.Fatalf("respuesta = %s", w.Body.String())
+	}
+}
+
+func TestUpdateProfesionalSinCampos400(t *testing.T) {
+	tk := testsupport.NewKeys(t)
+	srv := tk.JWKSServer(t)
+	defer srv.Close()
+
+	profs := &fakeProfessionalStore{}
+	r := setupCatalogoTestEnv(t, srv.URL, nil, nil, profs, &testsupport.FakeIdentityAdmin{}, admClinicaUser())
+
+	code, _ := testsupport.DoJSON(t, r, http.MethodPatch, "/profesionales/p1", mintAdm(t, tk), `{}`)
+	if code != http.StatusBadRequest {
+		t.Fatalf("status=%d", code)
+	}
+	if profs.gotClinica != "" {
+		t.Fatalf("no debió llamar al store: %s", profs.gotClinica)
+	}
+}
+
+func TestUpdateProfesionalEspecialidadInvalida400(t *testing.T) {
+	tk := testsupport.NewKeys(t)
+	srv := tk.JWKSServer(t)
+	defer srv.Close()
+
+	profs := &fakeProfessionalStore{updateErr: errEspecialidadInvalida}
+	r := setupCatalogoTestEnv(t, srv.URL, nil, nil, profs, &testsupport.FakeIdentityAdmin{}, admClinicaUser())
+
+	code, _ := testsupport.DoJSON(t, r, http.MethodPatch, "/profesionales/p1", mintAdm(t, tk), `{"especialidadId":"no-existe"}`)
+	if code != http.StatusBadRequest {
+		t.Fatalf("status=%d", code)
+	}
+}
+
+func TestUpdateProfesionalFueraDeClinica404(t *testing.T) {
+	tk := testsupport.NewKeys(t)
+	srv := tk.JWKSServer(t)
+	defer srv.Close()
+
+	profs := &fakeProfessionalStore{updateErr: errProfesionalFueraDeClinica}
+	r := setupCatalogoTestEnv(t, srv.URL, nil, nil, profs, &testsupport.FakeIdentityAdmin{}, admClinicaUser())
+
+	code, _ := testsupport.DoJSON(t, r, http.MethodPatch, "/profesionales/ajeno", mintAdm(t, tk), `{"especialidadId":"e2"}`)
+	if code != http.StatusNotFound {
 		t.Fatalf("status=%d", code)
 	}
 }
