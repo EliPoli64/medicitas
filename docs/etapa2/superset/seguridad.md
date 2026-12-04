@@ -10,12 +10,18 @@ vía es la API de Superset, con la conexión `analitica` que ya corre como `hive
 |-----|------------------------|---------------------------|
 | `clinica_norte` | `clinica-norte` | `SUPERSET_CLINICA_NORTE_USERNAME` / `PASSWORD` (`clinica_norte`) |
 | `clinica_sur` | `clinica-sur` | `SUPERSET_CLINICA_SUR_USERNAME` / `PASSWORD` (`clinica_sur`) |
+| `clinica_centro` | `clinica-centro` | `SUPERSET_CLINICA_CENTRO_USERNAME` / `PASSWORD` (`clinica_centro`) |
 | `clinica_este` | `clinica-este` | `SUPERSET_CLINICA_ESTE_USERNAME` / `PASSWORD` (`clinica_este`) |
+
+`clinica_centro` cubre el seed real (`seed/catalog.py` crea norte/centro/sur);
+`clinica_este` se conserva para el universo del control, que sí tiene esa
+clínica. Una cuenta sin clínica correspondiente en el warehouse ve vacío, no
+datos ajenos.
 
 Cada rol parte de **Gamma** y se queda sin:
 
 - SQL Lab (`SQLLab`, editor, consultas guardadas),
-- edición de datasets, conexiones y reglas RLS,
+- edición de datasets, conexiones, reglas RLS, **charts y dashboards**,
 - `all_datasource_access` / `all_database_access`.
 
 El acceso a datos es solo `datasource_access` de los datasets que usa el
@@ -26,7 +32,9 @@ Repetir el bootstrap actualiza cláusulas, permisos y contraseñas; no duplica
 reglas ni usuarios.
 
 El admin (`SUPERSET_ADMIN_*`) no lleva estos roles: no le aplica la RLS Regular
-y ve las tres clínicas. Esa cuenta queda para el evaluador.
+y ve las tres clínicas. Esa cuenta queda para el evaluador. Airflow, Superset y
+Keycloak se publican en `127.0.0.1`; las claves de ejemplo (`admin`) solo valen
+en local y `etapa2-up.sh` avisa si siguen puestas.
 
 ## Reglas
 

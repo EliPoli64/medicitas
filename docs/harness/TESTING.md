@@ -4,7 +4,8 @@
 
 ```bash
 ./scripts/gate.sh                    # go vet + unitarias + integración + Etapa 2
-./scripts/gate.sh --sin-integracion  # sin la pila
+./scripts/gate.sh --sin-integracion  # parcial explícito (marca NO DEMOSTRADO)
+./scripts/gate.sh --sin-etapa2       # parcial explícito (marca NO DEMOSTRADO)
 ```
 
 Corre en Linux, macOS, WSL y Git Bash. La integración se omite, avisando, si la
@@ -24,7 +25,8 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   esperados hechos a mano y un oráculo en Python puro. Sin dependencias. `test_extraccion.py`
   cubre corte, manifiesto y punto de control sin Spark; su caso `ExtraccionReal` (con
   `E2_INFRA=1`) ejecuta una extracción real contra el OLTP y verifica manifiesto y checkpoint.
-  El gate del host solo exige este bloque; no demuestra el pipeline Spark.
+  El gate del host solo exige este bloque; no demuestra el pipeline Spark. Si las pruebas Spark
+  se omiten sin `--sin-etapa2`, el gate termina con `GATE: NO DEMOSTRADO` y código distinto de 0.
 - **Pipeline PySpark** (en Docker, no en el host): lógica en funciones puras sobre DataFrames;
   sesión Spark del servicio Compose (Linux). Casos de bajo costo y alto riesgo: ventana y empates
   del corte, orden por versión, deduplicación entre corridas, reescritura de una partición, las
@@ -55,8 +57,8 @@ API no responde en `API_BASE`. Antes de cada commit: todo en verde.
   `etapa2-up` o con la pila ya arriba):
   - `test_infraestructura.py`: metastore persistente (E2-11), Thrift por nombre (E2-7),
     Superset bootstrap y conexión Thrift (E2-11).
-  - `test_superset_dashboard.py`: estructura del dashboard (host) y datos vs control con fixture
-    (E2-9, requiere `publicar_fixture`).
+  - `test_superset_dashboard.py`: estructura del dashboard (host) y datos vs control sobre
+    hechos del pipeline (E2-9; la fixture queda para su propia prueba).
   - `test_aislamiento.py`: seis casos E2-10 / CA7 (RLS, parámetros, caché apagada).
   - `test_indicadores.test_E2_7_fixture_en_metastore_en_sesion_nueva`: catálogo `analitica.*`.
   El gate del host (`unittest` sin Docker) **no** ejecuta estos casos; cuenta solo el oráculo

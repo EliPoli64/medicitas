@@ -138,15 +138,49 @@ func TestE2_10_RolEtlLeeSoloLoAnalitico(t *testing.T) {
 		}
 		return puede
 	}
+	permiteAlgunaColumna := func(tabla string) bool {
+		t.Helper()
+		var puede bool
+		if err := db.QueryRow(`SELECT has_any_column_privilege('medicitas_etl', $1, 'SELECT')`, tabla).Scan(&puede); err != nil {
+			t.Fatalf("%s: %v", tabla, err)
+		}
+		return puede
+	}
+	puedeColumna := func(tabla, columna string) bool {
+		t.Helper()
+		var puede bool
+		if err := db.QueryRow(`SELECT has_column_privilege('medicitas_etl', $1, $2, 'SELECT')`, tabla, columna).Scan(&puede); err != nil {
+			t.Fatalf("%s.%s: %v", tabla, columna, err)
+		}
+		return puede
+	}
 	for _, t2 := range []string{`"Cita"`, `"Clinica"`, `"Profesional"`, `"Servicio"`, `"Especialidad"`} {
-		if !permite(t2) {
-			t.Errorf("medicitas_etl no puede leer %s", t2)
+		if !permiteAlgunaColumna(t2) {
+			t.Errorf("medicitas_etl no puede leer columnas de %s", t2)
 		}
 	}
 	for _, t2 := range []string{`"Paciente"`, `"ContactoPaciente"`, `"NotaClinica"`, `"Usuario"`, `"Auditoria"`} {
 		if permite(t2) {
 			t.Errorf("medicitas_etl puede leer %s", t2)
 		}
+	}
+	// E2-10: el contrato E0-1 no copia estas columnas y la credencial tampoco
+	// debe poder leerlas. El SELECT de tabla quedó revocado por la migración 11.
+	for _, columna := range []string{"pacienteId", "canceladaPorUsuarioId", "motivoCancelacion", "duracionMinutos"} {
+		if puedeColumna(`"Cita"`, columna) {
+			t.Errorf(`medicitas_etl puede leer "Cita".%s`, columna)
+		}
+	}
+	for _, columna := range []string{"id", "clinicaId", "profesionalId", "servicioId", "creadoEn", "inicio", "fin", "estado", "citaOrigenId", "version", "actualizadoEn"} {
+		if !puedeColumna(`"Cita"`, columna) {
+			t.Errorf(`medicitas_etl no puede leer "Cita".%s`, columna)
+		}
+	}
+	if permite(`"Cita"`) {
+		t.Error(`medicitas_etl conserva SELECT de tabla sobre "Cita"`)
+	}
+	if puedeColumna(`"Profesional"`, "usuarioId") {
+		t.Error(`medicitas_etl puede leer "Profesional"."usuarioId"`)
 	}
 
 	// PostgreSQL 18: LOCK SHARE exige MAINTAIN, UPDATE, DELETE o TRUNCATE.

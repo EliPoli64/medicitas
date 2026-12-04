@@ -184,13 +184,77 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
 
 ## Frente EL — extracción (Elías)
 
-_Por escribir._ Temas sugeridos: corte y desempate del incremental, manifiesto
-atómico, punto de control y recuperación tras corte, por qué JDBC y no otra
-vía, datos sintéticos (EL-5) y diseño de la medición E2-12 (EL-7).
+### EL-D1 · Corte por keyset `(actualizadoEn, id)`, no por marca sola
+
+- **Escenario:** reprogramar crea original e hija con la misma marca; un corte
+  por `actualizadoEn` perdía una de las dos.
+- **Decisión:** ventana semiabierta por tupla, orden y desempate explícitos;
+  el tope se toma con `clock_timestamp()` dentro de `LOCK SHARE`.
+- **Evidencia:** `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDelMaximo`,
+  `test_E2_2_*`.
+
+### EL-D2 · Lote por directorio y manifiesto último
+
+- **Escenario:** un fallo a mitad de escritura no debe parecer un lote válido.
+- **Decisión:** Parquet primero, hash y manifiesto al final con `os.replace`;
+  el resto del pipeline solo ve `estado=completo` verificado. Un lote completo
+  no se reescribe sin `--rehacer`.
+- **Evidencia:** `manifiesto.py`, `test_E2_3_*`.
+
+### EL-D3 · Punto de control separado del estado de aplicación
+
+- **Escenario:** avanzar el cursor antes de publicar pierde datos si el
+  warehouse falla; retroceder el cursor duplica trabajo.
+- **Decisión:** el extractor avanza solo tras validar el lote; el estado de
+  aplicación vive en `_estado/lotes_aplicados.jsonl` (CR-7). Releer es seguro
+  porque el dedup absorbe.
+- **Evidencia:** `extraer.py`, `punto.py`, `test_E2_2_reintento_*`.
+
+### EL-D4 · Medicion con dos variantes y calentamiento
+
+- **Escenario:** comparar dos SQL sin controlar caché ni orden sesga el
+  resultado.
+- **Decisión:** 5M de hechos deterministas (semilla explícita), una corrida de
+  calentamiento y 5 alternadas; se exige mismo resultado antes de publicar
+  tiempos.
+- **Evidencia:** `benchmark.py`, `docs/etapa2/rendimiento/informe.md`.
 
 ## Frente CR — Spark, warehouse y SCD2 (Cristian)
 
-_Por escribir._ Temas sugeridos: dedup por `version` y cuarentena, publicación
-por partición e idempotencia, instante de negocio del SCD2 y su límite de
-correcciones, claves sustitutas estables, Derby en pruebas vs Metastore
-compartido.
+### CR-D1 · Dedup por `version` contra el hecho ya publicado
+
+- **Escenario:** un lote repetido o una versión atrasada no puede revertir el
+  estado ni duplicar la cita.
+- **Decisión:** `max(version)` dentro del lote y comparación con
+  `version_aplicada` del warehouse; conflicto si dos contenidos reclaman la
+  misma versión.
+- **Evidencia:** `dedup.py`, `test_E2_5_*`, `test_E2_3_lote_repetido_no_duplica`.
+
+### CR-D2 · Publicación por partición con staging y rename
+
+- **Escenario:** reescribir Parquet en sitio deja particiones a medias.
+- **Decisión:** cada partición afectada se arma completa en
+  `_publicacion/<id>`, se valida y se sustituye con rename + respaldo
+  recuperable; las ajenas no se tocan.
+- **Evidencia:** `staging.py`, `test_E2_8_*`.
+
+### CR-D3 · Barrera `estado_publicacion` para Superset
+
+- **Escenario:** el aviso `publicacion.pendiente.json` no lo ven Thrift ni
+  Superset; podían leer dimensiones nuevas con hechos viejos.
+- **Decisión:** CR-7 escribe `pendiente` antes de mutar y `completo` al final;
+  los datasets virtuales del tablero solo devuelven filas con
+  `estado='completo'` (una publicación interrumpida los deja vacíos). Las
+  tablas físicas quedan para el admin de Superset, que es consola de evaluador
+  y no ruta de clínica.
+- **Evidencia:** `staging.aplicar_estado_publicacion`,
+  `test_E2_8_publicacion_interrumpida_*`.
+
+### CR-D4 · SCD2 por instante de negocio `creado_en`
+
+- **Escenario:** la especialidad del profesional cambia; una cita debe quedar
+  asociada a la versión vigente cuando se creó, no a la actual.
+- **Decisión:** vigencias `[vigente_desde, vigente_hasta)`, una actual por
+  `(clinica, profesional)` y SK por versión; corregir hacia atrás no se
+  soporta (límite declarado).
+- **Evidencia:** `scd2.py`, `test_SCD2_*`, `docs/etapa2/pipeline/scd2.md`.

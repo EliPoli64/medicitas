@@ -40,17 +40,29 @@ Copy-Item .env.example .env   # solo la primera vez
 Jobs (igual en ambos):
 
 ```bash
+# 1) Carga inicial desde el OLTP (histórica e incremental)
 docker compose --profile etl run --rm spark \
-  python -m jobs.extraccion.extraer --lote auto
+  python -m jobs.extraccion.extraer --desde 2020-01-01T00:00:00Z --lote carga-inicial
 docker compose --profile etl run --rm spark \
-  python -m jobs.indicadores.verificar --esperado control/esperado.json
+  python -m jobs.transformacion.procesar --lote carga-inicial
 docker compose --profile etl run --rm spark \
-  python -m jobs.indicadores.publicar_fixture
+  python -m jobs.publicacion.publicar --lote carga-inicial
+docker compose --profile etl run --rm spark \
+  python -m jobs.catalogo.registrar
+
+# 2) En adelante, el DAG diario (extrae, transforma, valida, publica, registra)
+docker compose exec airflow airflow dags trigger etl_medicitas
+
+# 3) Conciliación contra el control solo en pruebas
+docker compose --profile etl run --rm spark \
+  python -m jobs.indicadores.verificar --esperado control/esperado.json \
+  --warehouse /data/warehouse
 ```
 
-`etapa2-up` ejecuta `publicar_fixture` al final (idempotente; dos corridas = mismo
-catálogo). Materializa `analitica.*` en Metastore desde el oráculo del control
-(lote `fixture-control`), con Parquet bajo `/data/warehouse/analitica/`.
+`etapa2-up` **no** publica ninguna fixture: el warehouse arranca vacío y lo
+puebla el DAG (decisión D2). `jobs.indicadores.publicar_fixture` es una ayuda
+exclusiva de pruebas: exige `E2_SOLO_PRUEBAS=1` o `E2_INFRA=1` y reemplaza la
+base `analitica` con el oráculo del control. No lo uses sobre un warehouse real.
 
 Prueba de la tarea `extraer` del DAG (Airflow real, no solo unittest):
 
@@ -68,8 +80,8 @@ docker volume rm medicitas_mc_raw medicitas_mc_warehouse medicitas_mc_metastore 
 
 ## Criterio rápido
 
-`etapa2-test` debe reportar `Ran 76 tests` y `OK` **sin** `skipped` en los
-`test_E2_9_*`, `test_E2_10_*` ni en `test_E2_7_fixture_en_metastore_en_sesion_nueva`.
+`etapa2-test` debe reportar `Ran 104 tests` y `OK` **sin** `skipped` en los
+`test_E2_9_*`, `test_E2_10_*` ni en `test_E2_7_*`.
 Si en el host Windows ves skips, estás fuera del contenedor.
 
 ## Versiones fijadas (mínimo propio)
@@ -98,10 +110,12 @@ las rutas `/data/raw` y `/data/warehouse`.
 
 ## Flujo recomendado (MA-1 / E2-11)
 
-1. `.\scripts\etapa2-up.ps1` (o `./scripts/etapa2-up.sh`): un `docker compose up --build -d`,
-   espera de salud y `publicar_fixture`.
-2. `.\scripts\etapa2-test.ps1`: republica el fixture (idempotente) y corre 76 pruebas con
-   `E2_INFRA=1` (infra, dashboard, aislamiento sin `skip`).
+1. `.\scripts\etapa2-up.ps1` (o `./scripts/etapa2-up.sh`): un `docker compose up --build -d`
+   y espera de salud. El warehouse queda vacío.
+2. Carga inicial con los CLI (ver arriba) o dispara el DAG; después consulta por
+   Thrift/Superset.
+3. `.\scripts\etapa2-test.ps1`: publica el control por el pipeline real y corre
+   la suite con `E2_INFRA=1` (infra, dashboard y aislamiento sin `skip`).
 
 ## CA1 · Instalación limpia y persistencia (E2-11)
 
@@ -112,9 +126,13 @@ Proyecto Compose **aparte** (`COMPOSE_PROJECT_NAME=mc_ca1`, puertos alternos en 
 |------|------------------------|-----------|
 | 1 | `docker compose --env-file %TEMP%\mc_ca1.env -p mc_ca1 up --build -d` | OK (2026-12-02) |
 | 2 | `curl -fsS http://localhost:8090/health` (Etapa 1) | `{"status":"OK"}` |
-| 3 | `publicar_fixture` + Thrift `SHOW DATABASES` incluye `analitica` | OK |
-| 4 | `http://localhost:8089/health` + API dashboard slug `indicadores` | OK (HTTP 200) |
+| 3 | Carga inicial: `extraer --desde 2020-01-01T00:00:00Z` → `procesar` → `publicar` → `registrar`; luego `SHOW DATABASES` por Thrift incluye `analitica` | OK |
+| 4 | Disparar `etl_medicitas` y comprobar `ultima_carga` con el lote real; dashboard `indicadores` responde 200 | OK |
 | 5 | `docker compose -p mc_ca1 restart spark-thrift hive-metastore superset` | OK |
 | 6 | Tras reinicio: `analitica` en metastore + health + dashboard 200 | OK |
 
-**Firmado:** Matías · **2026-12-02** · env temporal `%TEMP%\mc_ca1.env` (puertos 8090/6777/8089/10001/5440/6380/8082); volúmenes `mc_ca1_*`; sin `down -v` sobre `medicitas_*`.
+**Firmado:** Matías · **2026-12-02**, revisado el procedimiento 2026-12-03 ·
+env temporal `%TEMP%\mc_ca1.env` (puertos 8090/6777/8089/10001/5440/6380/8082);
+volúmenes `mc_ca1_*`; sin `down -v` sobre `medicitas_*`. La instalación con
+volúmenes vacíos **no se repitió** en la revisión externa del 2026-12-03: queda
+como verificación pendiente de una máquina limpia.

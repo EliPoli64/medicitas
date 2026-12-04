@@ -47,3 +47,11 @@ func IsRaiseException(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "P0001"
 }
+
+// IsTransientConflict reconoce deadlocks (40P01) y fallos de serialización
+// (40001): la operación compitió con otra transacción y se puede reintentar.
+// La API los expone como 409, nunca como 500 (I-07).
+func IsTransientConflict(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (pgErr.Code == "40P01" || pgErr.Code == "40001")
+}

@@ -1,8 +1,10 @@
-# MediCitas — Etapa 1 (OLTP)
+# MediCitas — OLTP + OLAP
 
 Plataforma SaaS multi-tenant de gestión de citas médicas. API REST sin
 interfaz gráfica, PostgreSQL con Row Level Security, Keycloak para identidad
-y Redis para la caché de disponibilidad.
+y Redis para la caché de disponibilidad (Etapa 1). Sobre ese OLTP, un pipeline
+de extracción, Spark, Hive Metastore y Superset construye el warehouse analítico
+(Etapa 2).
 
 Proyecto del curso de Arquitectura e Ingeniería de Datos (Bases de Datos 2).
 
@@ -10,7 +12,8 @@ Proyecto del curso de Arquitectura e Ingeniería de Datos (Bases de Datos 2).
 Elías Ramírez Hernández
 
 Enunciados: [Etapa 1](docs/etapa1/enunciado.md) · [Etapa 2](docs/etapa2/enunciado.md) · Puesta en marcha:
-[`SETUP.md`](SETUP.md) · Instrucciones para agentes: [`AGENTS.md`](AGENTS.md)
+[`SETUP.md`](SETUP.md) · Guía OLAP: [`docs/etapa2/guia.md`](docs/etapa2/guia.md) · Instrucciones para agentes:
+[`AGENTS.md`](AGENTS.md)
 
 ## Servicios
 
@@ -21,11 +24,18 @@ Enunciados: [Etapa 1](docs/etapa1/enunciado.md) · [Etapa 2](docs/etapa2/enuncia
 | `keycloak` | Identidad OIDC (realm `medicitas`) |
 | `redis` | Caché de disponibilidad (RF7) |
 | `seed` | Job one-shot de datos demo |
+| `spark`, `airflow` | Jobs PySpark y DAG `etl_medicitas` |
+| `hive-metastore`, `spark-thrift` | Catálogo Hive y HiveServer2 |
+| `superset` | Dashboard con RLS por clínica (solo Thrift, nunca el OLTP) |
 
 La API orquesta; la clínica de dominio se resuelve en PostgreSQL vía
-`"Usuario"."idpSub"` = `sub` del token (invariante I5).
+`"Usuario"."idpSub"` = `sub` del token (invariante I5). En la capa analítica el
+aislamiento es la RLS de Superset; el extractor lee todas las clínicas con una
+cuenta de solo lectura.
 
 ## Arranque rápido
+
+Etapa 1:
 
 ```bash
 cp .env.example .env
@@ -33,7 +43,16 @@ docker compose up --build
 curl -s http://localhost:8080/health
 ```
 
-Detalle de variables, tokens, pruebas y troubleshooting: [`SETUP.md`](SETUP.md).
+Etapa 2 (con la pila de Etapa 1):
+
+```bash
+./scripts/etapa2-up.sh          # build + salud de todo el Compose
+# carga inicial o DAG; comandos exactos en docs/etapa2/guia.md
+./scripts/etapa2-test.sh
+```
+
+Detalle de variables, tokens, pruebas y troubleshooting: [`SETUP.md`](SETUP.md)
+y [`docs/etapa2/guia.md`](docs/etapa2/guia.md).
 
 ## Estructura del repositorio
 
@@ -47,9 +66,9 @@ Detalle de variables, tokens, pruebas y troubleshooting: [`SETUP.md`](SETUP.md).
 ├── seed/                 # Job one-shot de datos demo y usuarios de Keycloak
 ├── id-provider/          # Keycloak + import/medicitas-realm.json
 ├── docs/                 # Documentación: etapa1/, etapa2/, harness/ (índice abajo)
-├── etapa2/               # Etapa 2 (código OLAP: jobs, control, ddl, tests)
+├── etapa2/               # Etapa 2 (código OLAP: jobs, control, ddl, airflow, superset, tests)
 ├── skills/               # Skills del proyecto (para agentes)
-├── scripts/              # e2e-smoke.sh, smoke-identidad.ps1
+├── scripts/              # gate.sh, e2e-smoke.sh, etapa2-up/test/datos/bench
 ├── docker-compose.yml    # api + db + keycloak + redis + seed
 ├── AGENTS.md             # Instrucciones operativas para agentes
 └── SETUP.md              # Instalación paso a paso
@@ -81,6 +100,8 @@ cruzadas entre dominios (`httpapi/arquitectura_test.go`).
 | [`docs/etapa1/informe-pruebas.md`](docs/etapa1/informe-pruebas.md) | Trazabilidad RF/I ↔ pruebas |
 | [`docs/etapa1/division-trabajo.md`](docs/etapa1/division-trabajo.md) | Reparto de responsabilidades |
 | [`docs/etapa2/guia.md`](docs/etapa2/guia.md) | **Etapa 2 (OLAP)**: guía operativa, comandos y CA1 |
+| [`docs/etapa2/arquitectura.md`](docs/etapa2/arquitectura.md) | Diagrama de componentes y camino de un registro |
+| [`docs/etapa2/matriz-requisito-prueba.md`](docs/etapa2/matriz-requisito-prueba.md) | Matriz E2/SCD2/CA ↔ prueba ↔ evidencia |
 | [`docs/etapa2/plan-trabajo.md`](docs/etapa2/plan-trabajo.md) | Reparto de la Etapa 2 (frentes EL/CR/MA) |
 | [`docs/etapa2/enunciado.md`](docs/etapa2/enunciado.md) | Enunciado de la Etapa 2 |
 | [`docs/harness/declaracion-ia.md`](docs/harness/declaracion-ia.md) | Declaración de uso de inteligencia artificial |
@@ -88,14 +109,23 @@ cruzadas entre dominios (`httpapi/arquitectura_test.go`).
 ## Pruebas
 
 ```bash
-cd api
-go test ./...                      # unitarias (sin Docker)
-go test -tags=integration ./...    # integración (requiere la pila arriba)
-./scripts/e2e-smoke.sh             # smoke end-to-end (12 fases)
+./scripts/gate.sh                  # vet + unitarias + integración + Etapa 2
+cd api && go test ./...            # unitarias (sin Docker)
+./scripts/e2e-smoke.sh             # smoke end-to-end (12 fases, 125 comprobaciones)
+./scripts/etapa2-test.sh           # suite Spark/infra en contenedor
 ```
 
-La trazabilidad entre requisitos, invariantes y pruebas está en
-[`docs/etapa1/informe-pruebas.md`](docs/etapa1/informe-pruebas.md).
+La trazabilidad de Etapa 1 está en
+[`docs/etapa1/informe-pruebas.md`](docs/etapa1/informe-pruebas.md); la de Etapa 2,
+en [`docs/etapa2/matriz-requisito-prueba.md`](docs/etapa2/matriz-requisito-prueba.md).
+
+## Entrega
+
+- Etapa 1 y Etapa 2 se identifican por tag anotado (ver `git tag`).
+- Video de defensa: pendiente de enlace público (MA-8).
+- Exportación de Superset: el dashboard se versiona como script idempotente
+  (`etapa2/superset/crear_dashboard.py`), decisión MA-D12; el `.zip` no se
+  mantiene en git.
 
 ## Pregunta rectora (defensa)
 

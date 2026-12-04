@@ -84,6 +84,7 @@ Superset siguen a cargo de MA-1/MA-2.
 | `analitica.dim_servicio` | un servicio | `servicio_sk`, `servicio_id`, `clinica_id`, `nombre`, `duracion_minutos`, `especialidad` | — |
 | `analitica.dim_profesional` | una versión de profesional | `profesional_sk`, `profesional_id`, `clinica_id`, `especialidad`, `vigente_desde`, `vigente_hasta`, `es_actual` | — |
 | `analitica.ultima_carga` | última publicación | `lote_id`, `completado_en`, `leidas`, `validas`, `rechazadas`, `aplicadas` | — |
+| `analitica.estado_publicacion` | barrera de publicación | `estado`, `publicacion_id`, `generacion`, `actualizado_en` | — |
 
 ### Bloqueo de consultas y catálogo (contrato CR ↔ MA)
 
@@ -91,15 +92,19 @@ Superset siguen a cargo de MA-1/MA-2.
   warehouse y lo retira al completar la publicación física. Los lectores de jobs
   deben entrar por `spark.sesion_desde_warehouse`: si el aviso existe, fallan sin
   servir datos. `--dry-run` no crea el aviso ni cambia archivos.
-- Spark Thrift y Superset **no pasan por ese helper**: el archivo, por sí solo,
-  no los bloquea. MA debe proporcionar el bloqueo externo de consultas; hoy no
-  está implementado y no se declara resuelto.
-- La secuencia de integración es: bloquear consultas → `publicar --lote` →
-  `jobs.catalogo.registrar` (o `--particiones`) → comprobar salida `0` →
-  desbloquear. El bloqueo externo debe cubrir también el intervalo entre el fin
-  de CR-7 y el registro del catálogo.
-- Si publicación o catálogo fallan, las consultas permanecen bloqueadas. Se
-  reintenta el mismo lote y luego el registro; un lote ya aplicado no vuelve a
+- Spark Thrift y Superset no leen el archivo, pero sí la tabla
+  `analitica.estado_publicacion`: CR-7 la escribe en `pendiente` antes de tocar
+  dimensiones/particiones y en `completo` al terminar. Los cinco datasets
+  virtuales del tablero (`ind_*`) solo devuelven filas si `ep.estado='completo'`;
+  una publicación interrumpida los deja vacíos en vez de servir mezclas.
+  Las tablas físicas siguen expuestas al admin de Superset/SQL Lab, que es una
+  consola de evaluador, no una ruta de clínica.
+- La secuencia de integración es: `publicar --lote` → `jobs.catalogo.registrar`
+  (o `--particiones`) → comprobar salida `0`. El estado `pendiente` cubre el
+  intervalo entre CR-7 y el registro; `registrar` corrige una `LOCATION` previa
+  (I-02) y es idempotente.
+- Si publicación o catálogo fallan, las consultas virtuales quedan bloqueadas.
+  Se reintenta el mismo lote y luego el registro; un lote ya aplicado no vuelve a
   escribir datos ni cambia `ultima_carga`, y el registro `SYNC`/`ADD`/`DROP` es
   idempotente.
 - Superset consulta únicamente `analitica.*` mediante Spark Thrift con el mismo
@@ -117,7 +122,7 @@ substr(sha2(concat(clinica_id,'|',entidad_id),256),1,16)
 
 `entidad_id` es `cita_id`, `servicio_id` o `clinica_id`, respectivamente; en
 `dim_clinica`, por tanto, la fórmula concatena dos veces `clinica_id`. Esta es la
-misma fórmula que usa el fixture actual de indicadores para esas entidades.
+misma fórmula que usan CR-3 y el conjunto de control para esas entidades.
 
 `fecha_sk` es un entero `YYYYMMDD` del día en `America/Costa_Rica`; `fecha` es
 `date`, y `anio`, `mes`, `trimestre` y `dia_semana` son enteros. El día de semana
@@ -146,10 +151,10 @@ La historia real está implementada en `jobs/transformacion/scd2.py` (CR-4):
 reconoce la primera foto con `row_number`, detecta cambios con `lag`, cierra
 vigencias con `lead` y asocia citas por `creado_en`; su contrato y límites se
 detallan en [`scd2.md`](pipeline/scd2.md). `jobs/transformacion/particiones.py` (CR-5) ya
-integra esa asociación en el hecho DataFrame. El fixture actual de
-`jobs/indicadores/fixture.py` sigue siendo deliberadamente una foto tipo 1 para
-conciliar indicadores: no evidencia SCD2 ni implementa la clave por versión, y no
-se modificó en CR-3, CR-4 ni CR-5.
+integra esa asociación en el hecho DataFrame. El fixture de
+`jobs/indicadores/fixture.py` (solo pruebas) sigue siendo deliberadamente una
+foto tipo 1 para conciliar indicadores: no evidencia SCD2 ni implementa la clave
+por versión.
 
 Estado operativo (no expuesto a Superset), en `$ETL_WAREHOUSE_DIR/_estado/`:
 `punto_control.json`, `lotes_aplicados.jsonl`, `publicacion.jsonl`,
@@ -263,7 +268,7 @@ los mismos volúmenes nombrados en esas rutas cuando existan en Compose.
 
 | Contrato | Qué falta | Dueño |
 |----------|-----------|-------|
-| E0-3/E0-4 | Nada de contrato: DDL, transformación y publicación están cerrados. Falta la corrida integrada del DAG contra el Metastore compartido (unidad I-2, frente MA) | Matías |
+| — | Ninguno de código: DDL, transformación, publicación, catálogo y corrida integrada del DAG están cerrados. Queda la evidencia externa (video, tag, instalación limpia) | Matías |
 
 Confirmado en código (E0-4): `publicar --dry-run` valida el preparado (hechos,
 dimensiones, referencias, publicación pendiente) y devuelve `aplicadas=0` sin
