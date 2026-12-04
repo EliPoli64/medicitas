@@ -129,15 +129,13 @@ y la auditoría contra la spec se presentó el 2026-12-03.
 Compose oficial del docente (externo); inspección visual del dashboard;
 MA-8 (video/defensa). CA1 con volúmenes vacíos firmado 2026-12-04.
 Tags `etapa1-v1.0` / `etapa2-v1.0` creados. Suite `etapa2-test` 2026-12-04:
-128 OK (+ DAG real + CA2 + SCD2 OLTP). La conciliación (`verificar
---warehouse`) ya lee `analitica.*` y falla sin tablas ni oráculo; Thrift se
-pausa en publicar+registrar (B-02); el reproceso `--lote` reutiliza el lote
-completo en vez de borrarlo y la corrida programada aplica antes los lotes
-huérfanos. Kill -9 del publicador y SCD2 desde el OLTP ya están en código
-(`test_E2_8_kill9_*`, `test_E2_5_scd2_desde_el_oltp`). Schedule + reintento
-Airflow demostrados con DagRun `scheduled` y `try_number>=2`
-(`test_E2_6_corrida_programada_reintenta_tras_falla`, MA-D20). Queda fuera de
-código: cambio de especialidad por endpoint de API (la prueba muta la BD).
+131 OK (+ DAG real + CA2 + SCD2 OLTP + R3 scheduler). La conciliación
+(`verificar --warehouse`) ya lee `analitica.*` y falla sin tablas ni oráculo;
+Thrift se pausa en publicar+registrar (B-02); el reproceso `--lote` reutiliza
+el lote completo en vez de borrarlo. Kill -9 del publicador, SCD2 desde el
+OLTP y R3 (scheduler crea `scheduled__*` + `try_number>=2`) están en código.
+Queda fuera de código: cambio de especialidad por endpoint de API (la prueba
+muta la BD); video MA-8 e inspección visual de Superset (humanos).
 
 ### Decisiones de diseño (cerradas)
 

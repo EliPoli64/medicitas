@@ -34,5 +34,5 @@ resultado de `./scripts/gate.sh` / `./scripts/etapa2-test.sh`.
 - Video de defensa (MA-8) y exportación `.zip` de Superset (MA-D12 mantiene
   el script; el zip es opcional y el bootstrap importa `assets/*.zip`).
 - Tags: `etapa1-v1.0` / `etapa2-v1.0` (versionado; no son prueba automática).
-- Reloj de 24 h del scheduler `@daily`: no se espera; R3 se cierra con
-  DagRun `run_type=scheduled` + reintento real (MA-D20).
+- Reloj de pared 24 h: no se espera; R3 vence `next_dagrun` y el scheduler
+  crea `scheduled__*` + reintento real (MA-D20).

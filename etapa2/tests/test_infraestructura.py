@@ -781,54 +781,86 @@ class CorridaCompletaE26(unittest.TestCase):
         )
         return codigo, salida
 
-    def _lanzar_programado_solo_verificar(self, docker: _Docker) -> str:
-        """DagRun run_type=scheduled con upstream en success; solo corre verificar.
+    def _lanzar_programado_por_scheduler(self, docker: _Docker) -> str:
+        """Arma next_dagrun vencido; el scheduler crea scheduled__*; solo verificar.
 
-        Evita otra extracción completa: R3 pide schedule + reintento, no
-        re-demostrar el pipeline OLTP (eso ya lo cubre E2_DAG_REAL/CA2).
+        No usa create_dagrun: el run_id `scheduled__…` lo inventa el reloj del
+        scheduler (MA-D20). Upstream → success en el mismo proceso para ganar
+        la carrera al SequentialExecutor sin re-extraer.
         """
-        py = """import os, time
+        py = """import time
 from datetime import datetime, timedelta, timezone
-from airflow.models.dagbag import DagBag
-from airflow.models import TaskInstance
+from airflow.models.dag import DagModel
+from airflow.models import DagRun, TaskInstance
 from airflow.utils.session import create_session
-from airflow.utils.state import DagRunState, TaskInstanceState
-from airflow.utils.types import DagRunType
-dag = DagBag(dag_folder='/opt/etapa2/airflow/dags', read_dags_from_db=False).get_dag('etl_medicitas')
-logical = datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(hours=(int(time.time()) % 7000) + 1)
-run_id = f'r3_sched_{int(time.time())}_{os.getpid()}'
-dag.create_dagrun(
-    run_id=run_id,
-    execution_date=logical,
-    data_interval=(logical, logical + timedelta(days=1)),
-    run_type=DagRunType.SCHEDULED,
-    state=DagRunState.RUNNING,
-    conf={'conciliar': False},
-    external_trigger=False,
-)
-with create_session() as session:
-    tis = session.query(TaskInstance).filter_by(dag_id='etl_medicitas', run_id=run_id).all()
-    ahora = datetime.now(timezone.utc)
-    for t in tis:
-        if t.task_id != 'verificar':
-            t.state = TaskInstanceState.SUCCESS
-            t.end_date = ahora
-    session.commit()
+from airflow.utils.state import TaskInstanceState
+
+with create_session() as s:
+    previos = {
+        r.run_id
+        for r in s.query(DagRun).filter(DagRun.dag_id == 'etl_medicitas').all()
+        if r.run_id.startswith('scheduled__')
+    }
+    usados = {
+        r.data_interval_start
+        for r in s.query(DagRun).filter(DagRun.dag_id == 'etl_medicitas').all()
+        if r.data_interval_start is not None
+    }
+    start = datetime(2026, 2, 1, tzinfo=timezone.utc)
+    while start in usados:
+        start += timedelta(days=1)
+    end = start + timedelta(days=1)
+    dm = s.query(DagModel).filter_by(dag_id='etl_medicitas').one()
+    dm.is_paused = False
+    dm.next_dagrun = start
+    dm.next_dagrun_data_interval_start = start
+    dm.next_dagrun_data_interval_end = end
+    dm.next_dagrun_create_after = datetime.now(timezone.utc) - timedelta(minutes=1)
+    s.commit()
+
+run_id = None
+fin = time.time() + 90
+while time.time() < fin:
+    with create_session() as s:
+        nuevos = [
+            r
+            for r in s.query(DagRun).filter(DagRun.dag_id == 'etl_medicitas').all()
+            if r.run_id.startswith('scheduled__') and r.run_id not in previos
+        ]
+        if nuevos:
+            dr = sorted(nuevos, key=lambda r: r.id)[-1]
+            run_id = dr.run_id
+            tis = s.query(TaskInstance).filter_by(
+                dag_id='etl_medicitas', run_id=run_id
+            ).all()
+            ahora = datetime.now(timezone.utc)
+            for t in tis:
+                if t.task_id != 'verificar' and t.state != TaskInstanceState.SUCCESS:
+                    t.state = TaskInstanceState.SUCCESS
+                    t.end_date = ahora
+            s.commit()
+            break
+    time.sleep(1)
+
+if not run_id:
+    raise SystemExit('scheduler no creo DagRun scheduled__ a tiempo')
 print(run_id)
 """
-        codigo, salida = self._escribir_y_correr_en_airflow(docker, "r3_launch.py", py)
+        codigo, salida = self._escribir_y_correr_en_airflow(
+            docker, "r3_launch_sched.py", py
+        )
         self.assertEqual(codigo, 0, salida[-2000:])
         for linea in reversed(salida.strip().splitlines()):
-            if linea.startswith("r3_sched_"):
+            if linea.startswith("scheduled__"):
                 return linea.strip()
-        self.fail(f"no salió run_id: {salida[-1000:]}")
+        self.fail(f"no salió run_id del scheduler: {salida[-1000:]}")
 
     @unittest.skipUnless(
         os.environ.get("E2_AIRFLOW_R3") == "1",
         "omitido: schedule+retry R3 es etapa final de etapa2-test (E2_AIRFLOW_R3=1)",
     )
     def test_E2_6_corrida_programada_reintenta_tras_falla(self):
-        """R3 Excelente: DagRun scheduled + verificar falla 1 vez y reintenta."""
+        """R3 Excelente: scheduler crea scheduled__* + verificar reintenta."""
         docker = _Docker()
         _esperar(lambda: docker.sano("airflow"), 240, "airflow no quedó sano")
         docker.ejecutar("airflow", ["airflow", "dags", "unpause", "etl_medicitas"], 120)
@@ -843,20 +875,29 @@ print(run_id)
         )
         self.assertEqual(codigo, 0, salida[-500:])
 
-        run_id = self._lanzar_programado_solo_verificar(docker)
+        run_id = self._lanzar_programado_por_scheduler(docker)
+        self.assertTrue(run_id.startswith("scheduled__"), run_id)
+
         consulta_py = f"""import sqlite3
 c = sqlite3.connect('/data/airflow/airflow.db')
-r = c.execute('SELECT state, run_type FROM dag_run WHERE run_id=?', ('{run_id}',)).fetchone()
+r = c.execute(
+    'SELECT state, run_type, external_trigger FROM dag_run WHERE run_id=?',
+    ('{run_id}',),
+).fetchone()
 t = c.execute(
     'SELECT state, try_number FROM task_instance WHERE run_id=? AND task_id=?',
     ('{run_id}', 'verificar'),
 ).fetchone()
-print('DAG', r[0] if r else 'sin-run', r[1] if r else '-', 'TI', t[0] if t else 'sin-ti', t[1] if t else 0)
+print(
+    'DAG', r[0] if r else 'sin-run', r[1] if r else '-',
+    'ext', int(r[2]) if r else -1,
+    'TI', t[0] if t else 'sin-ti', t[1] if t else 0,
+)
 """
         fin = time.time() + 180
         ultimo = ""
         while time.time() < fin:
-            codigo, texto = self._escribir_y_correr_en_airflow(
+            _, texto = self._escribir_y_correr_en_airflow(
                 docker, "r3_poll.py", consulta_py
             )
             ultimo = texto
@@ -866,13 +907,12 @@ print('DAG', r[0] if r else 'sin-run', r[1] if r else '-', 'TI', t[0] if t else 
                 break
             time.sleep(5)
         self.assertIn("DAG success scheduled", ultimo, f"corrida {run_id}: {ultimo[-1500:]}")
-        # try_number >= 2: Airflow reintentó tras el fail-once del marker.
+        self.assertIn("ext 0", ultimo, f"debia ser del scheduler, no trigger externo: {ultimo[-500:]}")
         ancla = ultimo.rfind("TI success")
         self.assertGreaterEqual(ancla, 0, ultimo[-500:])
         try_tok = ultimo[ancla + len("TI success") :].split()[0]
         self.assertGreaterEqual(int(try_tok), 2, f"sin reintento real: {ultimo[-500:]}")
 
-        # El attempt fallido borra el marker; no debe quedar basura.
         _, resto = docker.ejecutar(
             "airflow",
             ["bash", "-lc", f"test ! -e {marcador}; echo marker_gone_$?"],

@@ -224,24 +224,24 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
   `publicar_fixture` bajo bandera) y verificar contra el warehouse.
 - **Evidencia:** `verificar.py`, `VerificadorCli` (`94f77b7`).
 
-### MA-D20 · Schedule y reintento demostrables sin esperar 24 h (R3)
+### MA-D20 · Schedule y reintento por el scheduler (sin esperar 24 h) (R3)
 
-- **Escenario:** la rúbrica R3 Excelente pide ejecución programada y falla
-  con reintento observados, no solo `schedule="@daily"` y `retries=2` en el
-  archivo del DAG. Esperar el disparo diario real no cabe en la suite.
-- **Opciones:** (a) avanzar el reloj del contenedor; (b) DAG/task de demo
-  aparte; (c) crear un `DagRun` con `run_type=scheduled` sobre el DAG real y
-  una sonda fail-once en `verificar`.
-- **Decisión:** (c). La prueba
+- **Escenario:** R3 Excelente pide ejecución programada y falla con reintento
+  observados. Esperar el disparo `@daily` de pared no cabe en la suite.
+- **Opciones:** (a) avanzar el reloj del host; (b) DAG de demo; (c)
+  `create_dagrun(run_type=scheduled)` a mano; (d) vencer `next_dagrun` en
+  `DagModel` y dejar que el scheduler cree el `scheduled__*`.
+- **Decisión:** (d) + fail-once en `verificar`. La prueba
   `test_E2_6_corrida_programada_reintenta_tras_falla` (`E2_AIRFLOW_R3=1`)
-  crea el DagRun programado, deja el upstream en `success` (no re-extrae) y
-  hace fallar `verificar` una vez vía marker
-  `/data/warehouse/_estado/e2_airflow_fail_once` (no-op sin marker).
-  `retry_delay=10s` para que la suite observe el segundo attempt.
-- **Por qué no las otras:** (a) rompe timestamps del OLTP/seed; (b) el
-  enunciado pide el DAG del proyecto, no un demo desvinculado.
-- **Qué da / qué quita:** evidencia ejecutable de `run_type=scheduled` +
-  `try_number>=2` en sqlite; no sustituye mirar 24 h de scheduler en prod.
+  arma un intervalo ya vencido; el scheduler genera el run_id `scheduled__…`
+  con `external_trigger=0`; el mismo proceso marca el upstream en `success`
+  (no re-extrae) y el marker
+  `/data/warehouse/_estado/e2_airflow_fail_once` fuerza un retry
+  (`try_number>=2`). `retry_delay=10s` para observarlo en la suite.
+- **Por qué no las otras:** (a) rompe marcas del OLTP; (b) el enunciado pide
+  el DAG del proyecto; (c) no ejercita el reloj del scheduler.
+- **Qué da / qué quita:** evidencia del scheduler real sin 24 h de pared;
+  el intervalo se adelanta en metadatos, no se mueve el clock del SO.
 - **Evidencia:** `etl_medicitas.py`, `test_dag.py`,
   `test_E2_6_corrida_programada_reintenta_tras_falla`.
 
