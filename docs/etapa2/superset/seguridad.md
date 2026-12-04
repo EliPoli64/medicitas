@@ -20,8 +20,8 @@ Cada rol parte de **Gamma** y se queda sin:
 
 El acceso a datos es solo `datasource_access` de los datasets que usa el
 dashboard `indicadores`. `bootstrap.sh` llama
-[`aplicar_rls.py`](../../etapa2/superset/aplicar_rls.py) después de crear el
-dashboard. Las definiciones están en [`etapa2/superset/rls/*.json`](../../etapa2/superset/rls/).
+[`aplicar_rls.py`](../../../etapa2/superset/aplicar_rls.py) después de crear el
+dashboard. Las definiciones están en [`etapa2/superset/rls/*.json`](../../../etapa2/superset/rls).
 Repetir el bootstrap actualiza cláusulas, permisos y contraseñas; no duplica
 reglas ni usuarios.
 

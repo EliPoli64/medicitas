@@ -74,7 +74,8 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
 - **Decisión:** retirarlo del DAG. El reproceso se acota con `lote`/`desde`, que
   sí llegan a los CLI. El CLI `extraer` **sí** acepta `--hasta` desde el
   2026-12-03 (commit `a1675aa`) para reprocesos manuales; el DAG no lo expone.
-- **Evidencia:** `docs/etapa2/airflow.md` (I-2); `docs/etapa2/extraccion.md` §6.
+- **Evidencia:** `docs/etapa2/pipeline/airflow.md` (I-2);
+  `docs/etapa2/pipeline/extraccion.md` §6.
 - **Qué nos haría cambiar:** exponerlo en la UI del DAG si se pide; la cota ya
   existe y está probada en el CLI.
 
@@ -84,7 +85,7 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
   publicación; duplicar reglas en dos sitios diverge.
 - **Decisión:** reutilizar `--dry-run` (valida y devuelve `aplicadas=0` sin
   tocar el warehouse), confirmado leyendo `publicar.py`, no de memoria.
-- **Evidencia:** I-2 (`8cba692`); `docs/etapa2/airflow.md`.
+- **Evidencia:** I-2 (`8cba692`); `docs/etapa2/pipeline/airflow.md`.
 
 ### MA-D7 · `params.conciliar` (default `False`) en `verificar`
 
@@ -143,7 +144,7 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
   crearlo con un script contra la API ORM de Superset.
 - **Decisión:** script `crear_dashboard.py` idempotente: se lee, se revisa
   en diff y corre en el bootstrap; el zip es binario opaco en git.
-- **Evidencia:** `5874699`; `docs/etapa2/superset.md`.
+- **Evidencia:** `5874699`; `docs/etapa2/superset/superset.md`.
 - **Qué nos haría cambiar:** que el script deje de ser idempotente.
 
 ### MA-D13 · Fixture provisional para no esperar a CR (deuda aceptada y pagada)

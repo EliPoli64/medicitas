@@ -55,21 +55,21 @@ resultados con `control/esperado.json`, incluyendo periodos vacíos
 
 ## Arranque (MA-2)
 
-Servicio `superset` en [`docker-compose.yml`](../../docker-compose.yml). Imagen
+Servicio `superset` en [`docker-compose.yml`](../../../docker-compose.yml). Imagen
 `apache/superset:4.1.4` definida en
-[`etapa2/superset/Dockerfile`](../../etapa2/superset/Dockerfile), con PyHive 0.7.0
+[`etapa2/superset/Dockerfile`](../../../etapa2/superset/Dockerfile), con PyHive 0.7.0
 y SASL puro (`pure-sasl`, sin compilar libsasl2). Puerto de host
 `${SUPERSET_PORT:-8088}` hacia el 8088 del contenedor. Los metadatos van a
 SQLite en el volumen `mc_superset`, montado en `/data/superset`
 (`SQLALCHEMY_DATABASE_URI` en
-[`superset_config.py`](../../etapa2/superset/superset_config.py)). `SECRET_KEY`
+[`superset_config.py`](../../../etapa2/superset/superset_config.py)). `SECRET_KEY`
 sale de `SUPERSET_SECRET_KEY`. No hay secretos en el repositorio.
 
 Superset no abre el OLTP. La única conexión analítica es Hive contra
 `spark-thrift`.
 
 Al arrancar, el CMD de la imagen ejecuta
-[`bootstrap.sh`](../../etapa2/superset/bootstrap.sh) y después el gunicorn de
+[`bootstrap.sh`](../../../etapa2/superset/bootstrap.sh) y después el gunicorn de
 la imagen. Reiniciar el contenedor vuelve a correr el bootstrap.
 
 ### Pasos
@@ -79,18 +79,18 @@ la imagen. Reiniciar el contenedor vuelve a correr el bootstrap.
    `SUPERSET_ADMIN_PASSWORD`; defectos `admin`/`admin` solo en local). Si el
    usuario ya existe, el script **sigue** (idempotente).
 3. `superset init` — roles y permisos por defecto de FAB.
-4. [`crear_conexion.py`](../../etapa2/superset/crear_conexion.py) — stub de base
+4. [`crear_conexion.py`](../../../etapa2/superset/crear_conexion.py) — stub de base
    Hive `analitica` en `/tmp/analitica` solo para que PyHive pueda hacer `USE`
    en el primer arranque. Tras `etapa2-up`, `publicar_fixture` **recrea**
    `analitica` con `LOCATION` en `/data/warehouse/analitica` y las tablas E0-3.
    Conexión Superset `analitica`: `hive://hive@spark-thrift:10000/analitica`.
-5. [`crear_dashboard.py`](../../etapa2/superset/crear_dashboard.py) — datasets,
+5. [`crear_dashboard.py`](../../../etapa2/superset/crear_dashboard.py) — datasets,
    cuatro gráficos, tarjeta de última carga y dashboard `indicadores`. Idempotente.
    Corre dentro del proceso (el gunicorn todavía no escucha), no por API REST.
-6. Por cada `*.zip` opcional en [`etapa2/superset/assets/`](../../etapa2/superset/assets/):
+6. Por cada `*.zip` opcional en [`etapa2/superset/assets/`](../../../etapa2/superset/assets):
    `superset import-dashboards -p <zip>`, o `superset import-directory` tras
    descomprimir. Sin `.zip` el paso se omite: el dashboard ya lo creó el script.
-7. [`aplicar_rls.py`](../../etapa2/superset/aplicar_rls.py) — roles de clínica,
+7. [`aplicar_rls.py`](../../../etapa2/superset/aplicar_rls.py) — roles de clínica,
    usuarios locales y reglas RLS. Siempre, después del dashboard (y del zip si
    lo hubiera).
 
@@ -113,8 +113,8 @@ Un `.zip` en `assets/` sigue siendo opcional.
 | `SUPERSET_ADMIN_EMAIL` | `admin@localhost` | Email del admin |
 | `SUPERSET_ASSETS_DIR` | `etapa2/superset/assets` | Carpeta de zips |
 
-Roles y RLS por clínica (MA-7): [`aplicar_rls.py`](../../etapa2/superset/aplicar_rls.py)
-y [`docs/etapa2/seguridad.md`](seguridad.md). El bootstrap lo aplica al final.
+Roles y RLS por clínica (MA-7): [`aplicar_rls.py`](../../../etapa2/superset/aplicar_rls.py)
+y [`docs/etapa2/superset/seguridad.md`](seguridad.md). El bootstrap lo aplica al final.
 
 ## Datasets y dashboard (MA-5)
 

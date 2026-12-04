@@ -1,7 +1,7 @@
 # Airflow — DAG `etl_medicitas` (E2-6 / MA-6)
 
-Orquestación del pipeline OLAP encadenando los CLI del contrato [E0-4](contratos.md#e0-4--cli-y-línea-de-resultado).
-El código vive en [`etapa2/airflow/dags/etl_medicitas.py`](../../etapa2/airflow/dags/etl_medicitas.py).
+Orquestación del pipeline OLAP encadenando los CLI del contrato [E0-4](../contratos.md#e0-4--cli-y-línea-de-resultado).
+El código vive en [`etapa2/airflow/dags/etl_medicitas.py`](../../../etapa2/airflow/dags/etl_medicitas.py).
 
 ## Cadena de tareas
 
@@ -44,7 +44,7 @@ Ejemplo de disparo manual (cuando exista la UI o la CLI de Airflow): `lote="2026
 
 ## Qué está probado
 
-- [`etapa2/tests/test_dag.py`](../../etapa2/tests/test_dag.py): carga el módulo del
+- [`etapa2/tests/test_dag.py`](../../../etapa2/tests/test_dag.py): carga el módulo del
   DAG **sin** instalar Apache Airflow (stubs de `DAG` y `BashOperator`).
 - Comprueba `dag_id`, `max_active_runs=1`, `retries=2`, params `lote`/`desde`,
   orden topológico de las seis tareas, módulos CLI en cada comando, `--dry-run` solo
@@ -89,4 +89,4 @@ trae healthcheck.
 - Puerto host: `${AIRFLOW_PORT}` (defecto **8081**, distinto de la API en 8080).
 - `verificar` asume **cwd** bajo `etapa2/` para resolver `control/esperado.json`.
 
-Referencias: [contratos.md](contratos.md), [ROADMAP](../harness/ROADMAP.md) (E2-6, E2-11).
+Referencias: [contratos.md](../contratos.md), [ROADMAP](../../harness/ROADMAP.md) (E2-6, E2-11).

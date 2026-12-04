@@ -106,7 +106,7 @@ Medido sobre los IDs de [`plan-trabajo.md`](../etapa2/plan-trabajo.md) (cerrada 
 **Avance (Elías):** EL-1…EL-7 cerrados. EL-5 deja
 `scripts/etapa2-datos.sh` (seed + invariantes: 3 clínicas, 4 especialidades,
 2+ periodos, pacientes `PAC-*`). EL-7/E2-12 queda medido en
-[`rendimiento.md`](../etapa2/rendimiento.md): 5 000 000 de hechos, 5 corridas,
+[`informe.md`](../etapa2/rendimiento/informe.md): 5 000 000 de hechos, 5 corridas,
 mediana 448 ms → 169 ms con poda de particiones. EL-6 cerró con la pila OLAP
 arriba: `gate.sh` (vet + unitarias + integración) y `e2e-smoke.sh` 125/125; la
 suite Spark dio 96 OK y los 3 casos de socket se rerun con SELinux deshabilitado
@@ -159,13 +159,13 @@ Respaldo de la propuesta de corte: `TestE2_2_ConfirmacionTardiaQuedaPorDebajoDel
 | E2-9 | Cuatro indicadores y dashboard | Esperados del control; inspección visual | hecho sobre hechos del pipeline (`test_E2_9_*`); inspección visual **no verificada** |
 | E2-10 | Aislamiento por clínica en Superset | Cuenta de clínica no ve otra, ni con parámetros ni en caché | hecho (`test_E2_10_*`; caché apagada) |
 | E2-11 | `docker compose up --build -d` único | Instalación limpia y reinicio | parcial (CA1 checklist en `docs/etapa2/guia.md`; job `spark` en perfil `etl`) |
-| E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | hecho: `scripts/etapa2-bench.sh`, 5M hechos, 5 corridas, 448→169 ms; [`rendimiento.md`](../etapa2/rendimiento.md) |
+| E2-12 | Optimización medida | ≥3 corridas por variante, mismo resultado | hecho: `scripts/etapa2-bench.sh`, 5M hechos, 5 corridas, 448→169 ms; [`informe.md`](../etapa2/rendimiento/informe.md) |
 | SCD2 (R7) | Profesional con historia | Cinco `test_SCD2_*` y asociación del hecho CR-5 contra el esperado del control | hecho (historia publicada y consultable por Thrift tras la corrida A) |
 
 **E2-6 — cerrado (I-2, 2026-12-03):** corrida completa verificada en dos modos
 y CA2 recorrido por la API; `validar` = `publicar --dry-run` confirmado en
 código; `params.hasta` retirado (decisión D5). Detalle en
-[`docs/etapa2/airflow.md`](../etapa2/airflow.md).
+[`docs/etapa2/pipeline/airflow.md`](../etapa2/pipeline/airflow.md).
 
 Ya existe: `etapa2/control/` (datos y esperados), `etapa2/tests/test_control.py`
 (oráculo, 20 pruebas) y `origen_etl_integration_test.go` (`TestE2_1_*`,

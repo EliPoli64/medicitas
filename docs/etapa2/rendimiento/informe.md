@@ -6,8 +6,8 @@ consulta de indicadores (`jobs/indicadores/consultas/a.sql`) con dos variantes:
 delante de los `JOIN`. Las dos devuelven el mismo resultado; el experimento
 comprueba ese extremo antes de reportar tiempos.
 
-Mediciones crudas: [`rendimiento-mediciones.md`](rendimiento-mediciones.md).
-Planes `EXPLAIN FORMATTED`: [`rendimiento-planes.txt`](rendimiento-planes.txt).
+Mediciones crudas: [`mediciones.md`](mediciones.md).
+Planes `EXPLAIN FORMATTED`: [`planes.txt`](planes.txt).
 
 ## 1. Hipótesis
 
@@ -55,7 +55,7 @@ En el plan físico, el escaneo del hecho de la variante base no tiene
 `PartitionFilters`; el de la variante poda sí:
 
 ```text
-# poda (rendimiento-planes.txt)
+# poda (planes.txt)
 (1) Scan parquet
 PartitionFilters: [isnotnull(anio#...), isnotnull(mes#...),
                    (anio#... = 2026), (mes#... = 7)]
