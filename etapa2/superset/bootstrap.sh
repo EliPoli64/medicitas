@@ -13,6 +13,13 @@ SUPERSET_ADMIN_LASTNAME="${SUPERSET_ADMIN_LASTNAME:-MediCitas}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ASSETS_DIR="${SUPERSET_ASSETS_DIR:-${SCRIPT_DIR}/assets}"
 
+# I-05 (revisión crítica): fail-closed con la clave de ejemplo. El laboratorio
+# local la permite solo si lo declara explícito en su .env.
+if [ "${SUPERSET_ADMIN_PASSWORD}" = "admin" ] && [ "${PERMITIR_CLAVES_EJEMPLO:-0}" != "1" ]; then
+  echo "bootstrap: SUPERSET_ADMIN_PASSWORD=admin (clave de ejemplo); define una clave real o exporta PERMITIR_CLAVES_EJEMPLO=1 (solo laboratorio local)." >&2
+  exit 1
+fi
+
 if ! command -v superset >/dev/null 2>&1; then
   echo "bootstrap: superset no está en PATH; ejecutar dentro del contenedor superset (E0-5)." >&2
   exit 3

@@ -323,6 +323,7 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////data/airflow/airflow.db
       AIRFLOW_ADMIN_USERNAME: ${AIRFLOW_ADMIN_USERNAME:-admin}
       AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      PERMITIR_CLAVES_EJEMPLO: ${PERMITIR_CLAVES_EJEMPLO:-0}
       PYTHONPATH: /opt/etapa2
       ETL_RAW_DIR: ${ETL_RAW_DIR:-/data/raw}
       ETL_WAREHOUSE_DIR: ${ETL_WAREHOUSE_DIR:-/data/warehouse}
@@ -341,6 +342,11 @@ services:
       - -lc
       - |
         set -euo pipefail
+        # I-05: fail-closed con la clave de ejemplo (ver superset/bootstrap.sh).
+        if [ "$${AIRFLOW_ADMIN_PASSWORD:-admin}" = "admin" ] && [ "$${PERMITIR_CLAVES_EJEMPLO:-0}" != "1" ]; then
+          echo "airflow: AIRFLOW_ADMIN_PASSWORD=admin (clave de ejemplo); define una clave real o exporta PERMITIR_CLAVES_EJEMPLO=1 (solo laboratorio local)." >&2
+          exit 1
+        fi
         airflow db migrate
         user="$${AIRFLOW_ADMIN_USERNAME:-admin}"
         pass="$${AIRFLOW_ADMIN_PASSWORD:-admin}"
@@ -377,6 +383,7 @@ services:
       SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-cambiar_en_local}
       SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
       SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
+      PERMITIR_CLAVES_EJEMPLO: ${PERMITIR_CLAVES_EJEMPLO:-0}
       SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@localhost}
       SUPERSET_CLINICA_NORTE_USERNAME: ${SUPERSET_CLINICA_NORTE_USERNAME:-clinica_norte}
       SUPERSET_CLINICA_NORTE_PASSWORD: ${SUPERSET_CLINICA_NORTE_PASSWORD:-clinica_norte}

@@ -19,6 +19,9 @@ while IFS= read -r linea || [ -n "$linea" ]; do
   esac
   export "${linea%%=*}=${linea#*=}"
 done < .env
+# I-05: laboratorio de pruebas — permiso explícito para la clave de ejemplo.
+: "${PERMITIR_CLAVES_EJEMPLO:=1}"
+export PERMITIR_CLAVES_EJEMPLO
 : "${SUPERSET_ADMIN_USERNAME:=admin}"
 : "${SUPERSET_ADMIN_PASSWORD:=admin}"
 : "${SUPERSET_ADMIN_EMAIL:=admin@localhost}"

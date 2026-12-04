@@ -528,6 +528,50 @@ class CatalogoCompartidoE27(unittest.TestCase):
         self.assertNotIn("/data/warehouse/analitica/hecho_cita", detalle)
 
 
+class ClavesEjemploRechazadas(unittest.TestCase):
+    """I-05: el arranque se niega a crear el admin con la clave de ejemplo."""
+
+    _ETAPA2 = Path(__file__).resolve().parent.parent
+
+    @unittest.skipUnless(__import__("shutil").which("bash"), "omitido: sin bash")
+    def test_E2_11_superset_no_arranca_con_clave_ejemplo(self):
+        bootstrap = self._ETAPA2 / "superset" / "bootstrap.sh"
+        entorno = {**os.environ, "SUPERSET_ADMIN_PASSWORD": "admin"}
+        entorno.pop("PERMITIR_CLAVES_EJEMPLO", None)
+        proc = subprocess.run(
+            ["bash", str(bootstrap)],
+            capture_output=True, text=True, env=entorno, timeout=60,
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("PERMITIR_CLAVES_EJEMPLO", proc.stderr)
+
+    @unittest.skipUnless(__import__("shutil").which("bash"), "omitido: sin bash")
+    def test_E2_11_con_permiso_explicito_la_guarda_pasa(self):
+        if __import__("shutil").which("superset"):
+            self.skipTest("superset está instalado: la guarda no es observable así")
+        bootstrap = self._ETAPA2 / "superset" / "bootstrap.sh"
+        entorno = {
+            **os.environ,
+            "SUPERSET_ADMIN_PASSWORD": "admin",
+            "PERMITIR_CLAVES_EJEMPLO": "1",
+        }
+        proc = subprocess.run(
+            ["bash", str(bootstrap)],
+            capture_output=True, text=True, env=entorno, timeout=60,
+        )
+        # Sin binario superset el script llega al chequeo E0-5 (exit 3):
+        # prueba de que la guarda de clave dejó pasar el arranque.
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+
+    def test_E2_11_airflow_tambien_rechaza_la_clave_ejemplo(self):
+        compose = self._ETAPA2.parent / "docker-compose.yml"
+        if not compose.is_file():
+            self.skipTest("docker-compose.yml no visible desde este entorno")
+        texto = compose.read_text(encoding="utf-8")
+        self.assertIn("AIRFLOW_ADMIN_PASSWORD:-admin}\" = \"admin\"", texto)
+        self.assertIn("PERMITIR_CLAVES_EJEMPLO", texto)
+
+
 @unittest.skipUnless(_INFRA, "omitido: E2_INFRA no está (lo fija scripts/etapa2-test)")
 class SupersetE211(unittest.TestCase):
     """Req: E2-11 — Superset arranca solo, el bootstrap se puede repetir y habla con Thrift."""

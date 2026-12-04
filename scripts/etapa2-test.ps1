@@ -1,4 +1,4 @@
-# Pruebas de Etapa 2 dentro del contenedor spark.
+﻿# Pruebas de Etapa 2 dentro del contenedor spark.
 # Uso (PowerShell): .\scripts\etapa2-test.ps1
 # En Linux/macOS/Git Bash: ./scripts/etapa2-test.sh
 $ErrorActionPreference = 'Stop'
@@ -28,6 +28,8 @@ Get-Content .env | ForEach-Object {
     if ($corte -lt 1) { return }
     Set-Item -Path "Env:$($linea.Substring(0, $corte).Trim())" -Value $linea.Substring($corte + 1).Trim()
 }
+# I-05: laboratorio de pruebas — permiso explícito para la clave de ejemplo.
+if (-not $env:PERMITIR_CLAVES_EJEMPLO) { $env:PERMITIR_CLAVES_EJEMPLO = '1' }
 if (-not $env:SUPERSET_ADMIN_USERNAME) { $env:SUPERSET_ADMIN_USERNAME = 'admin' }
 if (-not $env:SUPERSET_ADMIN_PASSWORD) { $env:SUPERSET_ADMIN_PASSWORD = 'admin' }
 if (-not $env:SUPERSET_ADMIN_EMAIL) { $env:SUPERSET_ADMIN_EMAIL = 'admin@localhost' }
