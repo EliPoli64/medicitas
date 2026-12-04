@@ -41,6 +41,21 @@ func IsExclusionViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23P01"
 }
 
+// IsDeadlock reconoce el deadlock detectado por Postgres (40P01): dos
+// transacciones se esperaron en círculo y el motor abortó una. Es un
+// conflicto de concurrencia reintentable, no un fallo interno.
+func IsDeadlock(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "40P01"
+}
+
+// IsSerializationFailure reconoce el fallo de serialización (40001), el
+// equivalente a 40P01 bajo aislamiento serializable.
+func IsSerializationFailure(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "40001"
+}
+
 // IsRaiseException reconoce los RAISE EXCEPTION de los triggers de negocio
 // (p. ej. validarRolProfesional), que Postgres reporta con SQLSTATE P0001.
 func IsRaiseException(err error) bool {
