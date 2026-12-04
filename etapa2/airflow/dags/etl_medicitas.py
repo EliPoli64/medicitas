@@ -38,6 +38,14 @@ _LOTE_O_PARAM = (
     + "{% endif %}"
 )
 
+# R3 / MA-D20: si existe el marker, el attempt falla una vez y lo borra.
+# Sin marker es no-op. La suite lo usa para demostrar retries del SequentialExecutor.
+_FAIL_ONCE = (
+    "python -c 'from pathlib import Path; import sys; "
+    'p=Path("/data/warehouse/_estado/e2_airflow_fail_once"); '
+    "(p.unlink(), sys.exit(1)) if p.exists() else None' && "
+)
+
 with DAG(
     dag_id="etl_medicitas",
     schedule="@daily",
@@ -47,7 +55,8 @@ with DAG(
     params={"lote": None, "desde": None, "conciliar": False},
     default_args={
         "retries": 2,
-        "retry_delay": timedelta(minutes=5),
+        # 10s: permite demostrar el reintento en etapa2-test sin esperar minutos.
+        "retry_delay": timedelta(seconds=10),
     },
     doc_md=__doc__,
 ) as dag:
@@ -116,7 +125,8 @@ with DAG(
         # D7: conciliar contra esperado.json solo tiene sentido con el lote
         # del control; un lote real del OLTP no tiene esperado en ese archivo.
         bash_command=(
-            "{% if params.conciliar %}"
+            _FAIL_ONCE
+            + "{% if params.conciliar %}"
             "python -m jobs.indicadores.verificar --esperado control/esperado.json "
             "--warehouse \"${ETL_WAREHOUSE_DIR:-/data/warehouse}\""
             "{% else %}"

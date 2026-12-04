@@ -65,4 +65,7 @@ if ((Invoke-DockerCompose compose --profile etl run --rm --no-deps -e E2_INFRA=1
 
 Write-Host '== etapa final: SCD2 desde el OLTP (E2-5, con E2_CA2=1) =='
 if ((Invoke-DockerCompose compose --profile etl run --rm --no-deps -e E2_INFRA=1 -e E2_CA2=1 -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_5_scd2_desde_el_oltp -v) -ne 0) { exit $LASTEXITCODE }
+
+Write-Host '== etapa final: R3 schedule + retry Airflow (E2_AIRFLOW_R3=1) =='
+if ((Invoke-DockerCompose compose --profile etl run --rm --no-deps -e E2_INFRA=1 -e E2_AIRFLOW_R3=1 -v /var/run/docker.sock:/var/run/docker.sock spark python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_6_corrida_programada_reintenta_tras_falla -v) -ne 0) { exit $LASTEXITCODE }
 exit 0

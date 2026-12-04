@@ -5,6 +5,7 @@ La sonda Spark corre en un proceso aparte para no reutilizar un SparkContext par
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import socket
@@ -763,6 +764,121 @@ class CorridaCompletaE26(unittest.TestCase):
         self.assertNotIn("incremental", ultima)
         self.assertNotIn("fixture-control", ultima)
 
+    def _escribir_y_correr_en_airflow(self, docker: _Docker, nombre: str, py: str) -> tuple[int, str]:
+        """Escribe un .py en el contenedor airflow y lo ejecuta (sin -c ni comillas)."""
+        # Base64 evita pelear con TTY/comillas del docker.sock exec.
+        b64 = base64.b64encode(py.encode()).decode()
+        ruta = f"/tmp/{nombre}"
+        codigo, salida = docker.ejecutar(
+            "airflow",
+            [
+                "bash",
+                "-lc",
+                f"python3 -c \"import base64; open('{ruta}','wb').write(base64.b64decode('{b64}'))\" "
+                f"&& python3 {ruta}",
+            ],
+            180,
+        )
+        return codigo, salida
+
+    def _lanzar_programado_solo_verificar(self, docker: _Docker) -> str:
+        """DagRun run_type=scheduled con upstream en success; solo corre verificar.
+
+        Evita otra extracción completa: R3 pide schedule + reintento, no
+        re-demostrar el pipeline OLTP (eso ya lo cubre E2_DAG_REAL/CA2).
+        """
+        py = """import os, time
+from datetime import datetime, timedelta, timezone
+from airflow.models.dagbag import DagBag
+from airflow.models import TaskInstance
+from airflow.utils.session import create_session
+from airflow.utils.state import DagRunState, TaskInstanceState
+from airflow.utils.types import DagRunType
+dag = DagBag(dag_folder='/opt/etapa2/airflow/dags', read_dags_from_db=False).get_dag('etl_medicitas')
+logical = datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(hours=(int(time.time()) % 7000) + 1)
+run_id = f'r3_sched_{int(time.time())}_{os.getpid()}'
+dag.create_dagrun(
+    run_id=run_id,
+    execution_date=logical,
+    data_interval=(logical, logical + timedelta(days=1)),
+    run_type=DagRunType.SCHEDULED,
+    state=DagRunState.RUNNING,
+    conf={'conciliar': False},
+    external_trigger=False,
+)
+with create_session() as session:
+    tis = session.query(TaskInstance).filter_by(dag_id='etl_medicitas', run_id=run_id).all()
+    ahora = datetime.now(timezone.utc)
+    for t in tis:
+        if t.task_id != 'verificar':
+            t.state = TaskInstanceState.SUCCESS
+            t.end_date = ahora
+    session.commit()
+print(run_id)
+"""
+        codigo, salida = self._escribir_y_correr_en_airflow(docker, "r3_launch.py", py)
+        self.assertEqual(codigo, 0, salida[-2000:])
+        for linea in reversed(salida.strip().splitlines()):
+            if linea.startswith("r3_sched_"):
+                return linea.strip()
+        self.fail(f"no salió run_id: {salida[-1000:]}")
+
+    @unittest.skipUnless(
+        os.environ.get("E2_AIRFLOW_R3") == "1",
+        "omitido: schedule+retry R3 es etapa final de etapa2-test (E2_AIRFLOW_R3=1)",
+    )
+    def test_E2_6_corrida_programada_reintenta_tras_falla(self):
+        """R3 Excelente: DagRun scheduled + verificar falla 1 vez y reintenta."""
+        docker = _Docker()
+        _esperar(lambda: docker.sano("airflow"), 240, "airflow no quedó sano")
+        docker.ejecutar("airflow", ["airflow", "dags", "unpause", "etl_medicitas"], 120)
+        # El scheduler cachea default_args; sin reserialize podría quedar retry_delay=5m.
+        docker.ejecutar("airflow", ["airflow", "dags", "reserialize"], 120)
+
+        marcador = "/data/warehouse/_estado/e2_airflow_fail_once"
+        codigo, salida = docker.ejecutar(
+            "airflow",
+            ["bash", "-lc", f"mkdir -p /data/warehouse/_estado && : > {marcador}"],
+            60,
+        )
+        self.assertEqual(codigo, 0, salida[-500:])
+
+        run_id = self._lanzar_programado_solo_verificar(docker)
+        consulta_py = f"""import sqlite3
+c = sqlite3.connect('/data/airflow/airflow.db')
+r = c.execute('SELECT state, run_type FROM dag_run WHERE run_id=?', ('{run_id}',)).fetchone()
+t = c.execute(
+    'SELECT state, try_number FROM task_instance WHERE run_id=? AND task_id=?',
+    ('{run_id}', 'verificar'),
+).fetchone()
+print('DAG', r[0] if r else 'sin-run', r[1] if r else '-', 'TI', t[0] if t else 'sin-ti', t[1] if t else 0)
+"""
+        fin = time.time() + 180
+        ultimo = ""
+        while time.time() < fin:
+            codigo, texto = self._escribir_y_correr_en_airflow(
+                docker, "r3_poll.py", consulta_py
+            )
+            ultimo = texto
+            if "DAG success scheduled" in texto and "TI success" in texto:
+                break
+            if "DAG failed" in texto:
+                break
+            time.sleep(5)
+        self.assertIn("DAG success scheduled", ultimo, f"corrida {run_id}: {ultimo[-1500:]}")
+        # try_number >= 2: Airflow reintentó tras el fail-once del marker.
+        ancla = ultimo.rfind("TI success")
+        self.assertGreaterEqual(ancla, 0, ultimo[-500:])
+        try_tok = ultimo[ancla + len("TI success") :].split()[0]
+        self.assertGreaterEqual(int(try_tok), 2, f"sin reintento real: {ultimo[-500:]}")
+
+        # El attempt fallido borra el marker; no debe quedar basura.
+        _, resto = docker.ejecutar(
+            "airflow",
+            ["bash", "-lc", f"test ! -e {marcador}; echo marker_gone_$?"],
+            30,
+        )
+        self.assertIn("marker_gone_0", resto)
 
     @unittest.skipUnless(
         os.environ.get("E2_CA2") == "1",

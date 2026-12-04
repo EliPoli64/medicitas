@@ -89,3 +89,11 @@ docker compose --profile etl run --rm --no-deps \
   -v /var/run/docker.sock:/var/run/docker.sock \
   spark \
   python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_5_scd2_desde_el_oltp -v
+
+echo "== etapa final: R3 schedule + retry Airflow (E2_AIRFLOW_R3=1) =="
+docker compose --profile etl run --rm --no-deps \
+  -e E2_INFRA=1 \
+  -e E2_AIRFLOW_R3=1 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  spark \
+  python -m unittest tests.test_infraestructura.CorridaCompletaE26.test_E2_6_corrida_programada_reintenta_tras_falla -v

@@ -5,6 +5,7 @@ import importlib.util
 import sys
 import types
 import unittest
+from datetime import timedelta
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
@@ -184,6 +185,19 @@ class EtlMedicitasDagEstructura(unittest.TestCase):
 
     def test_E2_6_default_args_reintentos(self) -> None:
         self.assertEqual(self.dag.default_args.get("retries"), 2)
+        # Delay corto: la suite R3 demuestra el reintento real sin esperar minutos.
+        self.assertEqual(
+            self.dag.default_args.get("retry_delay"), timedelta(seconds=10)
+        )
+
+    def test_E2_6_schedule_daily(self) -> None:
+        self.assertEqual(self.dag.schedule, "@daily")
+
+    def test_E2_6_verificar_sonda_fail_once(self) -> None:
+        # R3: marker en el volumen compartido; sin él el prefijo es no-op.
+        cmd = self.ops["verificar"].bash_command
+        self.assertIn("e2_airflow_fail_once", cmd)
+        self.assertIn("/data/warehouse/_estado", cmd)
 
     def test_E2_6_cadena_de_dependencias(self) -> None:
         self.assertEqual(set(self.ops.keys()), set(ORDEN_TAREAS))
