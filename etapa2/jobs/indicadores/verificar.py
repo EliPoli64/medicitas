@@ -10,7 +10,6 @@ from pathlib import Path
 
 from jobs.comun import salida
 from jobs.indicadores import agregar, consultas
-from jobs.indicadores.fixture import publicar_control
 
 
 def _casi_igual(esperado, obtenido, lugares: int = 9) -> bool:
@@ -72,12 +71,6 @@ def _spark_desde_warehouse(warehouse: Path):
     from jobs.comun.spark import sesion_desde_warehouse
 
     return sesion_desde_warehouse(warehouse)
-
-
-def _spark_local():
-    from jobs.comun.spark import sesion_prueba
-
-    return sesion_prueba()
 
 
 def _tablas_listas(spark) -> bool:
@@ -169,10 +162,22 @@ def main(argv: list[str] | None = None) -> None:
                 salida.terminar(salida.EXIT_INFRA)
             base = "analitica"
         else:
-            # Modo control explícito (sin --warehouse): vistas del oráculo.
-            spark = _spark_local()
-            publicar_control(spark)
-            base = ""
+            # m-02: el CLI de producción no importa el oráculo de pruebas.
+            # Conciliar el control = publicar el lote de control por el
+            # pipeline (o con publicar_fixture bajo E2_SOLO_PRUEBAS) y
+            # verificar con --warehouse; las vistas del oráculo solo existen
+            # dentro de la sesión de la suite que las crea.
+            salida.imprimir(
+                {
+                    "unidad": "indicadores",
+                    "estado": "error",
+                    "detalle": (
+                        "falta --warehouse: el verificador no crea vistas del "
+                        "oráculo; concilie contra el warehouse publicado"
+                    ),
+                }
+            )
+            salida.terminar(salida.EXIT_INFRA)
 
         codigo, fallos = conciliar(spark, esperado, base)
         detalle = "; ".join(fallo[2] for fallo in fallos[:5])

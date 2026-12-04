@@ -269,17 +269,48 @@ class PublicarFixtureProtegido(unittest.TestCase):
 
 
 class VerificadorCli(unittest.TestCase):
-    """CLI concilia el control cuando hay Java y pyspark."""
+    """CLI: concilia con --warehouse; sin él se rechaza (m-02)."""
 
     @unittest.skipUnless(not _MOTIVO_SKIP, f"omitido: {', '.join(_MOTIVO_SKIP) or 'ok'}")
     def test_E2_9_verificar_cli_exitoso(self):
+        from jobs.indicadores import publicar_fixture, verificar
+
+        with tempfile.TemporaryDirectory(dir=ETAPA2) as temporal:
+            raiz = Path(temporal)
+            entorno = {
+                "E2_SOLO_PRUEBAS": "1",
+                "ETL_RAW_DIR": str(raiz / "raw"),
+                "ETL_WAREHOUSE_DIR": str(raiz / "warehouse"),
+                "ETL_ESTADO_DIR": str(raiz / "estado"),
+                "ETL_METASTORE_DIR": str(raiz / "metastore"),
+                "HIVE_METASTORE_URI": "",
+            }
+            with unittest.mock.patch.dict(os.environ, entorno):
+                with self.assertRaises(SystemExit) as publicacion:
+                    publicar_fixture.main()
+                self.assertEqual(publicacion.exception.code, 0)
+                with self.assertRaises(SystemExit) as ex:
+                    verificar.main(
+                        [
+                            "--warehouse",
+                            str(raiz / "warehouse"),
+                            "--esperado",
+                            str(ETAPA2 / "control" / "esperado.json"),
+                        ]
+                    )
+        self.assertEqual(ex.exception.code, 0)
+
+    @unittest.skipUnless(not _MOTIVO_SKIP, f"omitido: {', '.join(_MOTIVO_SKIP) or 'ok'}")
+    def test_E2_9_sin_warehouse_se_rechaza_sin_oraculo(self):
         from jobs.indicadores import verificar
 
-        with unittest.mock.patch("sys.argv", ["verificar", "--esperado", str(ETAPA2 / "control" / "esperado.json")]):
-            try:
-                verificar.main()
-            except SystemExit as ex:
-                self.assertEqual(ex.code, 0)
+        with contextlib.redirect_stdout(io.StringIO()) as capturada:
+            with self.assertRaises(SystemExit) as ex:
+                verificar.main(
+                    ["--esperado", str(ETAPA2 / "control" / "esperado.json")]
+                )
+        self.assertEqual(ex.exception.code, 3)
+        self.assertIn("--warehouse", capturada.getvalue())
 
 
 @unittest.skipIf(_PYSPARK is None, "omitido: pyspark no instalado")
@@ -294,11 +325,11 @@ class VerificadorWarehouse(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporal:
             with unittest.mock.patch.object(
                 verificar, "_spark_desde_warehouse", return_value=falso
-            ), unittest.mock.patch.object(verificar, "publicar_control") as oraculo, \
-                unittest.mock.patch("shutil.which", return_value="/usr/bin/java"), \
-                unittest.mock.patch(
-                    "jobs.comun.spark.hadoop_listo", return_value=True
-                ), contextlib.redirect_stdout(io.StringIO()) as salida:
+            ), unittest.mock.patch(
+                "shutil.which", return_value="/usr/bin/java"
+            ), unittest.mock.patch(
+                "jobs.comun.spark.hadoop_listo", return_value=True
+            ), contextlib.redirect_stdout(io.StringIO()) as salida:
                 with self.assertRaises(SystemExit) as fallo:
                     verificar.main(
                         [
@@ -309,7 +340,6 @@ class VerificadorWarehouse(unittest.TestCase):
                         ]
                     )
         self.assertEqual(fallo.exception.code, 3)
-        oraculo.assert_not_called()
         self.assertIn("no se concilia contra el oráculo", salida.getvalue())
 
     def test_E2_9_las_consultas_califican_analitica_contra_el_warehouse(self):
