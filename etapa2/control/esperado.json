@@ -1,0 +1,51 @@
+{
+  "lotes": { "leidas": 27, "validas": 23, "rechazadas": 4, "duplicados": 1, "obsoletas": 1, "hechos": 13 },
+  "rechazos": {
+    "c90": "estado_invalido",
+    "c91": "clinica_vacia",
+    "c92": "inicio_nulo",
+    "c93": "profesional_inexistente"
+  },
+  "hechos": {
+    "c01": { "clinica": "clinica-norte", "mes": "2026-10", "estado": "atendida", "version": 2 },
+    "c02": { "clinica": "clinica-norte", "mes": "2026-10", "estado": "ausente", "version": 2 },
+    "c03": { "clinica": "clinica-norte", "mes": "2026-10", "estado": "cancelada", "version": 2 },
+    "c04": { "clinica": "clinica-norte", "mes": "2026-10", "estado": "reprogramada", "version": 2 },
+    "c05": { "clinica": "clinica-norte", "mes": "2026-10", "estado": "reservada", "version": 1, "cita_origen_id": "c04" },
+    "c06": { "clinica": "clinica-norte", "mes": "2026-11", "estado": "reservada", "version": 1 },
+    "c07": { "clinica": "clinica-norte", "mes": "2026-11", "estado": "atendida", "version": 2 },
+    "c08": { "clinica": "clinica-sur", "mes": "2026-10", "estado": "atendida", "version": 2 },
+    "c09": { "clinica": "clinica-sur", "mes": "2026-10", "estado": "ausente", "version": 2 },
+    "c10": { "clinica": "clinica-sur", "mes": "2026-10", "estado": "reservada", "version": 1 },
+    "c11": { "clinica": "clinica-este", "mes": "2026-11", "estado": "cancelada", "version": 2 },
+    "c12": { "clinica": "clinica-este", "mes": "2026-10", "estado": "reprogramada", "version": 2 },
+    "c13": { "clinica": "clinica-este", "mes": "2026-11", "estado": "reservada", "version": 1, "cita_origen_id": "c12" }
+  },
+  "indicadores": [
+    { "clinica": "clinica-norte", "mes": "2026-10",
+      "conteo": { "reservada": 1, "atendida": 1, "ausente": 1, "cancelada": 1, "reprogramada": 1 },
+      "ausentismo": 0.5, "cancelacion": 0.25, "anticipacion_horas": 174.0 },
+    { "clinica": "clinica-norte", "mes": "2026-11",
+      "conteo": { "reservada": 1, "atendida": 1, "ausente": 0, "cancelada": 0, "reprogramada": 0 },
+      "ausentismo": 0.0, "cancelacion": 0.0, "anticipacion_horas": 84.0 },
+    { "clinica": "clinica-sur", "mes": "2026-10",
+      "conteo": { "reservada": 1, "atendida": 1, "ausente": 1, "cancelada": 0, "reprogramada": 0 },
+      "ausentismo": 0.5, "cancelacion": 0.0, "anticipacion_horas": 40.0 },
+    { "clinica": "clinica-sur", "mes": "2026-11",
+      "conteo": { "reservada": 0, "atendida": 0, "ausente": 0, "cancelada": 0, "reprogramada": 0 },
+      "ausentismo": null, "cancelacion": null, "anticipacion_horas": null },
+    { "clinica": "clinica-este", "mes": "2026-10",
+      "conteo": { "reservada": 0, "atendida": 0, "ausente": 0, "cancelada": 0, "reprogramada": 1 },
+      "ausentismo": null, "cancelacion": null, "anticipacion_horas": null },
+    { "clinica": "clinica-este", "mes": "2026-11",
+      "conteo": { "reservada": 1, "atendida": 0, "ausente": 0, "cancelada": 1, "reprogramada": 0 },
+      "ausentismo": null, "cancelacion": 0.5, "anticipacion_horas": 516.0 }
+  ],
+  "scd2": {
+    "p2": [
+      { "especialidad": "medicina-general", "desde": "2026-09-01T08:00:00-06:00", "hasta": "2026-10-05T12:00:00-06:00", "actual": false },
+      { "especialidad": "cardiologia", "desde": "2026-10-05T12:00:00-06:00", "hasta": null, "actual": true }
+    ],
+    "citas": { "c03": "medicina-general", "c04": "medicina-general", "c05": "cardiologia" }
+  }
+}

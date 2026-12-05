@@ -1,0 +1,1 @@
+../../../skills/cache-disponibilidad/SKILL.md

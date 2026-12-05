@@ -1,0 +1,1 @@
+../../../skills/nuevo-endpoint/SKILL.md

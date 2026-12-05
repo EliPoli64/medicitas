@@ -36,8 +36,8 @@
       "directAccessGrantsEnabled": true,
       "standardFlowEnabled": true,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["*"],
-      "webOrigins": ["*"],
+      "redirectUris": ["http://localhost:8080/*", "http://127.0.0.1:8080/*"],
+      "webOrigins": ["http://localhost:8080", "http://127.0.0.1:8080"],
       "protocol": "openid-connect",
       "fullScopeAllowed": true,
       "protocolMappers": [
@@ -58,6 +58,20 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "api-admin",
+      "name": "MediCitas API admin",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "medicitas-api-admin-dev",
+      "protocol": "openid-connect",
+      "fullScopeAllowed": true
     }
   ],
   "users": [

@@ -1,0 +1,4 @@
+# Dependencias del contenedor spark (MA-1 lite) y del gate local sin Spark.
+# La versión de PySpark queda fijada aquí; el Compose del docente puede
+# sustituirla cuando llegue.
+pyspark==3.5.10

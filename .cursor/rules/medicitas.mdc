@@ -1,0 +1,31 @@
+---
+description: Reglas del proyecto MediCitas (lee AGENTS.md y las skills de skills/)
+alwaysApply: true
+---
+
+# MediCitas — instrucciones para el agente
+
+Las instrucciones completas del proyecto están en **AGENTS.md** (en la raíz).
+Léelo antes de tocar código, luego `docs/harness/LESSONS.md`: convenciones de
+tenant (I5), RF17 (intersección token ∩ rol BD), invalidación en
+`platform/availabilitycache`, bitácora RF18 en `platform/audit`, invariantes
+I1–I8, presupuesto de
+contexto con subagentes (`.cursor/agents/`), bucle TDD y gate.
+
+**Aplica siempre `skills/ponytail/SKILL.md`** y trabaja en TDD
+(`skills/test-driven-development/SKILL.md`): prueba que falla, código mínimo,
+refactor, y nada "terminado" sin `./scripts/gate.sh` en verde.
+
+Skills del proyecto (una por tarea repetible), en `skills/`:
+
+- `skills/nuevo-endpoint/SKILL.md` — agregar o cambiar un endpoint.
+- `skills/migracion-db/SKILL.md` — migraciones SQL, RLS y perfiles.
+- `skills/pruebas/SKILL.md` — cómo correr y escribir pruebas.
+- `skills/multi-tenancy/SKILL.md` — aislamiento entre clínicas (I5).
+- `skills/cache-disponibilidad/SKILL.md` — invalidación y validación de la caché.
+- `skills/contrato-api/SKILL.md` — contratos, `.http` y OpenAPI.
+- `skills/commit-work/SKILL.md` — commits convencionales y atómicos.
+- `skills/golang-testing/SKILL.md`, `skills/golang-code-style/SKILL.md` — Go.
+- `skills/bash-defensive-patterns/SKILL.md` — scripts de shell.
+
+El idioma del repositorio (código, comentarios y documentación) es español.
