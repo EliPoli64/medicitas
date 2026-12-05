@@ -2,8 +2,10 @@
 
 Las tablas son EXTERNAL y apuntan al volumen Parquet que publica CR-7. El DDL
 vive en ``etapa2/ddl/`` y se aplica con ``${ETL_WAREHOUSE_DIR}`` sustituido por
-la ruta real. Con ``HIVE_METASTORE_URI`` se usa el Metastore compartido; sin esa
-variable, ``jobs.comun.spark`` crea un Derby local para pruebas y desarrollo.
+la ruta real. Compose fija ``HIVE_METASTORE_URI`` para usar el Metastore
+compartido; sin esa variable se asume ``thrift://hive-metastore:9083`` (solo
+resuelve dentro de la red de Compose). Para un catálogo Derby local de pruebas,
+define ``ETL_METASTORE_DIR``.
 
 Uso::
 

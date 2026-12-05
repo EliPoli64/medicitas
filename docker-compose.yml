@@ -301,6 +301,11 @@ services:
         condition: service_healthy
       etl-init:
         condition: service_completed_successfully
+      # registrar/verificar/publicar_fixture usan el Metastore; sin esta
+      # dependencia, `docker compose run spark` arranca sin él y el job muere
+      # con UnknownHostException: hive-metastore.
+      hive-metastore:
+        condition: service_healthy
     profiles: ["etl"]
 
   # Orquestación mínima (MA-6): SequentialExecutor + SQLite en mc_airflow.

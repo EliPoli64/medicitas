@@ -59,6 +59,10 @@ docker compose --profile etl run --rm spark \
   --warehouse /data/warehouse
 ```
 
+Los comandos `run spark` arrancan `hive-metastore` por dependencia de Compose.
+Si usas `--no-deps`, el Metastore tiene que estar arriba antes o el job falla
+con `UnknownHostException: hive-metastore` (solo resuelve en la red interna).
+
 `etapa2-up` **no** publica ninguna fixture: el warehouse arranca vacío y lo
 puebla el DAG (decisión D2). `jobs.indicadores.publicar_fixture` es una ayuda
 exclusiva de pruebas: exige `E2_SOLO_PRUEBAS=1` o `E2_INFRA=1` y reemplaza la
