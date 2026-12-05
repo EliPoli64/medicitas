@@ -39,6 +39,12 @@ Copy-Item .env.example .env   # solo la primera vez
 
 Jobs (igual en ambos):
 
+> **Carga inicial desde cero:** si ya existe `mc_raw`/`mc_warehouse` (por
+> ejemplo, corriste `etapa2-test` o una carga anterior), `extraer` reutiliza el
+> lote `carga-inicial` viejo y `publicar` puede fallar con
+> `hechos.clinica_sk sin referencia en dim_clinica`. Antes de la primera carga:
+> `docker compose --profile etl down -v`.
+
 ```bash
 # 1) Carga inicial desde el OLTP (histórica e incremental)
 docker compose --profile etl run --rm spark \

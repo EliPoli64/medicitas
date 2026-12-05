@@ -175,6 +175,12 @@ Arreglo: rerun focalizado con `docker run --security-opt label=disable --group-a
 Arreglo permanente (DAG): el servicio `airflow` de Compose lleva `security_opt: label=disable`; sin eso `cerrar_lectura`/`abrir_lectura` fallan con `[Errno 13] Permission denied` aunque el socket esté montado.
 Guard: si `etapa2-test` reporta exactamente 3 errores en `test_infraestructura`, revisar el socket antes de declarar rojo el pipeline.
 
+## 2026-12-05 — `carga-inicial` sobre volúmenes viejos falla con `clinica_sk` sin referencia
+Síntoma: tras `cp .env.example .env`, `etapa2-up` y la carga inicial, `transformar` da `aplicadas: 0` y `publicar` falla con `PreparadoInvalido: hechos.clinica_sk sin referencia en dim_clinica`.
+Causa: `mc_raw`/`mc_warehouse` conservaban el lote `carga-inicial` y hechos de corridas de prueba; `extraer` no reextrae, `transformar` no aplica nada y `publicar` valida los hechos ya publicados contra las dimensiones del lote viejo.
+Arreglo: `docker compose --profile etl down -v` antes de la primera carga (o usa otro lote y un warehouse limpio). No es un bug del pipeline.
+Guard: `cp .env.example .env` no limpia volúmenes; `etapa2-up` tampoco.
+
 ## 2026-12-05 — Un `scheduled__*` falla en `validar` porque la suite vacía `_estado`
 Síntoma: `validar` de una corrida diaria falla en segundos con «no existe el preparado», justo cuando se corre `etapa2-test`; las tareas de lectura fallan aparte por el socket.
 Causa: `test_infraestructura._reset_universo` vacía `/data/warehouse/_estado` para aislar el universo del control y borra `preparados/<lote>` entre `transformar` y `validar` de la corrida que el scheduler tenía en cola.
