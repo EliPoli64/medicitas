@@ -75,6 +75,9 @@ despausa al arrancar; B-02 pausa Thrift alrededor de publicar+registrar.
 
 - El servicio `airflow` monta `mc_raw` y `mc_warehouse` en `/data/raw` y
   `/data/warehouse` (mismas rutas que los jobs) y trae `PYTHONPATH=/opt/etapa2`.
+- B-02 monta `/var/run/docker.sock`. En Fedora con SELinux (Enforcing) el
+  servicio lleva `security_opt: label=disable`: sin eso el socket da `EACCES`
+  dentro del contenedor y `cerrar_lectura`/`abrir_lectura` fallan.
 - Puerto host: `${AIRFLOW_PORT}` (defecto **8081**, distinto de la API en 8080).
 - `verificar` asume **cwd** bajo `etapa2/` para resolver `control/esperado.json`.
 

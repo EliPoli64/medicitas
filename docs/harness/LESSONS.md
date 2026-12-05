@@ -172,7 +172,14 @@ Guard: para una demo limpia, `down -v` y volver a sembrar; no interpretar un con
 Síntoma: los 3 tests de `test_infraestructura` que abren `/var/run/docker.sock` fallan con `PermissionError` dentro de `spark`, aunque el host esté en el grupo `docker`.
 Causa: SELinux (Enforcing) y el mapeo de UID del contenedor: el root del contenedor no es el root del host y el socket es `root:docker 660`.
 Arreglo: rerun focalizado con `docker run --security-opt label=disable --group-add <gid del socket> -u 0:<gid>`, la red de Compose, los volúmenes y el socket montado. El resto de la suite no usa el socket.
+Arreglo permanente (DAG): el servicio `airflow` de Compose lleva `security_opt: label=disable`; sin eso `cerrar_lectura`/`abrir_lectura` fallan con `[Errno 13] Permission denied` aunque el socket esté montado.
 Guard: si `etapa2-test` reporta exactamente 3 errores en `test_infraestructura`, revisar el socket antes de declarar rojo el pipeline.
+
+## 2026-12-05 — Un `scheduled__*` falla en `validar` porque la suite vacía `_estado`
+Síntoma: `validar` de una corrida diaria falla en segundos con «no existe el preparado», justo cuando se corre `etapa2-test`; las tareas de lectura fallan aparte por el socket.
+Causa: `test_infraestructura._reset_universo` vacía `/data/warehouse/_estado` para aislar el universo del control y borra `preparados/<lote>` entre `transformar` y `validar` de la corrida que el scheduler tenía en cola.
+Arreglo: no correr la suite destructiva con corridas del DAG encoladas; esperar a que terminen. Si ya se perdió el preparado, hay que repetir la corrida completa (clear desde `extraer`), no solo `validar`.
+Guard: un `validar` que falla en ~2 s con preparado ausente y coincide con la suite no es un bug del DAG.
 
 ## 2026-12-03 — CA2 consumía las citas del seed hasta agotarlas
 Síntoma: `test_CA2_recorrido_api_a_warehouse` falló con «1 not greater than or equal to 2»: quedaba una sola cita `reservada` de `clinica-norte` en el OLTP.

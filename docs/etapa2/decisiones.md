@@ -193,7 +193,9 @@ de Elías y Cristian quedan con la plantilla y temas sugeridos, sin rellenar.
 - **Decisión:** (c). Tareas `cerrar_lectura` / `abrir_lectura` en el DAG;
   `abrir_lectura` usa `trigger_rule=all_done` para reabrir aunque falle la
   publicación. Requiere el socket Docker montado en `airflow`; sin él o con
-  `ETL_PAUSAR_THRIFT=0` la tarea se omite (la barrera de datasets sigue).
+  `ETL_PAUSAR_THRIFT=0` la tarea se omite (la barrera de datasets sigue). En
+  Fedora con SELinux el servicio usa `security_opt: label=disable`, porque el
+  socket montado da `EACCES` con el confinamiento MCS del contenedor.
 - **Por qué no las otras:** (a) es un rediseño del warehouse; (b) no es
   trivial en Hive externo y no cierra SQL Lab.
 - **Qué da / qué quita:** ventana corta sin lectura externa; Superset puede

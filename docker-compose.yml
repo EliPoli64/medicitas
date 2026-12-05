@@ -318,6 +318,11 @@ services:
       - mc_airflow:/data/airflow
       # B-02: cerrar/abrir spark-thrift durante publicar+registrar.
       - /var/run/docker.sock:/var/run/docker.sock
+    # Fedora/SELinux (Enforcing): sin esto, el socket montado da EACCES dentro
+    # del contenedor y cerrar/abrir_lectura fallan. Es el mismo workaround que
+    # documenta docs/harness/TESTING.md para los tests de infraestructura.
+    security_opt:
+      - label=disable
     environment:
       AIRFLOW__CORE__DAGS_FOLDER: /opt/etapa2/airflow/dags
       AIRFLOW__CORE__EXECUTOR: SequentialExecutor
