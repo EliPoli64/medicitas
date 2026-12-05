@@ -25,6 +25,15 @@ ejecutar pruebas automatizadas y elaborar documentación técnica. Su
 participación abarcó tanto el desarrollo de componentes del sistema 
 como las revisiones y correcciones realizadas antes de la entrega.
 
+Cabe destacar que para esta etapa del proyecto se mejoró la arquitectura
+del proyecto para que los agentes de IA brinden mejores resultados y
+estén más conscientes del contexto del proyecto. Esto se realizó
+mediante una mejor organización de la documentación, la adición de
+skills localizadas al proyecto, y un harness bajo el cual se instruye
+a los agentes cómo se trabaja en este ambiente. Todo esto nos fue
+recomendado por el profesor, lo cual tomamos como consejo profesional
+para este y todos nuestros próximos proyectos.
+
 Las herramientas de inteligencia artificial facilitaron el proceso de
 desarrollo; sin embargo, el equipo mantuvo la responsabilidad sobre las
 decisiones técnicas, la revisión de los resultados y el funcionamiento
