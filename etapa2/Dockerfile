@@ -53,7 +53,12 @@ CMD ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
 # `compose run` sustituye el command y el CLI necesita el esquema.
 FROM spark AS airflow
 ARG AIRFLOW_VERSION=2.10.4
-RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" \
+# El CLI avisa «Could not import graphviz. Rendering graph to the graphical
+# format will not be possible»: hacen falta el módulo Python y el binario `dot`.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends graphviz \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" graphviz \
         --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.11.txt" \
     && printf '%s\n' \
         '#!/bin/sh' \
